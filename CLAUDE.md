@@ -10,7 +10,10 @@ private data out of git so the repo can be published on GitHub.
   messages, README, this file) is in **English**.
 - **Never commit or push without explicit approval.** Flow for every change:
   1. Make the change and verify it (see *Verifying changes*).
-  2. Show a short summary and the diff (`git diff --stat` + relevant hunks).
+  2. Show a short summary and the diff (`git diff --stat` + relevant hunks). **Always end
+     with a "Co przetestować" list:** concrete clicks/shortcuts the user can do to see
+     each change working, especially parts I couldn't verify myself (lazy-loaded
+     windows, anything that touches real data).
   3. Wait for the user to approve.
   4. Then commit straight to `main` and push. No branches or PRs unless the user asks.
 - Approval covers only the change that was shown. A new change needs new approval.
@@ -89,11 +92,13 @@ assets/              Icons, emoji data, profile picture
   A new color token must be added to the template, then regenerated.
 - Sizing tokens: `radiusOuter 24`, `radiusInner 16`, `padCard 12`, `gapCard 10`,
   `btnH 54`, `sliderH 24`. Reuse them instead of new magic numbers.
-- Fonts: **Inter** for text, `JetBrainsMono Nerd Font Propo` for icons (Nerd Font glyphs).
-  Today `theme.js` still uses JetBrains Mono for both and some modules hardcode "Inter".
-  Phase 1 of the refactor turns both into tokens (`Theme.textFont` = Inter,
-  `Theme.iconFont` = JetBrains Mono). Never hardcode a font family. The app→icon mapping
-  is in `utils/Icons.qml`.
+- Fonts: `Theme.textFont` (**Inter**) for text, `Theme.iconFont` (`JetBrainsMono Nerd
+  Font Propo`) for Nerd Font glyphs. Inter has no Nerd glyphs, so a glyph next to text
+  needs its own `Text` with `iconFont`. Never hardcode a font family. The app→icon
+  mapping is in `utils/Icons.qml`.
+- `theme.js` values are **strings**, not `color` objects: `Theme.accent.r` is
+  `undefined`. For transparency use `Qt.alpha(Theme.accent, 0.2)`; only `color`-typed
+  QML properties expose `.r/.g/.b`.
 - Reuse `components/` (ExpressiveButton, ExpressiveSlider, Card, Chip, ClickRipple,
   WavyProgress, popouts/*) before building new widgets. If a pattern repeats in two or
   more modules, extract it into `components/`.
