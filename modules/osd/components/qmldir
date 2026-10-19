@@ -1,0 +1,8 @@
+module osd
+AnimatedContainer 1.0 AnimatedContainer.qml
+MainCard 1.0 MainCard.qml
+SideCard 1.0 SideCard.qml
+OsdCard 1.0 OsdCard.qml
+OsdSlider 1.0 OsdSlider.qml
+VolumePanel 1.0 VolumePanel.qml
+BrightnessPanel 1.0 BrightnessPanel.qml

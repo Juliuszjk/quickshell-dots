@@ -1,0 +1,12 @@
+module Services
+CommandPoll 1.0 CommandPoll.qml
+singleton Battery 1.0 Battery.qml
+singleton Updates 1.0 Updates.qml
+singleton Hypr 1.0 Hypr.qml
+singleton NotificationService 1.0 NotificationService.qml
+singleton Nmcli 1.0 Nmcli.qml
+singleton Network 1.0 Network.qml
+singleton TitleState 1.0 TitleState.qml
+singleton AvatarState 1.0 AvatarState.qml
+singleton FocusMode 1.0 FocusMode.qml
+singleton Private 1.0 Private.qml

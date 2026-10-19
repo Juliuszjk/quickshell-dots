@@ -1,0 +1,2 @@
+module hub.components.calendar
+CalendarGrid 1.0 CalendarGrid.qml

@@ -1,0 +1,8 @@
+module SpotlightModule
+
+Spotlight 1.0 Wrapper.qml
+Content 1.0 Content.qml
+
+LanguageBar 1.0 components/LanguageBar.qml
+ResultDelegate 1.0 components/ResultDelegate.qml
+WeatherView 1.0 components/WeatherView.qml

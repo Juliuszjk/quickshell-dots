@@ -1,0 +1,5 @@
+module bluetooth
+BluetoothLeft 1.0 BluetoothLeft.qml
+BluetoothRight 1.0 BluetoothRight.qml
+BluetoothRoot 1.0 BluetoothRoot.qml
+BluetoothTab 1.0 BluetoothTab.qml

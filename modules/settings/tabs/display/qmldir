@@ -1,0 +1,8 @@
+module display
+DisplayTab 1.0 DisplayTab.qml
+DisplayRoot 1.0 DisplayRoot.qml
+InputTab 1.0 InputTab.qml
+MonitorTab 1.0 MonitorTab.qml
+PerformanceTab 1.0 PerformanceTab.qml
+TweaksTab 1.0 TweaksTab.qml
+VisualsTab 1.0 VisualsTab.qml

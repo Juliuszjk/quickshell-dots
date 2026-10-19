@@ -1,0 +1,7 @@
+module calendar.components
+MonthGrid 1.0 MonthGrid.qml
+SyncStatusRow 1.0 SyncStatusRow.qml
+SearchBar 1.0 SearchBar.qml
+EventListHeader 1.0 EventListHeader.qml
+EventCard 1.0 EventCard.qml
+EventList 1.0 EventList.qml

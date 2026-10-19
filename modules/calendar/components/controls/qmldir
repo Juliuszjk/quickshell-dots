@@ -1,0 +1,3 @@
+module calendar.components.controls
+EditorField 1.0 EditorField.qml
+NavBtn 1.0 NavBtn.qml

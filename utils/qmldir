@@ -1,0 +1,8 @@
+module Utils
+singleton Helpers 1.0 Helpers.qml
+singleton Colors 1.0 Colors.qml
+singleton Icons 1.0 Icons.qml
+singleton Calendars 1.0 Calendars.qml
+singleton Dates 1.0 Dates.qml
+singleton NetworkConnection NetworkConnection.qml
+

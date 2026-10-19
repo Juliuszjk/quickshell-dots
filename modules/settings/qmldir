@@ -1,0 +1,4 @@
+module Settings
+SettingsWindow 1.0 SettingsWindow.qml
+Content 1.0 Content.qml
+Sidebar 1.0 Sidebar.qml

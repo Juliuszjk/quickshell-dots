@@ -1,0 +1,3 @@
+module calendar
+CalendarMenu 1.0 menu/CalendarMenu.qml
+EventEditor 1.0 editor/EventEditor.qml

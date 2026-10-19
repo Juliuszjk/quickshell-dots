@@ -1,0 +1,7 @@
+module OsdModule
+
+OsdWindow 1.0 OsdWindow.qml
+OsdContent 1.0 Content.qml
+ThemeOsdContent 1.0 theme/Content.qml
+
+OsdConfig 1.0 config/OsdConfig.qml

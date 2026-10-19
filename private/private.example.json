@@ -1,0 +1,8 @@
+{
+    "profileName": "User",
+    "calendarEmail": "you@example.com",
+    "weatherApiKey": "your-openweathermap-api-key",
+    "weatherFallbackLat": 0,
+    "weatherFallbackLon": 0,
+    "weatherFallbackCity": "Unknown"
+}

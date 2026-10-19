@@ -1,0 +1,3 @@
+module hub.notifications
+NotifItem 1.0 NotifItem.qml
+NotifPopupCard 1.0 NotifPopupCard.qml

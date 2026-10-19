@@ -1,0 +1,3 @@
+module Widgets
+WavyLine 1.0 WavyLine.qml
+WavyProgress 1.0 WavyProgress.qml

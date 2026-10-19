@@ -1,0 +1,11 @@
+# Personal values: copy private/private.example.json to private/private.json
+private/*
+!private/private.example.json
+
+# Runtime caches
+.cache/
+*.qmlc
+.qmlc/
+
+# Backups
+*.bak*

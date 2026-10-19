@@ -1,0 +1,7 @@
+module Controls
+ButtonBase 1.0 ButtonBase.qml
+IconTextButton 1.0 IconTextButton.qml
+Chip 1.0 Chip.qml
+ExpressiveButton 1.0 ExpressiveButton.qml
+ExpressiveSlider 1.0 ExpressiveSlider.qml
+MediaButton 1.0 MediaButton.qml

@@ -1,0 +1,61 @@
+import QtQuick
+
+// Command prefixes, help catalogue, and global search limits for Spotlight.
+Item {
+    id: root
+
+    readonly property string cmdApp:     "a"
+    readonly property string cmdClip:    "c"
+    readonly property string cmdWin:     "w"
+    readonly property string cmdKill:    "k"
+    readonly property string cmdSsh:     "ssh"
+    readonly property string cmdTrans:   "t"
+    readonly property string cmdDef:     "def"
+    readonly property string cmdWeb:     "g"
+    readonly property string cmdPower:   "p"
+    readonly property string cmdHelp:    "h"
+    readonly property string cmdEmoji:   "e"
+    readonly property string cmdWeather: "weather"
+
+    readonly property var allCmds: [
+        cmdApp, cmdClip, cmdWin, cmdKill, cmdSsh,
+        cmdTrans, cmdDef, cmdWeb, cmdPower, cmdHelp,
+        cmdEmoji, cmdWeather
+    ]
+
+    readonly property var globalLimits: ({
+        power:     3,
+        ssh:       2,
+        windows:   3,
+        apps:      5,
+        emojis:    3,
+        appsEmpty: 8
+    })
+
+    readonly property var helpItems: [
+        { name: "Applications", iconText: "󰀲", action: "/" + cmdApp     + " ", desc: "Search and launch apps (/"     + cmdApp     + " name)"     },
+        { name: "Power",        iconText: "󰐥", action: "/" + cmdPower   + " ", desc: "Power options and lock (/"     + cmdPower   + ")"           },
+        { name: "Calculator",   iconText: "󰪚", action: "= ",                   desc: "Math calculations (= 2+2*2)"                                },
+        { name: "Clipboard",    iconText: "󰅍", action: "/" + cmdClip    + " ", desc: "Clipboard history (/"          + cmdClip    + " text)"      },
+        { name: "Windows",      iconText: "󰖲", action: "/" + cmdWin     + " ", desc: "Switch open windows (/"        + cmdWin     + " name)"      },
+        { name: "Translate",    iconText: "󰊿", action: "/" + cmdTrans   + " ", desc: "Auto-detect translate (/"      + cmdTrans   + " word)"      },
+        { name: "Dictionary",   iconText: "", action: "/" + cmdDef     + " ", desc: "English dictionary (/"         + cmdDef     + " word)"      },
+        { name: "Emoji",        iconText: "󰱨", action: "/" + cmdEmoji   + " ", desc: "Search emojis (/"             + cmdEmoji   + " heart)"     },
+        { name: "Processes",    iconText: "󰒓", action: "/" + cmdKill    + " ", desc: "Search and kill process (/"    + cmdKill    + " discord)"   },
+        { name: "Web Search",   iconText: "󰖟", action: "?",                   desc: "Quick web search (? linux)"                                 },
+        { name: "SSH",          iconText: "󰣀", action: "/" + cmdSsh     + " ", desc: "SSH connect (/"               + cmdSsh     + " server)"    },
+        { name: "Weather",      iconText: "󰖐", action: "/" + cmdWeather,       desc: "Full forecast (/"             + cmdWeather + ")"           }
+    ]
+
+    readonly property var skinTones: [
+        { suffix: "",   name: "Default"      },
+        { suffix: "🏻", name: "Light"        },
+        { suffix: "🏼", name: "Medium-Light" },
+        { suffix: "🏽", name: "Medium"       },
+        { suffix: "🏾", name: "Medium-Dark"  },
+        { suffix: "🏿", name: "Dark"         }
+    ]
+
+    readonly property var skinToneBlacklist: ["arrow", "triangle", "polygon", "magnifying", "chart"]
+    readonly property var skinToneWhitelist: ["hand", "thumb", "finger", "fist", "wave", "clap", "pray", "muscle", "peace", "vulcan", "shaka", "nail polish"]
+}

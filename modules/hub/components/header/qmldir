@@ -1,0 +1,3 @@
+module hub.components.header
+Header 1.0 Header.qml
+PowerMenuGrid 1.0 PowerMenuGrid.qml
