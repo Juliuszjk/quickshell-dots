@@ -5,5 +5,8 @@ ClickRipple 1.0 effects/ClickRipple.qml
 ExpressiveButton 1.0 controls/ExpressiveButton.qml
 ExpressiveSlider 1.0 controls/ExpressiveSlider.qml
 MediaButton 1.0 controls/MediaButton.qml
+Toggle 1.0 controls/Toggle.qml
+PillButton 1.0 controls/PillButton.qml
 Ripple 1.0 effects/Ripple.qml
 WavyProgress 1.0 widgets/WavyProgress.qml
+Separator 1.0 widgets/Separator.qml

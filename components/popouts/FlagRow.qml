@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../theme.js" as Theme
+import "../controls"
 
 Rectangle {
     id: fr
@@ -59,41 +60,15 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            id: tog
+        Toggle {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-            Layout.preferredWidth: 46
-            Layout.preferredHeight: 24
-            radius: 12
-            color: fr.isOn
-                   ? Qt.alpha(Theme.accent, 0.95)
-                   : Qt.rgba(1, 1, 1, 0.08)
-            border.width: 1
-            border.color: fr.isOn
-                          ? Qt.alpha(Theme.accent, 0.55)
-                          : Theme.border
-            Behavior on color { ColorAnimation { duration: 180 } }
-
-            Rectangle {
-                width: 18
-                height: 18
-                radius: 9
-                color: Theme.bgCard
-                anchors.verticalCenter: parent.verticalCenter
-                x: fr.isOn ? tog.width - width - 3 : 3
-                Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const nv = !fr.isOn
-                    ctx.setFlagValue(fr.propName, nv)
-                    const vi = nv ? 1 : 0
-                    if (fr.liveApply) ctx.hyprSetLive(fr.hyprPath, vi, fr.confFile)
-                    else ctx.confOnly(fr.hyprPath, vi, fr.confFile)
-                }
+            checked: fr.isOn
+            onToggled: {
+                const nv = !fr.isOn
+                ctx.setFlagValue(fr.propName, nv)
+                const vi = nv ? 1 : 0
+                if (fr.liveApply) ctx.hyprSetLive(fr.hyprPath, vi, fr.confFile)
+                else ctx.confOnly(fr.hyprPath, vi, fr.confFile)
             }
         }
     }
