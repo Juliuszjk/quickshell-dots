@@ -6,6 +6,9 @@ import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 import "../../../../components/controls"
 
+// MonitorTab — Display → Monitor: brightness, night light, monitor list and the
+// resolution / refresh-rate picker (MonitorModes).
+
 ColumnLayout {
     id: tab
     required property var ctx

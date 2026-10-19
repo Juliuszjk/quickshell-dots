@@ -4,6 +4,9 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import "../../../../theme.js" as Theme
 
+// ColorOverlay — after a wallpaper is picked, shows matugen's candidate source
+// colours as swatches to choose the scheme from.
+
 Rectangle {
     id: root
 

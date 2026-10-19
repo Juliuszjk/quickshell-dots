@@ -7,6 +7,8 @@ import Quickshell.Services.SystemTray
 import ".."
 import "../../../theme.js" as Theme
 
+// Tray — system tray icons (minus `hiddenItems`), sharing one TrayMenu.
+
 Item {
     id: root
     

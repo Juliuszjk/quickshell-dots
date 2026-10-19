@@ -1,5 +1,7 @@
 import QtQuick
 
+// AnimatedContainer — slides and fades the OSD cards in and out with osdVisible.
+
 Item {
     id: root
 

@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import Quickshell
 import "../../../../services" as Svc
 
+// InputTab — list of audio input devices (microphones).
+
 ListView {
     required property var ctx
 

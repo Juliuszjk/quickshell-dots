@@ -9,6 +9,9 @@ import "../../../theme.js" as Theme
 import "../../../components/controls"
 import "../../../components/widgets"
 
+// BluetoothMenu — bar dropdown: Bluetooth power, connected and paired devices with
+// battery levels, quick connect / disconnect, link to Settings.
+
 BarDropdownMenu {
     id: root
 
@@ -44,7 +47,7 @@ BarDropdownMenu {
         return "󰂃"
     }
 
-    // ── Header ────────────────────────────────────────────────────────────────
+    // ── HEADER ────────────────────────────────────────────────────────────────
     Text {
         text: qsTr("Bluetooth")
         color: Theme.fgMain
@@ -56,7 +59,7 @@ BarDropdownMenu {
         Layout.leftMargin: 2
     }
 
-    // ── Enabled toggle ────────────────────────────────────────────────────────
+    // ── ENABLED TOGGLE ────────────────────────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 30
@@ -78,7 +81,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Discovering toggle ────────────────────────────────────────────────────
+    // ── DISCOVERING TOGGLE ────────────────────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 30
@@ -118,7 +121,7 @@ BarDropdownMenu {
         Layout.topMargin: 4
     }
 
-    // ── Saved Devices ─────────────────────────────────────────────────────────
+    // ── SAVED DEVICES ─────────────────────────────────────────────────────────
     Repeater {
         model: ScriptModel {
             values: {
@@ -131,7 +134,7 @@ BarDropdownMenu {
         delegate: deviceDelegateComp
     }
 
-    // ── Dynamic Separator ─────────────────────────────────────────────────────
+    // ── DYNAMIC SEPARATOR ─────────────────────────────────────────────────────
     Separator {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
@@ -145,7 +148,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Available Devices ─────────────────────────────────────────────────────
+    // ── AVAILABLE DEVICES ─────────────────────────────────────────────────────
     Repeater {
         model: ScriptModel {
             values: {
@@ -163,7 +166,7 @@ BarDropdownMenu {
         Layout.topMargin: 4
     }
 
-    // ── Open Settings (Bluetooth tab = index 2) ───────────────────────────────
+    // ── OPEN SETTINGS (Bluetooth tab = index 2) ───────────────────────────────
     PillButton {
         icon:  "󰒓"
         label: qsTr("Open settings")
@@ -173,7 +176,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Single Device Delegate (Component) ────────────────────────────────────
+    // ── SINGLE DEVICE DELEGATE (Component) ────────────────────────────────────
     Component {
         id: deviceDelegateComp
 

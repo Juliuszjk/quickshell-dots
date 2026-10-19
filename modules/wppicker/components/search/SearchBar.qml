@@ -4,6 +4,9 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import "../../../../theme.js" as Theme
 
+// SearchBar — wallpaper picker search field; also forwards arrow keys, Enter and
+// Escape to the picker.
+
 Rectangle {
     id: root
 

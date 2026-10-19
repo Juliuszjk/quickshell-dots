@@ -3,6 +3,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 
+// EventCard — one event in the calendar list: time, title, location and calendar
+// (plus the date in search results), with edit and delete buttons.
+
 Rectangle {
     id: root
 

@@ -5,6 +5,8 @@ import Quickshell
 import "../../../../services" as Svc
 import "../../../../theme.js" as Theme
 
+// PlaybackTab — apps currently playing audio, each with its own volume.
+
 Item {
     id: root
     required property var ctx

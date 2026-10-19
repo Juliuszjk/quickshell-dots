@@ -3,6 +3,9 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import Quickshell.Services.SystemTray
 
+// TrayItem — one tray icon: left click activates the app, right click opens its
+// menu in the shared TrayMenu.
+
 Item {
     id: root
 

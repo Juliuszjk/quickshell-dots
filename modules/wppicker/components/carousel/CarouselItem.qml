@@ -4,6 +4,9 @@ import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
 import "../../../../theme.js" as Theme
 
+// CarouselItem — one wallpaper thumbnail with its name; reports hover (select)
+// and click (activate).
+
 Item {
     id: del
 

@@ -2,6 +2,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
+// FocusMode — distraction-free toggle: hides the bar (shell.qml) and drops gaps,
+// borders, rounding and inactive opacity; the previous values are saved and restored.
+
 Singleton {
     id: root
 

@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
 
+// NetworkSettings — connect / disconnect a network, password, auto-connect,
+// forget.
+
 Item {
     id: basicSettingsRoot
     property var activeNetwork: null

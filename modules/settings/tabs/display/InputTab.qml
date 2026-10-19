@@ -2,6 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
 
+// InputTab — Display → Input Devices: mouse sensitivity, touchpad scroll, key
+// repeat, input flags.
+
 ColumnLayout {
     required property var ctx
 

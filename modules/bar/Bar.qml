@@ -5,6 +5,9 @@ import "../../services" as Svc
 import "../../utils"
 import "../../theme.js" as Theme
 
+// Bar — the top panel: workspaces on the left, window title / playing track in
+// the middle, tray, updates, connectivity, battery and clock on the right.
+
 PanelWindow {
     id: win
 

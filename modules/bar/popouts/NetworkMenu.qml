@@ -9,6 +9,9 @@ import "../../../utils"
 import "../../../services" as Svc
 import "../../../components/widgets"
 
+// NetworkMenu — bar dropdown: Wi-Fi power, Ethernet, hotspot, saved and other
+// networks with an inline password field, link to Settings.
+
 BarDropdownMenu {
     id: root
 
@@ -35,7 +38,7 @@ BarDropdownMenu {
     readonly property var  savedNetworks: listVisible ? Svc.Network.networks.filter(n => n.known) : []
     readonly property var  otherNetworks: listVisible ? Svc.Network.networks.filter(n => !n.known) : []
 
-    // ── Wired / Ethernet ──────────────────────────────────────────────────────
+    // ── WIRED / ETHERNET ──────────────────────────────────────────────────────
     ColumnLayout {
         // Show block only if Ethernet is physically connected
         visible: Svc.Network.hasEthernet
@@ -96,7 +99,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Header ────────────────────────────────────────────────────────────────
+    // ── HEADER ────────────────────────────────────────────────────────────────
     Text {
         text: qsTr("Wireless")
         color: Theme.fgMain
@@ -108,7 +111,7 @@ BarDropdownMenu {
         Layout.leftMargin: 2
     }
 
-    // ── Enabled toggle + Rescan (side by side) ────────────────────────────────
+    // ── ENABLED TOGGLE + RESCAN (side by side) ────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 30
@@ -164,7 +167,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Hotspot toggle ────────────────────────────────────────────────────────
+    // ── HOTSPOT TOGGLE ────────────────────────────────────────────────────────
     RowLayout {
         visible: Svc.Network.hotspotAvailable
         Layout.fillWidth: true
@@ -225,7 +228,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Network count ─────────────────────────────────────────────────────────
+    // ── NETWORK COUNT ─────────────────────────────────────────────────────────
     Text {
         visible: Svc.Network.wifiEnabled && !Svc.Network.hotspotActive
         text: Svc.Network.networks.length === 1
@@ -243,14 +246,14 @@ BarDropdownMenu {
         Layout.topMargin: 4
     }
 
-    // ── Saved Networks ────────────────────────────────────────────────────────
+    // ── SAVED NETWORKS ────────────────────────────────────────────────────────
     // ScriptModel keeps delegates (and a half-typed password) while signal levels change
     Repeater {
         model: ScriptModel { values: root.savedNetworks }
         delegate: networkDelegateComp
     }
 
-    // ── Dynamic Separator ─────────────────────────────────────────────────────
+    // ── DYNAMIC SEPARATOR ─────────────────────────────────────────────────────
     Separator {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
@@ -258,7 +261,7 @@ BarDropdownMenu {
         visible: root.savedNetworks.length > 0 && root.otherNetworks.length > 0
     }
 
-    // ── Other Networks ────────────────────────────────────────────────────────
+    // ── OTHER NETWORKS ────────────────────────────────────────────────────────
     Repeater {
         model: ScriptModel { values: root.otherNetworks }
         delegate: networkDelegateComp
@@ -268,7 +271,7 @@ BarDropdownMenu {
         Layout.topMargin: 4
     }
 
-    // ── Open Settings ─────────────────────────────────────────────────────────
+    // ── OPEN SETTINGS ─────────────────────────────────────────────────────────
     PillButton {
         icon:  "󰒓"
         label: qsTr("Open settings")
@@ -278,7 +281,7 @@ BarDropdownMenu {
         }
     }
 
-    // ── Single Network Delegate (Component) ───────────────────────────────────
+    // ── SINGLE NETWORK DELEGATE (Component) ───────────────────────────────────
     Component {
         id: networkDelegateComp
 

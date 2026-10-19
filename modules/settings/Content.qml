@@ -3,6 +3,8 @@ import QtQuick.Layouts
 import "../../theme.js" as Theme
 import "../../components/widgets"
 
+// Content — Settings window body: the sidebar and the loaded tab page.
+
 RowLayout {
     id: rootLayout
     spacing: 20
@@ -12,7 +14,7 @@ RowLayout {
     Sidebar {
         id: sidebar
         Layout.fillHeight: true
-        // Używamy implicitWidth, aby zapobiec zapętleniu szerokości
+        // implicitWidth, not a binding to the layout, avoids a width binding loop
         Layout.preferredWidth: implicitWidth
 
         onTabChanged: (sourceUrl) => {

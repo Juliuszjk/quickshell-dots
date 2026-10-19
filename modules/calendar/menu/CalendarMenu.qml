@@ -11,6 +11,9 @@ import "../editor"
 import "../../../utils"
 import "../../../components/widgets"
 
+// CalendarMenu — full-screen overlay with the month grid on the left and the
+// event list / editor on the right. Data and actions come from CalendarService.
+
 PanelWindow {
     id: root
 

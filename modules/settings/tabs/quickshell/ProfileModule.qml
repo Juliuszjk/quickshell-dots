@@ -7,11 +7,14 @@ import Quickshell.Io
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
 
+// ProfileModule — profile picture (pick, zoom and crop into assets/profile.jpg)
+// and the bar title colour switch.
+
 GridLayout {
     id: profileRoot
     Layout.alignment: Qt.AlignHCenter
 
-    // --- RESPONSIVE STATE ---
+    // ── RESPONSIVE STATE ──────────────────────────────────────────────────────
     readonly property bool isCompact: rootWindow.width < 1000
     columns: isCompact ? 1 : 2
     columnSpacing: 48
@@ -49,7 +52,7 @@ GridLayout {
         }
     }
 
-    // ── Avatar cropper ────────────────────────────────────────────────
+    // ── AVATAR CROPPER ────────────────────────────────────────────────────────
     Item {
         id: cropperContainer
         Layout.alignment: Qt.AlignHCenter // Keep centered when stacked
@@ -152,7 +155,7 @@ GridLayout {
         }
     }
 
-    // ── Name + buttons ────────────────────────────────────────────────
+    // ── NAME + BUTTONS ────────────────────────────────────────────────────────
     ColumnLayout {
         Layout.alignment: profileRoot.isCompact ? Qt.AlignHCenter : Qt.AlignVCenter
         spacing: 16
@@ -198,7 +201,7 @@ GridLayout {
             }
         }
 
-        // ── Title color toggle ─────────────────────────────────────────
+        // ── TITLE COLOR TOGGLE ────────────────────────────────────────────────
         Rectangle {
             id: titleColorBtn
             Layout.alignment: profileRoot.isCompact ? Qt.AlignHCenter : Qt.AlignLeft

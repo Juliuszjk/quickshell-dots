@@ -4,6 +4,9 @@ import Quickshell
 import Quickshell.Io
 import "../../../../theme.js" as Theme
 
+// ColorPickerModule — pick one of the colour schemes matugen offers for the
+// current wallpaper and apply it.
+
 ColumnLayout {
     id: colorPickerRoot
     Layout.alignment: Qt.AlignHCenter
@@ -90,7 +93,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: 24
 
-        // ── Left: 4 source swatches vertical ─────────────────────────────
+        // ── LEFT: 4 SOURCE SWATCHES VERTICAL ──────────────────────────────────
         ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 8
@@ -140,7 +143,7 @@ ColumnLayout {
             }
         }
 
-        // ── Divider ───────────────────────────────────────────────────────
+        // ── DIVIDER ───────────────────────────────────────────────────────────
         Rectangle {
             Layout.alignment: Qt.AlignVCenter
             width: 1
@@ -149,7 +152,7 @@ ColumnLayout {
             visible: colorPickerRoot.palettes.length === 4
         }
 
-        // ── Right: palette tiles vertical ─────────────────────────────────
+        // ── RIGHT: PALETTE TILES VERTICAL ─────────────────────────────────────
         Item {
             id: strip
             Layout.alignment: Qt.AlignVCenter
@@ -231,7 +234,7 @@ ColumnLayout {
         }
     }
 
-    // ── Apply button bottom ───────────────────────────────────────────
+    // ── APPLY BUTTON BOTTOM ───────────────────────────────────────────────────
     Rectangle {
         Layout.alignment: Qt.AlignHCenter
         visible: colorPickerRoot.previewColors.length === 4

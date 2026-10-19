@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
 
+// NetworkAdvanced — editor for a saved Wi-Fi profile (details, security,
+// identity, IPv4, IPv6) through nmcli, looked up by SSID → UUID.
+
 Item {
     id: advancedRoot
     property var activeNetwork: null

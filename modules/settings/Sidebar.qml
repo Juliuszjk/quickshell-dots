@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../../theme.js" as Theme
 
+// Sidebar — Settings tab list; collapses to icons when the window is narrow.
+
 Rectangle {
     id: rootSidebar
     color: "transparent"

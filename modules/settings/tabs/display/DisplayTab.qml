@@ -4,6 +4,9 @@ import "."
 import "display"
 import "../../../../theme.js" as Theme
 
+// DisplayTab — Settings → Display: tab bar (Monitor, Visuals, Input, Performance,
+// Power & Tweaks) over one shared DisplayRoot.
+
 Item {
     id: root
     Layout.fillWidth: true
@@ -24,7 +27,8 @@ Item {
         anchors.margins: 30
         spacing: 30
 
-        // === Tab Bar (Horizontally scrollable via drag & mouse wheel) ===
+        // ── TAB BAR ───────────────────────────────────────────────────────────
+        // Horizontally scrollable via drag & mouse wheel
         Flickable {
             id: tabsFlick
             Layout.fillWidth: true
@@ -111,7 +115,8 @@ Item {
             }
         }
 
-        // === Content (Static centered single column) ===
+        // ── CONTENT ───────────────────────────────────────────────────────────
+        // Static centered single column
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true

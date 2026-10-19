@@ -2,6 +2,8 @@ import QtQuick
 import "../../../theme.js" as Theme
 import "."
 
+// MainCard — OSD card holding the volume or the brightness panel, by activeType.
+
 OsdCard {
     id: root
 

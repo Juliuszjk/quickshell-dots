@@ -5,6 +5,9 @@ import Quickshell.Widgets
 import ".."
 import "../../../theme.js" as Theme
 
+// TrayMenu — dropdown for a tray icon's DBus menu (QsMenuOpener); submenus open
+// in a TraySubMenu.
+
 BarDropdownMenu {
     id: root
 

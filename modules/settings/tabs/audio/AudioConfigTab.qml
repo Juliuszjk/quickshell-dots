@@ -5,8 +5,9 @@ import Quickshell
 import Quickshell.Io
 import "../../../../theme.js" as Theme
 
-// ── AudioConfigTab ─────────────────────────────────────────────────────────
-// Card profile selector — each card is a collapsible dropdown.
+// AudioConfigTab — sound card profile selector (Settings → Audio → Configuration);
+// each card is a collapsible dropdown.
+
 Item {
     id: root
     required property var ctx
@@ -103,7 +104,7 @@ Item {
 
                     readonly property bool isOpen: root.openIndex === cardCol.index
 
-                    // ── Header ────────────────────────────────────────────────
+                    // ── HEADER ────────────────────────────────────────────────
                     Rectangle {
                         id: headerRect
                         width: cardCol.width
@@ -178,7 +179,7 @@ Item {
                         }
                     }
 
-                    // ── Profile list (animated clip container) ────────────────
+                    // ── PROFILE LIST (animated clip container) ────────────────
                     Item {
                         id: profilesClip
                         width: cardCol.width

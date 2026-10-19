@@ -3,6 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 
+// SearchBar — calendar menu search field; emits searchChanged(q) as you type.
+
 Rectangle {
     id: root
 

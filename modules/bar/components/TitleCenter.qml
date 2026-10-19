@@ -4,6 +4,9 @@ import Quickshell.Hyprland
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
+// TitleCenter — middle of the bar: the playing track (any MPRIS player that is
+// playing) or, otherwise, the focused window's title.
+
 Item {
     id: centerGroup
     required property var barPalette

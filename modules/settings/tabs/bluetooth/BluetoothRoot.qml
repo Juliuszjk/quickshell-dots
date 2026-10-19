@@ -3,6 +3,9 @@ import Quickshell
 import Quickshell.Io
 import "../../../../services" as Svc
 
+// BluetoothRoot — shared state for the Bluetooth tab (`btContext`): adapter and
+// device lists from BluetoothService, plus rename helpers (bluetoothctl).
+
 Item {
     id: root
     // Native Adapter Reference

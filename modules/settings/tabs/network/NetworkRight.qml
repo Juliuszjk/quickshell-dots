@@ -5,6 +5,9 @@ import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
 import "../../../../components/widgets"
 
+// NetworkRight — the selected network: header, then its settings or the advanced
+// profile editor.
+
 Item {
     id: rightPanelRoot
     required property var rootTab
@@ -40,7 +43,8 @@ Item {
         return "󰤯"
     }
 
-    // --- BACK BUTTON (Mobile Only) ---
+    // ── BACK BUTTON ───────────────────────────────────────────────────────────
+    // Mobile only
     Rectangle {
         z: 10
         anchors.top: parent.top
@@ -70,7 +74,7 @@ Item {
         }
     }
 
-    // --- GEAR ICON ---
+    // ── GEAR ICON ─────────────────────────────────────────────────────────────
     Rectangle {
         z: 10
         anchors.top: parent.top
@@ -101,7 +105,7 @@ Item {
         }
     }
 
-    // --- ACTIVE NETWORK DETAILS ---
+    // ── ACTIVE NETWORK DETAILS ────────────────────────────────────────────────
     ColumnLayout {
         id: activeStateLayout
         anchors.fill: parent
@@ -112,7 +116,7 @@ Item {
 
         Item { Layout.preferredHeight: 10 }
 
-        // --- HEADER ---
+        // ── HEADER ────────────────────────────────────────────────────────────
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             width: 100; height: 100; radius: 50
@@ -163,7 +167,7 @@ Item {
             Layout.topMargin: 5; Layout.bottomMargin: 5 
         }
 
-        // --- CONTENT SWITCHER ---
+        // ── CONTENT SWITCHER ──────────────────────────────────────────────────
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -181,7 +185,7 @@ Item {
         }
     }
 
-    // --- EMPTY STATE ---
+    // ── EMPTY STATE ───────────────────────────────────────────────────────────
     ColumnLayout {
         id: emptyStateLayout
         anchors.fill: parent

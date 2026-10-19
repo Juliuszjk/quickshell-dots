@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../components/controls" as Controls
 import "../../../theme.js" as Theme
 
+// EventEditor — create or edit an event: title, date, time range or all day,
+// location, description, calendar. Emits accepted(...) / cancelled().
+
 Rectangle {
     id: root
 

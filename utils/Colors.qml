@@ -3,6 +3,9 @@ import QtQuick
 import Quickshell
 import "../theme.js" as Theme
 
+// Colors — colours derived from theme.js that need real `color` values (alpha
+// variants for the bar).
+
 Singleton {
     id: root
 

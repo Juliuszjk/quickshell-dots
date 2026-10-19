@@ -7,6 +7,9 @@ import "../../../theme.js" as Theme
 import "../../../components/widgets"
 import "../../../services" as Svc
 
+// MonthGrid — the calendar menu's month view: month header with arrows and a
+// DayGrid with event dots; arrow keys move the selected day.
+
 Rectangle {
     id: root
 

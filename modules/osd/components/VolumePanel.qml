@@ -4,6 +4,9 @@ import "../../../theme.js" as Theme
 import "."
 import "../../../components/controls"
 
+// VolumePanel — OSD volume row: speaker / headphone icon, percentage and a
+// draggable slider up to volMax.
+
 Item {
     id: root
 

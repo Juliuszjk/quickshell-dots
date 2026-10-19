@@ -10,6 +10,9 @@ import "modules/hub" as HubModule
 import "modules/calendar" as CalendarModule
 import "modules/settings"
 
+// shell.qml — entry point: creates every module window and the global shortcuts
+// (bound in Hyprland as `quickshell:<name>`), and wires the bar to Hub and Settings.
+
 ShellRoot {
     id: root
 

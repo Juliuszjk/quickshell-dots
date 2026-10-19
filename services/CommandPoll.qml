@@ -1,6 +1,9 @@
 import QtQuick
 import Quickshell.Io
 
+// CommandPoll — runs `command` every `interval` ms while `running`, keeps the last
+// output in `text` and `parse(text)` in `value`. For CLI state with no native API.
+
 QtObject {
     id: root
 

@@ -6,6 +6,9 @@ import "../../../../components/controls"
 import "../../../../services" as Svc
 import "../../../../components/widgets"
 
+// NetworkLeft — Settings → Network left column: Wi-Fi power, scan, hotspot with
+// its connected devices, saved and available networks.
+
 ColumnLayout {
     id: leftRoot
     required property var rootTab
@@ -29,7 +32,7 @@ ColumnLayout {
         return "󰤯"
     }
 
-    // --- Header: Adapter Info & Controls ---
+    // ── HEADER: ADAPTER INFO & CONTROLS ───────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         spacing: 15
@@ -88,7 +91,7 @@ ColumnLayout {
 
     Separator {}
 
-    // --- Network Lists Container ---
+    // ── NETWORK LISTS CONTAINER ───────────────────────────────────────────────
     Flickable {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -133,7 +136,7 @@ ColumnLayout {
         }
     }
 
-    // --- Hotspot: Connected Devices ---
+    // ── HOTSPOT: CONNECTED DEVICES ────────────────────────────────────────────
     ColumnLayout {
         Layout.fillWidth: true
         Layout.rightMargin: 10

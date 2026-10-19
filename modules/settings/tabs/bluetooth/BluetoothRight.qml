@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
+// BluetoothRight — details of the selected Bluetooth device: status, connect /
+// disconnect, rename, forget.
+
 Item {
     id: rightPanelRoot
     required property var btContext
@@ -16,7 +19,8 @@ Item {
     property bool isEditingDevice: false
     property bool isMobile: false
 
-    // --- BACK BUTTON (Mobile Only) ---
+    // ── BACK BUTTON ───────────────────────────────────────────────────────────
+    // Mobile only
     Rectangle {
         z: 10
         anchors.top: parent.top
@@ -46,7 +50,7 @@ Item {
         }
     }
 
-    // --- ACTIVE DEVICE DETAILS ---
+    // ── ACTIVE DEVICE DETAILS ─────────────────────────────────────────────────
     ColumnLayout {
         id: activeStateLayout
         anchors.fill: parent
@@ -334,7 +338,7 @@ Item {
         Item { Layout.fillHeight: true }
     }
 
-    // --- EMPTY STATE ---
+    // ── EMPTY STATE ───────────────────────────────────────────────────────────
     ColumnLayout {
         id: emptyStateLayout
         anchors.fill: parent

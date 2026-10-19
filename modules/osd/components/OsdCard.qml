@@ -1,6 +1,8 @@
 import QtQuick
 import "../../../theme.js" as Theme
 
+// OsdCard — rounded OSD card background with a soft coloured glow.
+
 Item {
     id: root
 

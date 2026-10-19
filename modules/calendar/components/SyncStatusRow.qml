@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
+// SyncStatusRow — calendar sync state (syncing / error / last synced time) and a
+// refresh button.
+
 RowLayout {
     id: root
 

@@ -5,6 +5,9 @@ import "../../../../theme.js" as Theme
 import "../../../../components/controls"
 import "../../../../components/widgets"
 
+// BluetoothLeft — Settings → Bluetooth left column: adapter name and power, scan,
+// saved and available devices.
+
 ColumnLayout {
     required property var btContext
     required property var rootTab
@@ -14,7 +17,7 @@ ColumnLayout {
 
     property bool isEditingAdapter: false
 
-    // --- Header: Adapter Info & Controls ---
+    // ── HEADER: ADAPTER INFO & CONTROLS ───────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
         spacing: 15
@@ -120,7 +123,7 @@ ColumnLayout {
 
     Separator {}
 
-    // --- Device Container Views ---
+    // ── DEVICE CONTAINER VIEWS ────────────────────────────────────────────────
     Flickable {
         Layout.fillWidth: true
         Layout.fillHeight: true

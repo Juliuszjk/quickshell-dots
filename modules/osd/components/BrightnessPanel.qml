@@ -4,6 +4,8 @@ import "../../../theme.js" as Theme
 import "."
 import "../../../components/controls"
 
+// BrightnessPanel — OSD brightness row: icon, percentage and a draggable slider.
+
 Item {
     id: root
 

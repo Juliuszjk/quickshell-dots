@@ -3,6 +3,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
+// Dates — date helpers shared by the calendar views ("yyyy-MM-dd" strings, month
+// grid math, moving the selection).
+
 Singleton {
     function todayStr() {
         const d = new Date()

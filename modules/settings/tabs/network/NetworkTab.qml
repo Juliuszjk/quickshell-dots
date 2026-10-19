@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
+// NetworkTab — Settings → Network: network list and details side by side, one pane
+// at a time on narrow windows.
+
 Item {
     id: root
     Layout.fillWidth: true

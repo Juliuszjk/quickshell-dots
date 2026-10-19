@@ -1,5 +1,8 @@
 import QtQuick
 
+// OsdConfig — OSD tunables: timings, limits, sizes, animation and opacity values,
+// icon sets and the volume / brightness icon pickers.
+
 QtObject {
     id: root
 

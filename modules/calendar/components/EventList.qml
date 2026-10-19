@@ -3,6 +3,8 @@ import QtQuick.Controls
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
+// EventList — events of the selected day, or search results across all events.
+
 ListView {
     id: root
 

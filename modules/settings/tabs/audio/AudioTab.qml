@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
+// AudioTab — Settings → Audio: playback streams, output and input devices, and a
+// Configuration page with each sound card's profile (AudioConfigTab).
+
 Item {
     id: root
     Layout.fillWidth: true

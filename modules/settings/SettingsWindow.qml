@@ -4,6 +4,9 @@ import Quickshell
 import Quickshell.Io
 import "../../theme.js" as Theme
 
+// SettingsWindow — the Settings window (title `quickshell-settings`, matched by a
+// Hyprland window rule). `qs ipc call settings open <tab>` / `toggle`.
+
 Window {
     id: rootWindow
     width: 1500

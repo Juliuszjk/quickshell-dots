@@ -6,6 +6,9 @@ import ".."
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
+// ConnectivityPill — bar pill with the network (Wi-Fi / Ethernet / hotspot) and
+// Bluetooth icons; each opens its dropdown menu.
+
 Item {
     id: root
 
@@ -19,11 +22,12 @@ Item {
     readonly property bool btEnabled:   Svc.BluetoothService.enabled
     readonly property bool btConnected: Svc.BluetoothService.anyConnected
 
-    readonly property bool hasEthernet: Svc.Network.hasEthernet
+    readonly property bool hasEthernet:        Svc.Network.hasEthernet
+    readonly property bool ethernetConnecting: Svc.Network.ethernetConnecting
 
     readonly property string networkIcon: {
         if (Svc.Network.hotspotActive) return "󰀂"
-        if (hasEthernet) return "󰈀"
+        if (hasEthernet || ethernetConnecting) return "󰈀"
         if (!Svc.Network.wifiEnabled) return "󰤭"
         const active = Svc.Network.active
         if (!active) return "󰤨"
@@ -41,6 +45,7 @@ Item {
 
     readonly property color networkColor: {
         if (Svc.Network.hotspotActive || hasEthernet) return barPalette.accent
+        if (ethernetConnecting) return barPalette.textPrimary   // plain until it's up
         if (!Svc.Network.wifiEnabled) return Theme.fgMuted
         return Svc.Network.active ? barPalette.accent : barPalette.textPrimary
     }

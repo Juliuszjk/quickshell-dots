@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
 
+// VisualsTab — Display → Visuals: rounding, gaps, borders, opacity and look flags.
+
 ColumnLayout {
     required property var ctx
 

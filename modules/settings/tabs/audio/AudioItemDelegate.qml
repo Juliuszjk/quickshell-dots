@@ -5,6 +5,9 @@ import "../../../../theme.js" as Theme
 import "../../../../components/controls"
 import "../../../../services" as Svc
 
+// AudioItemDelegate — one audio device or app stream: name, default marker, mute
+// button and volume slider (Pipewire node through Svc.Audio).
+
 Rectangle {
     id: delRoot
 

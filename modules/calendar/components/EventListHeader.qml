@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
+// EventListHeader — day label and event count (or the search result count), with
+// new-event and hard-refresh buttons.
+
 Rectangle {
     id: root
 

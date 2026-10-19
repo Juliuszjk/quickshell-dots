@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import "../../../../theme.js" as Theme
 
+// EditorField — single-line input with a placeholder, used by the event editor.
+
 Rectangle {
     id: ef
 

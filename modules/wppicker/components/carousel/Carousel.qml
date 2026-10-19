@@ -1,5 +1,8 @@
 import QtQuick
 
+// Carousel — horizontal wallpaper strip that keeps the selection centred and
+// filters by the search query.
+
 ListView {
     id: root
 

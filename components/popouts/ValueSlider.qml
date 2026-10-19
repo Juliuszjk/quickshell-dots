@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../theme.js" as Theme
 import "../controls"
 
+// ValueSlider — labelled TrackSlider with a value box that can also be typed into;
+// emits moved(v) within [valMin, valMax] in steps of valStep.
+
 Rectangle {
     id: vs
 

@@ -4,6 +4,9 @@ import Quickshell
 import Quickshell.Hyprland
 import "../utils"
 
+// Hypr — active workspace and the per-workspace window map for the bar, plus the
+// window → glyph rule (class, or the title for terminal apps).
+
 Singleton {
     id: root
 

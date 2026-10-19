@@ -2,6 +2,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
+// Helpers — sh(cmd) wraps a string for bash -c; det(cmd) runs it detached.
+
 Singleton {
     id: root
 

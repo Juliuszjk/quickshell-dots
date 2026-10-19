@@ -24,6 +24,9 @@ Singleton {
 
     readonly property bool   wifiEnabled:  Networking.wifiEnabled
     readonly property bool   hasEthernet:  wiredDevice?.connected ?? false
+    // Cable plugged in, NetworkManager still setting it up (DHCP…); shown in the bar
+    // right away, while the Ethernet → Wi-Fi rule waits for hasEthernet
+    readonly property bool   ethernetConnecting: wiredDevice?.state === ConnectionState.Connecting
     readonly property string ethernetName: wiredDevice?.network?.name || "Ethernet"
 
     // ── WI-FI NETWORKS ────────────────────────────────────────────────────────

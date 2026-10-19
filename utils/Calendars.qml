@@ -3,6 +3,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
+// Calendars — which calendars events can be written to: account calendars (named
+// by e-mail), minus holiday ones.
+
 Singleton {
     readonly property var readOnlyPatterns: [
         "święt", "holiday", "holid", "uroczyst", "public"

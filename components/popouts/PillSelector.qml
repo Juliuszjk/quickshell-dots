@@ -3,6 +3,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../theme.js" as Theme
 
+// PillSelector — row of pills to pick one value from `model` ({ l, i, v });
+// controlled: emits selected(value), the owner sets currentValue.
+
 RowLayout {
     id: pills
 

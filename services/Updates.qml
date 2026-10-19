@@ -3,6 +3,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// Updates — pending package update count (checkupdates, every 30 min) and
+// startUpdate(), which runs yay and flatpak in kitty.
+
 Singleton {
     id: root
 

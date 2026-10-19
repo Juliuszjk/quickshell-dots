@@ -4,6 +4,8 @@ import QtQuick.Layouts
 import Quickshell
 import "../../../../services" as Svc
 
+// OutputTab — list of audio output devices.
+
 ListView {
     required property var ctx
 

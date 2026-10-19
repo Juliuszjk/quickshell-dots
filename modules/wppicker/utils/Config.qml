@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
+// Config — wallpaper picker paths and the awww transition.
+
 Singleton {
     readonly property string symlinkPath:    Quickshell.env("HOME") + "/.config/hypr/current_wallpaper"
     readonly property string colorsScript:   Quickshell.env("HOME") + "/.config/quickshell/utils/scripts/wp-source-colors.sh"

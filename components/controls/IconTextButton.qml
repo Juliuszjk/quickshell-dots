@@ -3,10 +3,13 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../../theme.js" as Theme
 
+// IconTextButton — ButtonBase with a Nerd Font glyph (or image) and a label; in
+// toggle mode it shows the On/Off icon, text and colours for `checked`.
+
 ButtonBase {
     id: root
 
-    // --- Content API ---
+    // ── CONTENT API ───────────────────────────────────────────────────────────
     property string icon: ""
     property string text: ""
     property string iconSource: ""

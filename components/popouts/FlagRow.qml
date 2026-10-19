@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import "../../theme.js" as Theme
 import "../controls"
 
+// FlagRow — one Hyprland on/off option (icon, label, description, Toggle). Reads
+// and writes the value through `ctx` (DisplayRoot), live or config-only.
+
 Rectangle {
     id: fr
 

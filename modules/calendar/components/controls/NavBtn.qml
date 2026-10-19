@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import "../../../../theme.js" as Theme
 
+// NavBtn — small round icon button (month arrows, editor actions).
+
 Rectangle {
     id: root
 

@@ -3,13 +3,16 @@ import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import "../effects"
 
+// ButtonBase — rounded, hoverable press surface with an optional shimmer and a
+// toggle (checked) state. Emits clicked(mouse); IconTextButton builds on it.
+
 Item {
     id: root
     
     // Allow nesting content inside the button
     default property alias content: contentContainer.data
     
-    // --- Public API ---
+    // ── PUBLIC API ────────────────────────────────────────────────────────────
     property color bgColor: Qt.rgba(0.23, 0.25, 0.22, 0.25)
     property color hoverColor: Qt.rgba(1, 1, 1, 0.14)
     property color borderColor: "transparent"

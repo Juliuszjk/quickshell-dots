@@ -141,8 +141,15 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
 - Never stack two height animations (a parent `Behavior on height` chasing a child that
   already animates): it lags and wobbles. Animate in one place; the Hub panel follows its
   content directly and its column is anchored to the top, not `fill`.
-- Code style: 4-space indent, section dividers like `// ── NAME ────`, a short header
-  comment explaining what a file does, aligned property columns where neighbours do it.
+- Code style: 4-space indent, aligned property columns where neighbours do it.
+- Comments (unified 2026-10-19, keep it that way):
+  - Every file starts with a header comment right above the root object (after the
+    imports): `// Name — what it does`, one or two lines, plus how it's used if that
+    isn't obvious. Scripts use `# name — …` after the shebang.
+  - Section dividers: `// ── UPPER CASE NAME ───…`, padded with `─` to 81 characters
+    including the indent; an optional `(short note)` after the name, longer notes on
+    the next line as a normal comment.
+  - English only; comments say why or what a block is for, not what each line does.
 
 ## Private data
 
@@ -213,7 +220,7 @@ and config writing in the HyprConfig service; MediaCard uses `hub/components/med
 Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
 rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
 headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs;
-README.md (features, packages, install). Screenshots still to be added by the user. Remaining big files to consider:
+README.md (features, packages, install, screenshots in docs/screenshots/); comments unified. Remaining big files to consider:
 `bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes

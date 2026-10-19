@@ -2,6 +2,9 @@ import QtQuick
 import "../../../theme.js" as Theme
 import "."
 
+// SideCard — small OSD card next to the main one: mic mute (volume OSD) or the
+// night-light mode (brightness OSD).
+
 OsdCard {
     id: root
 

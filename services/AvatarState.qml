@@ -3,6 +3,9 @@ import Quickshell
 
 pragma Singleton
 
+// AvatarState — path and URL of the profile picture; refreshAvatar() reloads it
+// after it was replaced (cache-busting query).
+
 Singleton {
     id: sharedState
 

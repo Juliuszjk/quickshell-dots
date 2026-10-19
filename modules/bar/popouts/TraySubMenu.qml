@@ -4,6 +4,8 @@ import Quickshell
 import Quickshell.Wayland
 import "../../../theme.js" as Theme
 
+// TraySubMenu — popup next to the TrayMenu for one nested tray submenu.
+
 PopupWindow {
     id: root
 

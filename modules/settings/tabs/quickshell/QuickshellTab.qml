@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
+// QuickshellTab — Settings → Quickshell: profile and colour scheme.
+
 Item {
     id: root
     Layout.fillWidth: true
