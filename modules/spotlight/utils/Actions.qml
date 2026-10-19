@@ -15,6 +15,7 @@ Item {
     }
 
     function copyToClipboard(text, notifyTitle, notifyBody) {
-        execAndNotify(["bash", "-c", "echo -n '" + text + "' | wl-copy"], notifyTitle, notifyBody)
+        // Passed as an argument, never through a shell, so quotes in the text are safe
+        execAndNotify(["wl-copy", "--", text], notifyTitle, notifyBody)
     }
 }

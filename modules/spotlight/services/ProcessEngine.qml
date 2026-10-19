@@ -20,6 +20,7 @@ Item {
         property string pendingQuery: ""
         onTriggered: {
             psProcess.command = ["python3", "-c", `
+import sys
 import subprocess, json
 
 try:
@@ -37,7 +38,7 @@ try:
         groups[name]["cpu"] += float(cpu)
         groups[name]["pids"].append(pid)
 
-    q   = "${debounce.pendingQuery}".lower()
+    q   = sys.argv[1].lower()
     res = []
     for name, usage in sorted(groups.items(), key=lambda x: x[1]['mem'], reverse=True):
         if q and q not in name.lower(): continue
@@ -55,7 +56,7 @@ try:
     print(json.dumps(res))
 except:
     print("[]")
-            `]
+            `, debounce.pendingQuery]
             psProcess.running = true
         }
     }
