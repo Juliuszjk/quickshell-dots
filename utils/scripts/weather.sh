@@ -1,5 +1,6 @@
 #!/bin/bash
-# weather.sh — OpenWeatherMap current weather + 7-day forecast with IP geolocation.
+# weather.sh — OpenWeatherMap current weather (with sunrise/sunset) and a daily
+# forecast (up to 6 days from the free 5-day/3-hour API), with IP geolocation.
 # API key and fallback location are read from private/private.json.
 
 SHELL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -110,6 +111,8 @@ fetch_current() {
     local desc;  desc=$(echo  "$response" | jq -r '.weather[0].description // "Unknown"')
     local id;    id=$(echo    "$response" | jq -r '.weather[0].id   // 800')
     local icon;  icon=$(get_icon "$id")
+    local sunrise; sunrise=$(echo "$response" | jq -r '.sys.sunrise // 0')
+    local sunset;  sunset=$(echo  "$response" | jq -r '.sys.sunset  // 0')
     desc=$(echo "$desc" | sed 's/^\(.\)/\U\1/')
 
     local now; now=$(date +%s)
@@ -122,8 +125,10 @@ fetch_current() {
         --arg humid  "${humid}%" \
         --arg wind   "${wind} km/h" \
         --arg city   "$city" \
+        --argjson sunrise "$sunrise" \
+        --argjson sunset  "$sunset" \
         --argjson fetched_at "$now" \
-        '{temp:$temp,feels:$feels,desc:$desc,icon:$icon,id:$id,humid:$humid,wind:$wind,city:$city,fetched_at:$fetched_at}' \
+        '{temp:$temp,feels:$feels,desc:$desc,icon:$icon,id:$id,humid:$humid,wind:$wind,city:$city,sunrise:$sunrise,sunset:$sunset,fetched_at:$fetched_at}' \
         | tee "$CACHE_CURRENT" | jq 'del(.fetched_at)'
 }
 

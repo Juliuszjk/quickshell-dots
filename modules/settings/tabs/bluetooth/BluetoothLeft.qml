@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/controls"
 import "../../../../components/widgets"
+import "../../../../services" as Svc
 
 // BluetoothLeft — Settings → Bluetooth left column: adapter name and power, scan,
 // saved and available devices.
@@ -188,7 +189,7 @@ ColumnLayout {
                 spacing: 15
 
                 Text {
-                    text: btContext.deviceTypeIcon(modelData.icon)
+                    text: Svc.BluetoothService.typeIcon(modelData.icon)
                     color: modelData.connected ? Theme.accent : Theme.fgMuted
                     font.family: Theme.iconFont
                     font.pixelSize: 24

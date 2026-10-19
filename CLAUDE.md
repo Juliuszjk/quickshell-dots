@@ -220,8 +220,10 @@ and config writing in the HyprConfig service; MediaCard uses `hub/components/med
 Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
 rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
 headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs;
-README.md (features, packages, install, screenshots in docs/screenshots/); comments unified. Remaining big files to consider:
-`bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
+README.md (features, packages, install, screenshots in docs/screenshots/); comments unified. The bar menus' list items are their own files
+(`NetworkMenuItem`, `BluetoothMenuItem`), WeatherView's parts live in
+`spotlight/components/weather/` (SunArc, StatPill, ForecastRow); icon rules shared in
+services (`Network.signalIcon`, `BluetoothService.typeIcon` / `batteryIcon`).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes
   to `services/Network.qml` are verified read-only (state, `nmcli -t dev`, ping) and

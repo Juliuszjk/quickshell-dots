@@ -35,14 +35,6 @@ Item {
         }
     }
 
-    function getWifiIcon(strength) {
-        if (strength >= 80) return "󰤨"
-        if (strength >= 60) return "󰤥"
-        if (strength >= 40) return "󰤢"
-        if (strength >= 20) return "󰤟"
-        return "󰤯"
-    }
-
     // ── BACK BUTTON ───────────────────────────────────────────────────────────
     // Mobile only
     Rectangle {
@@ -124,7 +116,7 @@ Item {
             
             Text {
                 anchors.centerIn: parent
-                text: rootTab.activeNetwork ? getWifiIcon(Svc.Network.strengthOf(rootTab.activeNetwork)) : "󰤯"
+                text: rootTab.activeNetwork ? Svc.Network.signalIcon(Svc.Network.strengthOf(rootTab.activeNetwork)) : "󰤯"
                 font.family: Theme.iconFont
                 font.pixelSize: 48
                 color: (rootTab.activeNetwork && rootTab.activeNetwork.connected) ? Theme.accent : Theme.fgMain

@@ -34,6 +34,8 @@ Singleton {
     readonly property var active:   networks.find(n => n.connected) ?? null
 
     function strengthOf(n)   { return n ? Math.round(n.signalStrength * 100) : 0 }
+    // Wi-Fi glyph for a signal strength in percent (bar, menus, Settings)
+    function signalIcon(p)   { return p >= 80 ? "󰤨" : p >= 60 ? "󰤥" : p >= 40 ? "󰤢" : p >= 20 ? "󰤟" : "󰤯" }
     function isConnecting(n) { return n ? n.state === ConnectionState.Connecting : false }
     function isSecure(n)     { return n ? n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe : false }
     function isEnterprise(n) {

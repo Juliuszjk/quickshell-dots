@@ -13,4 +13,6 @@ BarDropdownMenu 1.0 components/BarDropdownMenu.qml
 ConnectivityPill 1.0 components/ConnectivityPill.qml
 Clock 1.0 components/Clock.qml
 NetworkMenu 1.0 popouts/NetworkMenu.qml
+NetworkMenuItem 1.0 popouts/NetworkMenuItem.qml
 BluetoothMenu 1.0 popouts/BluetoothMenu.qml
+BluetoothMenuItem 1.0 popouts/BluetoothMenuItem.qml

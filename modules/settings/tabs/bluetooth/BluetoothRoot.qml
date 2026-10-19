@@ -71,18 +71,4 @@ Item {
     function forgetDevice(dev) {
         if (dev) dev.forget()
     }
-
-    function deviceTypeIcon(icon) {
-        const i = (icon || "").toLowerCase()
-        if (i.includes("headset") || i.includes("headphone")) return "󰋋"
-        if (i.includes("speaker") || i.includes("audio")) return "󰓃"
-        if (i.includes("phone")) return "󰄜"
-        if (i.includes("mouse")) return "󰍽"
-        if (i.includes("keyboard")) return "󰌌"
-        if (i.includes("laptop") || i.includes("computer")) return "󰟀"
-        if (i.includes("watch")) return "󰖉"
-        if (i.includes("display") || i.includes("tv") || i.includes("video")) return "󰍹"
-        if (i.includes("camera")) return "󰄀"
-        return "󰂯"
-    }
 }

@@ -1,0 +1,4 @@
+module spotlight.components.weather
+SunArc 1.0 SunArc.qml
+StatPill 1.0 StatPill.qml
+ForecastRow 1.0 ForecastRow.qml

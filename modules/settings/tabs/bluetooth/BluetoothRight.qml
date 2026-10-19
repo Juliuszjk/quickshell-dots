@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
+import "../../../../services" as Svc
 
 // BluetoothRight — details of the selected Bluetooth device: status, connect /
 // disconnect, rename, forget.
@@ -75,7 +76,7 @@ Item {
             
             Text {
                 anchors.centerIn: parent
-                text: rootTab.activeDevice ? btContext.deviceTypeIcon(rootTab.activeDevice.icon) : "󰂯"
+                text: rootTab.activeDevice ? Svc.BluetoothService.typeIcon(rootTab.activeDevice.icon) : "󰂯"
                 font.family: Theme.iconFont
                 font.pixelSize: 48
                 color: Theme.accent

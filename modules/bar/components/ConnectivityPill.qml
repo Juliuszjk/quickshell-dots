@@ -30,11 +30,7 @@ Item {
         if (hasEthernet || ethernetConnecting) return "󰈀"
         if (!Svc.Network.wifiEnabled) return "󰤭"
         const active = Svc.Network.active
-        if (!active) return "󰤨"
-        const s = Svc.Network.strengthOf(active)
-        if (s > 75) return "󰤨"
-        if (s > 50) return "󰤥"
-        return "󰤢"
+        return active ? Svc.Network.signalIcon(Svc.Network.strengthOf(active)) : "󰤨"
     }
 
     readonly property string btIcon: {

@@ -26,4 +26,28 @@ Singleton {
 
     function toggle()          { setEnabled(!root.enabled) }
     function toggleDiscovery() { if (root.adapter) root.adapter.discovering = !root.adapter.discovering }
+
+    // ── ICONS ─────────────────────────────────────────────────────────────────
+    // Glyph for a device's BlueZ icon name (bar menu, Settings)
+    function typeIcon(icon) {
+        const i = (icon || "").toLowerCase()
+        if (i.includes("headset") || i.includes("headphone")) return "󰋋"
+        if (i.includes("speaker") || i.includes("audio")) return "󰓃"
+        if (i.includes("phone")) return "󰄜"
+        if (i.includes("mouse")) return "󰍽"
+        if (i.includes("keyboard")) return "󰌌"
+        if (i.includes("laptop") || i.includes("computer")) return "󰟀"
+        if (i.includes("watch")) return "󰖉"
+        if (i.includes("display") || i.includes("tv") || i.includes("video")) return "󰍹"
+        if (i.includes("camera")) return "󰄀"
+        return "󰂯"
+    }
+
+    // Glyph for a battery level 0–1
+    function batteryIcon(level) {
+        if (level >= 0.7)  return "󰂀"
+        if (level >= 0.4)  return "󰁾"
+        if (level >= 0.15) return "󰁻"
+        return "󰂃"
+    }
 }

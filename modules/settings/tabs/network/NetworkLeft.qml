@@ -24,14 +24,6 @@ ColumnLayout {
     Component.onCompleted: if (visible) Svc.Network.holdScan(leftRoot)
     Component.onDestruction: Svc.Network.releaseScan(leftRoot)
 
-    function getWifiIcon(strength) {
-        if (strength >= 80) return "󰤨"
-        if (strength >= 60) return "󰤥"
-        if (strength >= 40) return "󰤢"
-        if (strength >= 20) return "󰤟"
-        return "󰤯"
-    }
-
     // ── HEADER: ADAPTER INFO & CONTROLS ───────────────────────────────────────
     RowLayout {
         Layout.fillWidth: true
@@ -189,7 +181,7 @@ ColumnLayout {
 
                     Text {
                         // RSSI dBm -> rough 0..100 strength
-                        text: getWifiIcon(Math.max(0, Math.min(100, 2 * (modelData.signal + 100))))
+                        text: Svc.Network.signalIcon(Math.max(0, Math.min(100, 2 * (modelData.signal + 100))))
                         color: Theme.accent
                         font.family: Theme.iconFont
                         font.pixelSize: 24
@@ -263,7 +255,7 @@ ColumnLayout {
                 spacing: 15
 
                 Text {
-                    text: getWifiIcon(Svc.Network.strengthOf(modelData))
+                    text: Svc.Network.signalIcon(Svc.Network.strengthOf(modelData))
                     color: modelData.connected ? Theme.accent : Theme.fgMuted
                     font.family: Theme.iconFont
                     font.pixelSize: 24
