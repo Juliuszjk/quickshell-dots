@@ -1,61 +1,51 @@
 import QtQuick
-import Quickshell.Io
 import Quickshell
+import Quickshell.Hyprland
+import "../../../utils" as Lib
 
-// WindowEngine — fetches open Hyprland windows via hyprctl and provides search.
-// Unmapped and zombie (pid -1) windows are excluded from results.
+// WindowEngine — open windows from native Hyprland.toplevels (kept live by
+// Quickshell's Hyprland IPC), searchable by title and class. Each result carries
+// the app's theme icon (desktop entry looked up by class) and a Nerd Font fallback.
 
 Item {
     id: root
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property var windowDb: []
+    // Only real, mapped windows: apps like Spotify open short-lived helper toplevels
+    // with no workspace and a bare app id as title, which would show up as duplicates
+    readonly property var windows: Hyprland.toplevels.values.filter(t =>
+        t.address && t.workspace && t.title && t.lastIpcObject?.mapped !== false)
 
-    // ── LOADER ────────────────────────────────────────────────────────────────
-Process {
-        id: loader
-        command: ["hyprctl", "clients", "-j"]
+    // Class from the last IPC snapshot, or the Wayland app id
+    function classOf(t) { return t.lastIpcObject?.class || t.wayland?.appId || "" }
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.windowDb = JSON.parse(text)
-                } catch (e) {
-                    console.warn("WindowEngine: parse error:", e)
-                }
-            }
-        }
+    // "1" for a normal workspace, "special: magic" for a scratchpad
+    function workspaceLabel(ws) {
+        const name = ws?.name ?? ""
+        return name.startsWith("special:") ? "special: " + name.slice(8) : name
     }
 
-    function refresh() {
-        if (loader.running) return;
-        loader.running = true;
-    }
-
-    Component.onCompleted: refresh()
+    // Fills lastIpcObject (class) for windows opened since the last refresh
+    function refresh() { Hyprland.refreshToplevels() }
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
     function search(query, limit) {
         const terms = query.trim().toLowerCase().split(/\s+/).filter(t => t.length > 0)
-        
-        return root.windowDb
-            .filter(w => {
-                // Exclude unmapped or zombie windows
-                if (w.pid === -1 || w.mapped === false) return false
+
+        return root.windows
+            .filter(t => {
                 if (terms.length === 0) return true
-                
-                const title = (w.title || "").toLowerCase()
-                const cls   = (w.class || "").toLowerCase()
-                
-                // Search both in title and class
-                return terms.every(t => title.includes(t) || cls.includes(t))
+                const title = (t.title || "").toLowerCase()
+                const cls   = root.classOf(t).toLowerCase()
+                return terms.every(q => title.includes(q) || cls.includes(q))
             })
             .slice(0, limit)
-            .map(w => ({
-                name:      w.title || w.class || "Unknown Window",
-                iconText:  "",
-                action:    "address:" + w.address,
-                workspace: w.workspace.name,
+            .map(t => ({
+                name:      t.title || root.classOf(t) || "Unknown Window",
+                icon:      DesktopEntries.heuristicLookup(root.classOf(t))?.icon ?? "",
+                iconText:  Lib.Icons.forApp(root.classOf(t) + " " + t.title, "󰖯"),
+                action:    "address:0x" + t.address,
+                workspace: root.workspaceLabel(t.workspace),
                 type:      "window"
             }))
     }

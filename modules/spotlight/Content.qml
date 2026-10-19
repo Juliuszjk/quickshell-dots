@@ -5,6 +5,7 @@ import QtQuick.Effects
 import Quickshell
 import "../../theme.js" as Theme
 import "./services" as Svc
+import "../../services" as Services
 import "./utils" as SpotlightUtil
 
 // Main Spotlight UI — search field, results, engines, and filtering logic.
@@ -119,7 +120,7 @@ Item {
 
     Svc.WindowEngine {
         id: windowEngine
-        onWindowDbChanged: root.filterAll(inputField.text)
+        onWindowsChanged: if (spotlight.visible) root.filterAll(inputField.text)
     }
 
     Svc.WebSearchEngine {
@@ -497,7 +498,7 @@ Item {
         addSection(root.currentPower,     p  => ({ "name": p.name,  "iconSource": "",           "iconText": p.iconText,  "action": p.action,  "type": p.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentProcesses, pr => ({ "name": pr.name, "iconSource": "",           "iconText": pr.iconText, "action": pr.action, "type": pr.type, "desc": pr.desc, "workspace": ""          }))
         addSection(root.currentSsh,       s  => ({ "name": s.name,  "iconSource": "",           "iconText": s.iconText,  "action": s.action,  "type": s.type,  "desc": s.desc,  "workspace": ""          }))
-        addSection(root.currentWindows,   w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": "",      "workspace": w.workspace }))
+        addSection(root.currentWindows,   w  => ({ "name": w.name,  "iconSource": w.icon,       "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": "",      "workspace": w.workspace }))
         addSection(root.currentClip,      c  => ({ "name": c.name,  "iconSource": c.iconSource, "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentApps,      a  => ({ "name": a.name,  "iconSource": a.icon,       "iconText": "",          "action": a.exec,    "type": "app",   "desc": "",      "workspace": ""          }))
         addSection(root.currentEmojis,    e  => ({ "name": e.name,  "iconSource": "",           "iconText": e.iconText,  "action": e.action,  "type": e.type,  "desc": "",      "workspace": ""          }))
@@ -550,11 +551,19 @@ Item {
             actions.execAndNotify(["bash", "-c", item.action], "Process Killed", item.name)
             break
 
-        case "web":
-        case "power":
         case "app":
             appEngine.trackUsage(item.name)
+            appEngine.launch(item.action)
+            hide()
+            break
+
+        case "web":
             actions.execAndNotify(["bash", "-c", item.action])
+            break
+
+        case "power":
+            Services.PowerActions.run(item.action)
+            hide()
             break
 
         case "emoji":

@@ -43,18 +43,6 @@ PanelWindow {
     property bool loadCalendar: false
     property bool loadNotifs:   false
 
-    // ── POWER ACTIONS ─────────────────────────────────────────────────────────
-    readonly property var powerCommands: ({
-        "shutdown":  "systemctl poweroff",
-        "reboot":    "systemctl reboot",
-        "hibernate": "systemctl hibernate",
-        "suspend":   "mpc -q pause; amixer set Master mute; systemctl suspend",
-        "logout":    "hyprctl dispatch \"hl.dsp.exit()\"",
-        "lock":      "if command -v hyprlock >/dev/null; then hyprlock; " +
-                     "elif command -v betterlockscreen >/dev/null; then betterlockscreen -l; " +
-                     "elif command -v i3lock >/dev/null; then i3lock; fi"
-    })
-
     // ── HELPERS ───────────────────────────────────────────────────────────────
     function closeAll() {
         content.header.expanded = false
@@ -63,9 +51,8 @@ PanelWindow {
     }
 
     function executeAction(action) {
-        const cmd = win.powerCommands[action] || ""
-        if (cmd) Quickshell.execDetached(["bash", "-lc", cmd])
         closeAll()
+        PowerActions.run(action)
     }
 
     function _resetLazyLoad() {

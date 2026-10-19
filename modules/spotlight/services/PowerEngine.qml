@@ -1,19 +1,18 @@
 import QtQuick
 
-// PowerEngine — provides power/session actions for Spotlight.
-// Results are rendered with Nerd Font icons via ResultDelegate.
+// PowerEngine — power/session actions for Spotlight. `action` is a PowerActions
+// id; Content runs it through the shared PowerActions service.
 Item {
     id: root
 
     // ── CONFIG ────────────────────────────────────────────────────────────────
     readonly property var commands: [
-        { name: "Shutdown", iconText: "",  action: "systemctl poweroff"     },
-        { name: "Reboot",   iconText: "",  action: "systemctl reboot"       },
-        // Add a tiny delay to let Spotlight hide before freezing the compositor state
-        { name: "Sleep",    iconText: "⏾", action: "sleep 0.2 && systemctl suspend"       },
-        { name: "Lock",     iconText: "",  action: "sleep 0.2 && loginctl lock-session"  },
-        { name: "Log Out",  iconText: "",  action: "hyprctl dispatch \"hl.dsp.exit()\""  }
-      ]
+        { name: "Shutdown", iconText: "", action: "shutdown" },
+        { name: "Reboot",   iconText: "", action: "reboot" },
+        { name: "Sleep",    iconText: "⏾", action: "suspend" },
+        { name: "Lock",     iconText: "", action: "lock" },
+        { name: "Log Out",  iconText: "", action: "logout" }
+    ]
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
     // isExplicit = true:  dedicated /p mode — show all on empty query

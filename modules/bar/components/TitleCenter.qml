@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Hyprland
-import Quickshell.Services.Mpris
 import "../../../theme.js" as Theme
 import "../../../services"
 
@@ -12,9 +11,9 @@ Item {
     height: 34 + 2
     anchors.centerIn: parent
 
-    // MPRIS player bindings
-    property var    player:      Mpris.players.values[0] ?? null
-    property bool   isPlaying:   player && player.playbackState === MprisPlaybackState.Playing
+    // Whatever MPRIS player is playing right now
+    property var    player:      Media.playing
+    property bool   isPlaying:   player !== null
     property string trackTitle:  player ? player.trackTitle  : ""
     property string trackArtist: player ? player.trackArtist : ""
 

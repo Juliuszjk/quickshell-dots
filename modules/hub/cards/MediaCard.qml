@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
-import Quickshell.Io
 import Quickshell
 import Quickshell.Services.Mpris
 
 import "../../../components" as Lib
+import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
 // MediaCard — MPRIS now-playing card for the Hub panel.
@@ -61,45 +61,11 @@ Rectangle {
         maskSource: Rectangle { width: root.width; height: root.height; radius: root.radius }
     }
 
-    // ── PLAYER SELECTION ──────────────────────────────────────────────────────
-    // Prefer currently playing → paused → first available
-    property var players:        Mpris.players.values
-    property MprisPlayer player: null
-
-    function pickPlayer() {
-        const ps = (root.players || []).filter(p => {
-            const identity = (p.identity || "").toLowerCase()
-            const bus = (p.busName || "").toLowerCase()
-            return identity.includes("spotify") || bus.includes("spotify")
-        })
-
-        if (!ps.length) { 
-            root.player = null
-            return 
-        }
-
-        root.player = ps.find(p => p?.isPlaying)
-            ?? ps.find(p => p?.playbackState === MprisPlaybackState.Paused)
-            ?? ps[0]
-    }
-
-    Timer {
-        interval:         1500
-        repeat:           true
-        running:          true
-        triggeredOnStart: true
-        onTriggered:      root.pickPlayer()
-    }
+    // ── PLAYER ────────────────────────────────────────────────────────────────
+    property MprisPlayer player: Svc.Media.spotify
 
     property bool hasPlayer: root.player !== null
     property bool isPlaying: root.player ? root.player.isPlaying : false
-
-    // ── PAUSE GRACE PERIOD ────────────────────────────────────────────────────
-    onPlayerChanged: {
-        root.prevRawPos = -1
-        root.resetTimeFromPlayer(true)
-        root.syncMetadata(true)
-    }
 
     onIsPlayingChanged: {
         if (!root.pendingToggle) root.uiPlaying = root.isPlaying
@@ -108,30 +74,15 @@ Rectangle {
     property bool active: root.hasPlayer
 
     // ── METADATA ──────────────────────────────────────────────────────────────
-    property string title:           "Not Playing"
-    property string artist:          "System Audio"
-    property string artUrl:          ""
+    readonly property string title:  root.player?.trackTitle  || "Not Playing"
+    readonly property string artist: root.player?.trackArtist || "System Audio"
+    readonly property string artUrl: root.player?.trackArtUrl || ""
     property string lastGoodArtUrl:  ""
 
     // Use the last known art URL while a new one loads to avoid blank flicker
     property string effectiveArtUrl: (root.artUrl && root.artUrl.length > 0)
                                      ? root.artUrl
                                      : root.lastGoodArtUrl
-
-    function syncMetadata(force) {
-        if (!root.player) {
-            root.title  = "Not Playing"
-            root.artist = "System Audio"
-            root.artUrl = ""
-            return
-        }
-        const nt = root.player.trackTitle  || "Not Playing"
-        const na = root.player.trackArtist || "System Audio"
-        const nu = root.player.trackArtUrl || ""
-        if (force || nt !== root.title)  root.title  = nt
-        if (force || na !== root.artist) root.artist = na
-        if (force || nu !== root.artUrl) root.artUrl = nu
-    }
 
     onArtUrlChanged: {
         if (root.artUrl?.length > 0) root.lastGoodArtUrl = root.artUrl
@@ -152,164 +103,17 @@ Rectangle {
 
     Connections {
         target: root.player
-
         function onPlaybackStateChanged() {
-            if (!root.pendingToggle && root.player) {
-                root.uiPlaying = root.player.isPlaying
-            }
-        }
-        function onTrackTitleChanged()  { root.syncMetadata(true); root.resetTimeFromPlayer(true) }
-        function onTrackArtistChanged() { root.syncMetadata(true); root.resetTimeFromPlayer(true) }
-        function onTrackArtUrlChanged() { root.syncMetadata(true) }
-        function onLengthChanged()      { root.resetTimeFromPlayer(true) }
-        function onPositionChanged()    { /* handled by poll timer */ }
-    }
-
-    // ── TIME TRACKING ─────────────────────────────────────────────────────────
-    // MPRIS exposes length/position in varying units (µs, ms, s, ns depending
-    // on the player). pickTimeDiv / pickPosDiv auto-detect the right divisor.
-    property real   lenSec:     0
-    property real   displayPos: 0
-    property bool   isSeeking:  false   // true while user drags the progress bar
-    property real   seekPos:    0        // candidate position during drag (seconds)
-    property real   lenDiv:     1000000   // divisor for length (default: µs → s)
-    property real   posDiv:     1000000   // divisor for position (default: µs → s)
-    property string trackKey:   ""        // title|artist|art fingerprint for change detection
-    property real   prevRawPos: -1        // last raw position sample (rewind detection)
-
-    function makeTrackKey() {
-        if (!root.player) return ""
-        return (root.player.trackTitle  || "") + "|" +
-               (root.player.trackArtist || "") + "|" +
-               (root.player.trackArtUrl || "")
-    }
-
-    // Returns the best divisor to convert a raw length value to seconds.
-    // Scores each candidate by how "sane" the resulting value looks (0.2s–48h).
-    function pickTimeDiv(raw) {
-        const n = Number(raw) || 0
-        if (!isFinite(n) || n <= 0) return 1000000
-        const divs = [1, 1000, 1000000, 1000000000]
-        let best = 1000000, bestScore = -1e9
-        for (const d of divs) {
-            const s = n / d
-            if (!isFinite(s) || s <= 0) continue
-            let score = (s >= 0.2 && s <= 172800) ? 80 : -100
-            if (s >= 30 && s <= 21600) score += 60
-            if (d === 1000000) score += 10   // prefer µs (most common)
-            if (score > bestScore) { bestScore = score; best = d }
-        }
-        return best
-    }
-
-    // Returns the best divisor for a raw position value,
-    // cross-checking against the already-known track length in seconds.
-    function pickPosDiv(rawPos, lenSeconds, preferredDiv) {
-        const p = Number(rawPos) || 0
-        if (!isFinite(p) || p <= 0) return preferredDiv || 1000000
-        if (!(lenSeconds > 0)) return pickTimeDiv(p)
-        const divs = [1, 1000, 1000000, 1000000000]
-        let best = preferredDiv || 1000000, bestScore = -1e9
-        for (const d of divs) {
-            const ps = p / d
-            if (!isFinite(ps) || ps < 0) continue
-            let score = ps <= lenSeconds * 1.2 ? 120 : -150
-            const ratio = ps / Math.max(1, lenSeconds)
-            if (ratio >= 0 && ratio <= 1.2) score += 20
-            if (ratio >= 0.001) score += 10
-            if (d === 1000000) score += 8
-            if (score > bestScore) { bestScore = score; best = d }
-        }
-        return best
-    }
-
-    // Full reset — called on track change or player change.
-    function resetTimeFromPlayer(forceKeyReset) {
-        if (!root.player) {
-            root.lenSec = 0; root.displayPos = 0; root.trackKey = ""
-            root.lenDiv = 1000000; root.posDiv = 1000000; root.prevRawPos = -1
-            return
-        }
-        const rawLen = Number(root.player.length)   || 0
-        const rawPos = Number(root.player.position) || 0
-        root.lenDiv     = pickTimeDiv((rawLen > 0) ? rawLen : rawPos)
-        root.lenSec     = rawLen > 0 ? rawLen / root.lenDiv : 0
-        root.posDiv     = pickPosDiv(rawPos, root.lenSec, root.lenDiv)
-        const ps        = rawPos > 0 ? rawPos / root.posDiv : 0
-        root.displayPos = root.lenSec > 0 ? Math.max(0, Math.min(root.lenSec, ps)) : Math.max(0, ps)
-        if (forceKeyReset) root.trackKey = makeTrackKey()
-    }
-
-    function readLenSec() {
-        if (!root.player) return 0
-        const raw = Number(root.player.length) || 0
-        return (isFinite(raw) && raw > 0) ? raw / root.lenDiv : 0
-    }
-
-    function readPosSec() {
-        if (!root.player) return 0
-        const raw = Number(root.player.position) || 0
-        return (isFinite(raw) && raw >= 0) ? raw / root.posDiv : 0
-    }
-
-    // Position / metadata poll — runs only while card is visible
-    Timer {
-        interval:         300
-        repeat:           true
-        running:          root.visible && root.hasPlayer && !root.isSeeking
-        triggeredOnStart: true
-        onTriggered: {
-            if (!root.player) {
-                root.displayPos = 0; root.lenSec = 0
-                root.trackKey = ""; root.prevRawPos = -1
-                return
-            }
-
-            root.syncMetadata(false)
-
-            const rawLen = Number(root.player.length)   || 0
-            const rawPos = Number(root.player.position) || 0
-
-            // Track fingerprint changed → full reset
-            const k = root.makeTrackKey()
-            if (k !== root.trackKey) {
-                root.resetTimeFromPlayer(true)
-                root.trackKey = k
-                root.prevRawPos = rawPos
-                return
-            }
-
-            // Position jumped backward > 30s → treat as seek/restart
-            if (root.prevRawPos >= 0 && rawPos >= 0 && (root.prevRawPos - rawPos) > 30000) {
-                root.resetTimeFromPlayer(true)
-                root.trackKey = root.makeTrackKey()
-                root.prevRawPos = rawPos
-                return
-            }
-
-            root.prevRawPos = rawPos
-
-            // Incremental length update
-            if (rawLen > 0) {
-                const newDiv = root.pickTimeDiv(rawLen)
-                const newLen = rawLen / newDiv
-                if (Math.abs(newLen - root.lenSec) > 2) {
-                    root.lenDiv = newDiv
-                    root.lenSec = newLen
-                } else {
-                    root.lenSec = root.readLenSec()
-                }
-            } else if (!(root.lenSec > 0)) {
-                root.lenSec = 0
-            }
-
-            root.posDiv     = root.pickPosDiv(rawPos, root.lenSec, root.lenDiv)
-            const p         = root.readPosSec()
-            root.displayPos = root.lenSec > 0
-                              ? Math.max(0, Math.min(root.lenSec, p))
-                              : Math.max(0, p)
+            if (!root.pendingToggle && root.player) root.uiPlaying = root.player.isPlaying
         }
     }
+
+    // ── TIME ──────────────────────────────────────────────────────────────────
+    // Seconds, straight from MPRIS (the Media service refreshes the position)
+    readonly property real lenSec:     root.player?.lengthSupported ? root.player.length : 0
+    readonly property real displayPos: root.player ? Math.max(0, Math.min(root.lenSec || Infinity, root.player.position)) : 0
+    property bool isSeeking: false   // true while user drags the progress bar
+    property real seekPos:   0       // candidate position during drag (seconds)
 
     // ── TIME FORMATTING ───────────────────────────────────────────────────────
     function fmt(s) {
@@ -578,7 +382,6 @@ Rectangle {
                         onReleased: (e) => {
                             if (root.lenSec > 0.5 && root.player?.canSeek) {
                                 root.player.position = root.seekPos
-                                root.displayPos      = root.seekPos
                             }
                             root.isSeeking = false
                         }

@@ -69,15 +69,16 @@ Rectangle {
             height: 24
             Layout.alignment: Qt.AlignTop
 
-            // App / clipboard image icon.
-            // App icons: always resolved to absolute paths by AppEngine (SVG, PNG, XPM).
+            // App / window / clipboard image icon.
+            // App icons: the desktop entry's Icon= value.
             //   Absolute paths  → "file://<path>"
-            //   XDG theme names → "image://icon/<name>"  (fallback for unresolved names)
+            //   XDG theme names → "image://icon/<name>" (windows: entry found by class)
             // Clipboard images: absolute PNG paths from cache dir → "file://<path>"
             Image {
+                id:           iconImage
                 anchors.fill: parent
-                visible:      model.type === "app" || model.type === "clip_image"
-                source:       (model.type === "app" || model.type === "clip_image") && model.iconSource !== ""
+                visible:      ["app", "clip_image", "window"].includes(model.type) && status === Image.Ready
+                source:       ["app", "clip_image", "window"].includes(model.type) && model.iconSource !== ""
                                   ? (model.iconSource.startsWith("/") ? "file://" + model.iconSource : "image://icon/" + model.iconSource)
                                   : ""
                 sourceSize:   Qt.size(48, 48)
@@ -94,18 +95,19 @@ Rectangle {
                 font.family:    Theme.iconFont
                 font.pixelSize: 22
                 color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        model.type === "app" && parent.children[0].status !== Image.Ready
+                visible:        model.type === "app" && iconImage.status !== Image.Ready
             }
 
-            // Nerd Font / emoji glyph
+            // Nerd Font / emoji glyph (for windows only when no theme icon loaded)
             Label {
                 anchors.centerIn: parent
                 text:           model.iconText || ""
                 font.pixelSize: getIconSize(model.type)
                 font.family:    getIconFont(model.type)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        ["emoji", "emoji_tone", "clip_text", "window", "power",
-                                  "web", "process", "ssh", "cmd", "help"].includes(model.type)
+                visible:        (model.type === "window" && iconImage.status !== Image.Ready)
+                             || ["emoji", "emoji_tone", "clip_text", "power",
+                                 "web", "process", "ssh", "cmd", "help"].includes(model.type)
             }
 
             // Calc icon
