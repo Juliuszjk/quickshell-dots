@@ -27,6 +27,7 @@ Item {
     signal closeRequested()
     signal powerAction(string action)
     signal batteryToggleRequested()
+    signal settingsRequested()
 
     // ── LAZY CARD COMPONENTS ──────────────────────────────────────────────────
     Component {
@@ -107,6 +108,7 @@ Item {
                 active:                   root.hubVisible
                 onCloseRequested:         root.closeRequested()
                 onBatteryToggleRequested: root.batteryToggleRequested()
+                onSettingsRequested:      root.settingsRequested()
             }
 
             Loader {

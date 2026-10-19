@@ -3,14 +3,14 @@ import QtQuick
 Item {
     id: root
     
-    property bool enabled: true
+    property bool active: true
     property int duration: 750
     
     anchors.fill: parent
     
     Rectangle {
         id: shimmerRect
-        visible: root.enabled
+        visible: root.active
         width: 52
         height: parent.height * 2
         color: "transparent"
@@ -36,7 +36,7 @@ Item {
     }
 
     function trigger() {
-        if (root.enabled) {
+        if (root.active) {
             shimmerAnim.restart()
         }
     }

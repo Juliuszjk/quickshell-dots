@@ -34,6 +34,8 @@ PanelWindow {
     // ── CONFIG ────────────────────────────────────────────────────────────────
     readonly property string profileName:  Private.profileName
 
+    signal settingsRequested()
+
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool batteryCardActive: false
 
@@ -148,6 +150,7 @@ PanelWindow {
             onCloseRequested:         closeAll()
             onPowerAction: function(act) { executeAction(act) }
             onBatteryToggleRequested: win.batteryCardActive = !win.batteryCardActive
+            onSettingsRequested:      win.settingsRequested()
         }
     }
 }

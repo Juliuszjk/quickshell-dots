@@ -78,4 +78,12 @@ ShellRoot {
             settingsWindow.openTab(tabIndex)
         }
     }
+
+    Connections {
+        target: hub
+
+        function onSettingsRequested() {
+            settingsWindow.toggle()
+        }
+    }
 }

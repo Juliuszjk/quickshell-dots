@@ -1,19 +1,25 @@
 pragma Singleton
 import QtQuick
-import QtCore
+import Quickshell
+import Quickshell.Io
 
-Item {
+Singleton {
     id: root
-    visible: false
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    readonly property alias useAccentColor: _settings.useAccentColor
+    // Persisted across restarts in the shell's state dir
+    readonly property alias useAccentColor: adapter.useAccentColor
 
-    function toggle() { _settings.useAccentColor = !_settings.useAccentColor }
+    function toggle() { adapter.useAccentColor = !adapter.useAccentColor }
 
-    Settings {
-        id: _settings
-        category: "TitleCenter"
-        property bool useAccentColor: false
+    FileView {
+        path:        Quickshell.statePath("title.json")
+        printErrors: false   // the file is missing until the first toggle
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: adapter
+            property bool useAccentColor: false
+        }
     }
 }

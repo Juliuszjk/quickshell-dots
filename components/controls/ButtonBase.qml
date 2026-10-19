@@ -73,7 +73,7 @@ Item {
 
         Shimmer {
             id: shimmer
-            enabled: root.shimmerEnabled
+            active: root.shimmerEnabled
         }
     }
     

@@ -32,7 +32,7 @@ Item {
                     text:           "Notifications"
                     font.family:    Theme.textFont
                     font.pixelSize: 15
-                    font.weight:    15
+                    font.weight:    600
                     color:          Theme.fgMain
                 }
 
@@ -61,7 +61,7 @@ Item {
                 text:           String(NotificationService.unreadCount)
                 font.family:    Theme.textFont
                 font.pixelSize: 11
-                font.weight:    11
+                font.weight:    700
                 color:          Theme.fgOnAccent
             }
         }

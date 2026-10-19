@@ -15,6 +15,7 @@ Lib.Card {
 
     signal closeRequested()
     signal batteryToggleRequested()
+    signal settingsRequested()
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     property bool active:   true
@@ -271,7 +272,7 @@ Lib.Card {
                 hasCustomColor:  true
                 onClicked: {
                     root.closeRequested()
-                    settingsWindow.toggle()
+                    root.settingsRequested()
                 }
             }
         }

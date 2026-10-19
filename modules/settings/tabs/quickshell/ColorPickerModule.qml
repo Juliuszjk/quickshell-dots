@@ -61,6 +61,7 @@ ColumnLayout {
         id:           tmpColorsFile
         path:         colorPickerRoot.colorsTmpFile
         preload:      false
+        printErrors:  false   // the file only exists after the wallpaper picker ran
         watchChanges: false
         onTextChanged: {
             try {

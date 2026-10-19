@@ -26,12 +26,11 @@ Window {
         else openTab(0)  // always reset to Quickshell tab
     }
 
-    // qs ipc call openSettings 0  (called from BatteryHealthCard / other Hub widgets)
+    // From a terminal: `qs ipc call settings open 1` / `qs ipc call settings toggle`
     IpcHandler {
-        target: "openSettings"
-        function handle(args) {
-            rootWindow.openTab(parseInt(args[0]) || 0)
-        }
+        target: "settings"
+        function open(tab: int): void { rootWindow.openTab(tab) }
+        function toggle(): void       { rootWindow.toggle() }
     }
 
     Rectangle {

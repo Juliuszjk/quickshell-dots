@@ -218,7 +218,7 @@ Item {
                             text:           parent.actionLabel
                             font.family:    Theme.textFont
                             font.pixelSize: 12
-                            font.weight:    12
+                            font.weight:    700
                             color:          Theme.accent
                             elide:          Text.ElideRight
                         }
