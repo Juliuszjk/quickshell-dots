@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../theme.js" as Theme
 
 Rectangle {
     id: vs
 
-    property var ctx
     property string label: ""
     property string icon: ""
     property int valMin: 0
@@ -21,7 +21,7 @@ Rectangle {
 
     height: 62
     radius: 12
-    color: ctx.shell.cBgAlt
+    color: Theme.bgCard
 
     RowLayout {
         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
@@ -29,9 +29,9 @@ Rectangle {
 
         Label {
             text: vs.icon
-            font.family: ctx.shell.fontIcon
+            font.family: Theme.iconFont
             font.pixelSize: 18
-            color: ctx.shell.cPrimary
+            color: Theme.accent
         }
 
         ColumnLayout {
@@ -43,10 +43,10 @@ Rectangle {
 
                 Label {
                     text: vs.label
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 14
                     font.weight: 800
-                    color: ctx.shell.cFg
+                    color: Theme.fgMain
                     Layout.fillWidth: true
                 }
 
@@ -58,20 +58,20 @@ Rectangle {
                         anchors.fill: parent
                         radius: 6
                         color: valHover.containsMouse
-                               ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.12)
+                               ? Qt.alpha(Theme.accent, 0.12)
                                : "transparent"
                         border.width: vs.editing ? 1 : 0
-                        border.color: Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.5)
+                        border.color: Qt.alpha(Theme.accent, 0.5)
                         visible: !vs.editing
                         Behavior on color { ColorAnimation { duration: 120 } }
 
                         Label {
                             anchors.centerIn: parent
                             text: vs.displayOverride !== "" ? vs.displayOverride : (vs.currentVal + vs.unit)
-                            font.family: ctx.shell.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: 800
-                            color: ctx.shell.cMuted
+                            color: Theme.fgMuted
                         }
 
                         MouseArea {
@@ -90,20 +90,20 @@ Rectangle {
                         anchors.fill: parent
                         radius: 6
                         visible: vs.editing
-                        color: Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.12)
+                        color: Qt.alpha(Theme.accent, 0.12)
                         border.width: 1
-                        border.color: Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.5)
+                        border.color: Qt.alpha(Theme.accent, 0.5)
 
                         TextInput {
                             id: valueInput
                             anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
                             verticalAlignment: TextInput.AlignVCenter
                             text: vs.currentVal.toString()
-                            font.family: ctx.shell.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: 800
-                            color: ctx.shell.cPrimary
-                            selectionColor: Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.35)
+                            color: Theme.accent
+                            selectionColor: Qt.alpha(Theme.accent, 0.35)
                             selectByMouse: true
                             inputMethodHints: Qt.ImhFormattedNumbersOnly
                             validator: IntValidator { bottom: vs.valMin; top: vs.valMax }
@@ -119,11 +119,9 @@ Rectangle {
                                 const n = parseInt(text, 10)
                                 if (!isNaN(n)) vs.moved(Math.max(vs.valMin, Math.min(vs.valMax, n)))
                                 vs.editing = false
-                                ctx.shell.focusCard()
                             }
                             Keys.onEscapePressed: {
                                 vs.editing = false
-                                ctx.shell.focusCard()
                             }
                         }
                     }
@@ -140,7 +138,7 @@ Rectangle {
                     height: vs.isDragging ? 20 : 10
                     anchors.verticalCenter: parent.verticalCenter
                     radius: height / 2
-                    color: Qt.darker(ctx.shell.cBgAlt, 1.3)
+                    color: Qt.darker(Theme.bgCard, 1.3)
                     Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
                 }
 
@@ -152,7 +150,7 @@ Rectangle {
                         vsT.radius * 2,
                         vsT.width * Math.max(0, Math.min(1, (vs.currentVal - vs.valMin) / Math.max(1, vs.valMax - vs.valMin)))
                     )
-                    color: ctx.shell.cPrimary
+                    color: Theme.accent
                     Behavior on width {
                         NumberAnimation {
                             duration: vs.isDragging ? 0 : 80
@@ -165,7 +163,7 @@ Rectangle {
                         height: width
                         radius: width / 2
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        color: Qt.lighter(ctx.shell.cPrimary, 1.4)
+                        color: Qt.lighter(Theme.accent, 1.4)
                         Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
 
                         Rectangle {
@@ -189,7 +187,6 @@ Rectangle {
                     }
 
                     onPressed: function(mouse) {
-                        ctx.shell.focusCard()
                         vs.isDragging = true
                         vs.moved(calc(mouse.x))
                     }
@@ -198,7 +195,6 @@ Rectangle {
                     }
                     onReleased: vs.isDragging = false
                     onWheel: function(wheel) {
-                        ctx.shell.focusCard()
                         vs.moved(Math.max(vs.valMin, Math.min(vs.valMax, vs.currentVal + (wheel.angleDelta.y > 0 ? vs.valStep : -vs.valStep))))
                     }
                 }

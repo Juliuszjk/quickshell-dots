@@ -15,22 +15,8 @@ Item {
         activeDevice = null
     }
 
-    QtObject {
-        id: themeBridge
-        property color cBgAlt: Theme.bgCard
-        property color cPrimary: Theme.accent
-        property color cFg: Theme.fgMain
-        property color cMuted: Theme.fgMuted
-        property color cBorder: Theme.border
-        property color cRed: Theme.accentRed
-        property string fontText: Theme.textFont
-        property string fontIcon: Theme.iconFont
-        property bool visible: true
-    }
-
     BluetoothRoot {
         id: btCtx
-        shell: themeBridge
     }
 
     Component.onCompleted: btCtx.refreshStatus()

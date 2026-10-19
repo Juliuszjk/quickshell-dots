@@ -1,9 +1,9 @@
 import QtQuick
+import "../../theme.js" as Theme
 
 Item {
     id: st
 
-    property var shell
     property int val: 50
     property int valMin: 0
     property int valMax: 100
@@ -21,7 +21,7 @@ Item {
         height: st.dragging ? 20 : 10
         anchors.verticalCenter: parent.verticalCenter
         radius: height / 2
-        color: Qt.darker(shell.cBgAlt, 1.3)
+        color: Qt.darker(Theme.bgCard, 1.3)
         Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
     }
 
@@ -33,7 +33,7 @@ Item {
             stTrack.width * Math.max(0, Math.min(1, (st.val - st.valMin) / Math.max(1, st.valMax - st.valMin)))
         )
         anchors.verticalCenter: stTrack.verticalCenter
-        color: shell.cPrimary
+        color: Theme.accent
         Behavior on width {
             NumberAnimation {
                 duration: st.dragging ? 0 : 80
@@ -46,7 +46,7 @@ Item {
             height: width
             radius: width / 2
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            color: Qt.lighter(shell.cPrimary, 1.4)
+            color: Qt.lighter(Theme.accent, 1.4)
             Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
 
             Rectangle {
@@ -69,7 +69,6 @@ Item {
         }
 
         onPressed: function(mouse) {
-            shell.focusCard()
             st.dragStart()
             st.setVal(calc(mouse.x))
         }
@@ -78,7 +77,6 @@ Item {
         }
         onReleased: st.dragEnd()
         onWheel: function(wheel) {
-            shell.focusCard()
             st.setVal(Math.max(st.valMin, Math.min(st.valMax, st.val + (wheel.angleDelta.y > 0 ? 1 : -1))))
         }
     }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../components/popouts"
+import "../../../../theme.js" as Theme
 
 ColumnLayout {
     id: tab
@@ -12,7 +13,7 @@ ColumnLayout {
         Layout.fillWidth: true
         height: 72
         radius: 12
-        color: ctx.shell.cBgAlt
+        color: Theme.bgCard
 
         RowLayout {
             anchors { fill: parent; margins: 12 }
@@ -20,9 +21,9 @@ ColumnLayout {
 
             Label {
                 text: ctx.brightness < 40 ? "" : (ctx.brightness < 75 ? "Α" : "Β")
-                font.family: ctx.shell.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 16
-                color: ctx.shell.cPrimary
+                color: Theme.accent
             }
 
             ColumnLayout {
@@ -34,24 +35,23 @@ ColumnLayout {
 
                     Label {
                         text: "Brightness"
-                        font.family: ctx.shell.fontText
+                        font.family: Theme.textFont
                         font.pixelSize: 14
                         font.weight: 800
-                        color: ctx.shell.cFg
+                        color: Theme.fgMain
                         Layout.fillWidth: true
                     }
                     Label {
                         text: ctx.brightness + "%"
-                        font.family: ctx.shell.fontText
+                        font.family: Theme.textFont
                         font.pixelSize: 12
                         font.weight: 800
-                        color: ctx.shell.cMuted
+                        color: Theme.fgMuted
                     }
                 }
 
                 SliderTrack {
                     Layout.fillWidth: true
-                    shell: ctx.shell
                     val: ctx.brightness
                     valMin: 1
                     valMax: 100
@@ -64,17 +64,16 @@ ColumnLayout {
         }
     }
 
-    SectionLabel { shell: ctx.shell; sectionText: "Night Light" }
+    SectionLabel { sectionText: "Night Light" }
 
     PillSelector {
         Layout.fillWidth: true
-        ctx: tab.ctx
         model: ctx.nightModesMap
         currentValue: ctx.nightMode
         onSelected: function(v) { ctx.setNight(v) }
     }
 
-    SectionLabel { shell: ctx.shell; sectionText: "Displays" }
+    SectionLabel { sectionText: "Displays" }
 
     RowLayout {
         Layout.fillWidth: true
@@ -87,18 +86,18 @@ ColumnLayout {
                 height: 38
                 radius: 8
                 color: ctx.monitorName === modelData.name 
-                       ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.2) 
-                       : ctx.shell.cBgAlt
+                       ? Qt.alpha(Theme.accent, 0.2) 
+                       : Theme.bgCard
                 border.width: 1
-                border.color: ctx.monitorName === modelData.name ? ctx.shell.cPrimary : ctx.shell.cBorder
+                border.color: ctx.monitorName === modelData.name ? Theme.accent : Theme.border
 
                 Label {
                     anchors.centerIn: parent
                     text: modelData.name
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 14
                     font.weight: ctx.monitorName === modelData.name ? 800 : 500
-                    color: ctx.monitorName === modelData.name ? ctx.shell.cPrimary : ctx.shell.cFg
+                    color: ctx.monitorName === modelData.name ? Theme.accent : Theme.fgMain
                 }
 
                 MouseArea {
@@ -114,9 +113,9 @@ ColumnLayout {
         Layout.fillWidth: true
         height: 54
         radius: 12
-        color: ctx.shell.cBgAlt
+        color: Theme.bgCard
         border.width: ctx.showModes ? 1 : 0
-        border.color: Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.3)
+        border.color: Qt.alpha(Theme.accent, 0.3)
 
         RowLayout {
             anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
@@ -124,9 +123,9 @@ ColumnLayout {
 
             Label {
                 text: "沙"
-                font.family: ctx.shell.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 18
-                color: ctx.shell.cPrimary
+                color: Theme.accent
             }
 
             ColumnLayout {
@@ -135,26 +134,26 @@ ColumnLayout {
 
                 Label {
                     text: ctx.monitorName
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 14
                     font.weight: 800
-                    color: ctx.shell.cFg
+                    color: Theme.fgMain
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
                 Label {
                     text: ctx.monitorRes + "  @  " + ctx.monitorHz + " Hz"
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 12
-                    color: ctx.shell.cMuted
+                    color: Theme.fgMuted
                 }
             }
 
             Label {
                 text: ctx.showModes ? "" : ""
-                font.family: ctx.shell.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 14
-                color: ctx.shell.cMuted
+                color: Theme.fgMuted
             }
         }
 
@@ -162,7 +161,6 @@ ColumnLayout {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                ctx.shell.focusCard()
                 ctx.showModes = !ctx.showModes
                 if (ctx.showModes) {
                     ctx.stagedRes = ""
@@ -178,9 +176,9 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: configCol.implicitHeight + 24
         radius: 12
-        color: ctx.shell.cBgAlt
+        color: Theme.bgCard
         border.width: 1
-        border.color: ctx.shell.cBorder
+        border.color: Theme.border
         visible: ctx.showModes
 
         ColumnLayout {
@@ -193,8 +191,8 @@ ColumnLayout {
 
             Label {
                 text: "Resolution"
-                color: ctx.shell.cPrimary
-                font.family: ctx.shell.fontText
+                color: Theme.accent
+                font.family: Theme.textFont
                 font.pixelSize: 12
                 font.weight: 700
             }
@@ -211,19 +209,19 @@ ColumnLayout {
                         height: 28
                         width: resLabel.implicitWidth + 16
                         radius: 6
-                        color: isStaged ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.3) : (resHover.containsMouse ? Qt.darker(ctx.shell.cBgAlt, 1.2) : "transparent")
+                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (resHover.containsMouse ? Qt.darker(Theme.bgCard, 1.2) : "transparent")
                         border.width: 1
-                        border.color: isStaged ? ctx.shell.cPrimary : (isSystem ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.5) : ctx.shell.cBorder)
+                        border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
                         Behavior on color { ColorAnimation { duration: 100 } }
 
                         Label {
                             id: resLabel
                             anchors.centerIn: parent
                             text: modelData
-                            font.family: ctx.shell.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: (isStaged || isSystem) ? 800 : 500
-                            color: (isStaged || isSystem) ? ctx.shell.cPrimary : ctx.shell.cFg
+                            color: (isStaged || isSystem) ? Theme.accent : Theme.fgMain
                         }
 
                         MouseArea {
@@ -232,7 +230,6 @@ ColumnLayout {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                ctx.shell.focusCard()
                                 ctx.selectRes(modelData)
                             }
                         }
@@ -240,12 +237,12 @@ ColumnLayout {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; height: 1; color: ctx.shell.cBorder; opacity: 0.5 }
+            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; opacity: 0.5 }
 
             Label {
                 text: "Refresh Rate"
-                color: ctx.shell.cPrimary
-                font.family: ctx.shell.fontText
+                color: Theme.accent
+                font.family: Theme.textFont
                 font.pixelSize: 12
                 font.weight: 700
             }
@@ -262,19 +259,19 @@ ColumnLayout {
                         height: 28
                         width: hzLabel.implicitWidth + 16
                         radius: 6
-                        color: isStaged ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.3) : (hzHover.containsMouse ? Qt.darker(ctx.shell.cBgAlt, 1.2) : "transparent")
+                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (hzHover.containsMouse ? Qt.darker(Theme.bgCard, 1.2) : "transparent")
                         border.width: 1
-                        border.color: isStaged ? ctx.shell.cPrimary : (isSystem ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.5) : ctx.shell.cBorder)
+                        border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
                         Behavior on color { ColorAnimation { duration: 100 } }
 
                         Label {
                             id: hzLabel
                             anchors.centerIn: parent
                             text: modelData + " Hz"
-                            font.family: ctx.shell.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: (isStaged || isSystem) ? 800 : 500
-                            color: (isStaged || isSystem) ? ctx.shell.cPrimary : ctx.shell.cFg
+                            color: (isStaged || isSystem) ? Theme.accent : Theme.fgMain
                         }
 
                         MouseArea {
@@ -283,7 +280,6 @@ ColumnLayout {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                ctx.shell.focusCard()
                                 ctx.selectHz(modelData)
                             }
                         }

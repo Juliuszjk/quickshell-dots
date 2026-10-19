@@ -13,22 +13,8 @@ Item {
     property int selectedTab: 0
     property bool isMobileView: width < 900
 
-    QtObject {
-        id: themeBridge
-        property color cBgAlt:    Theme.bgCard
-        property color cPrimary:  Theme.accent
-        property color cFg:       Theme.fgMain
-        property color cMuted:    Theme.fgMuted
-        property color cBorder:   Theme.border
-        property color cRed:      Theme.accentRed
-        property string fontText: Theme.textFont
-        property string fontIcon: Theme.iconFont
-        property bool visible: true
-    }
-
     AudioRoot {
         id: audioCtx
-        shell: themeBridge
     }
 
     Component.onCompleted: audioCtx.refreshStatus()

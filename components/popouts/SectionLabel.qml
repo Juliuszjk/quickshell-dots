@@ -1,14 +1,14 @@
 import QtQuick
 import QtQuick.Controls
+import "../../theme.js" as Theme
 
 Label {
-    property var shell
     property string sectionText: ""
 
     text: sectionText
-    font.family: shell.fontText
+    font.family: Theme.textFont
     font.pixelSize: 11
     font.weight: 700
-    color: shell.cMuted
+    color: Theme.fgMuted
     opacity: 0.8
 }

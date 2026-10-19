@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../theme.js" as Theme
 
 Rectangle {
     id: fr
@@ -18,10 +19,10 @@ Rectangle {
 
     height: 62
     radius: 12
-    color: ctx.shell.cBgAlt
+    color: Theme.bgCard
     border.width: 1
     border.color: isOn
-                  ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.25)
+                  ? Qt.alpha(Theme.accent, 0.25)
                   : "transparent"
     Behavior on border.color { ColorAnimation { duration: 150 } }
 
@@ -31,9 +32,9 @@ Rectangle {
 
         Label {
             text: fr.icon
-            font.family: ctx.shell.fontIcon
+            font.family: Theme.iconFont
             font.pixelSize: 20
-            color: fr.isOn ? ctx.shell.cPrimary : ctx.shell.cMuted
+            color: fr.isOn ? Theme.accent : Theme.fgMuted
             Behavior on color { ColorAnimation { duration: 150 } }
         }
 
@@ -43,16 +44,16 @@ Rectangle {
 
             Label {
                 text: fr.label
-                font.family: ctx.shell.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 14
                 font.weight: 800
-                color: ctx.shell.cFg
+                color: Theme.fgMain
             }
             Label {
                 text: fr.desc
-                font.family: ctx.shell.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 11
-                color: ctx.shell.cMuted
+                color: Theme.fgMuted
                 Layout.fillWidth: true
                 elide: Text.ElideRight
             }
@@ -65,19 +66,19 @@ Rectangle {
             Layout.preferredHeight: 24
             radius: 12
             color: fr.isOn
-                   ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.95)
+                   ? Qt.alpha(Theme.accent, 0.95)
                    : Qt.rgba(1, 1, 1, 0.08)
             border.width: 1
             border.color: fr.isOn
-                          ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.55)
-                          : ctx.shell.cBorder
+                          ? Qt.alpha(Theme.accent, 0.55)
+                          : Theme.border
             Behavior on color { ColorAnimation { duration: 180 } }
 
             Rectangle {
                 width: 18
                 height: 18
                 radius: 9
-                color: ctx.shell.cCard
+                color: Theme.bgCard
                 anchors.verticalCenter: parent.verticalCenter
                 x: fr.isOn ? tog.width - width - 3 : 3
                 Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -87,7 +88,6 @@ Rectangle {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    ctx.shell.focusCard()
                     const nv = !fr.isOn
                     ctx.setFlagValue(fr.propName, nv)
                     const vi = nv ? 1 : 0

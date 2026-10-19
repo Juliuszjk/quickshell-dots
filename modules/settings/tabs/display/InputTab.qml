@@ -8,7 +8,6 @@ ColumnLayout {
     spacing: 8
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Mouse Sensitivity"
         icon: "󰍽"
         valMin: -100; valMax: 100; valStep: 5
@@ -23,7 +22,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Touchpad Scroll"
         icon: "󱕱"
         valMin: 10; valMax: 200; valStep: 10
@@ -38,7 +36,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Key Repeat Rate"
         icon: "󰌌"
         valMin: 10; valMax: 100; valStep: 5
@@ -52,7 +49,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Key Repeat Delay"
         icon: "󰔛"
         valMin: 100; valMax: 1000; valStep: 50

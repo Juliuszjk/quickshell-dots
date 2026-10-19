@@ -44,9 +44,9 @@ Item {
     Label {
         anchors.centerIn: parent
         text: "No applications playing audio"
-        font.family: ctx.shell.fontText
+        font.family: Theme.textFont
         font.pixelSize: 14
-        color: ctx.shell.cMuted
+        color: Theme.fgMuted
         visible: ctx.appsModel.count === 0
     }
 }

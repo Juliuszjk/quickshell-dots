@@ -5,8 +5,6 @@ import Quickshell.Io
 
 Item {
     id: root
-    property var shell: null
-
     // Native Adapter Reference
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property string adapterName: adapter ? adapter.name : "Unknown Adapter"

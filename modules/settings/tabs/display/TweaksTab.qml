@@ -1,16 +1,16 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
+import "../../../../theme.js" as Theme
 
 ColumnLayout {
     required property var ctx
 
     spacing: 8
 
-    SectionLabel { shell: ctx.shell; sectionText: "Hypridle Timers" }
+    SectionLabel { sectionText: "Hypridle Timers" }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Screen Dim"
         icon: "󰃠"
         valMin: 60; valMax: 3600; valStep: 60
@@ -25,7 +25,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Lock Screen"
         icon: "󰌾"
         valMin: 60; valMax: 3600; valStep: 60
@@ -40,7 +39,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Screen Off"
         icon: "󰍹"
         valMin: 60; valMax: 3600; valStep: 60
@@ -54,9 +52,9 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: ctx.shell.cBorder; opacity: 0.5 }
+    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; opacity: 0.5 }
 
-    SectionLabel { shell: ctx.shell; sectionText: "System Tweaks" }
+    SectionLabel { sectionText: "System Tweaks" }
 
     Repeater {
         model: ctx.tweakFlagsMap

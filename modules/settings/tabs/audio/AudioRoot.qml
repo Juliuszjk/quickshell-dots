@@ -5,8 +5,6 @@ import QtQuick
 Item {
     id: ctx
 
-    required property var shell
-
     readonly property var cfg: ({
         refreshRate: 1500
     })
@@ -78,7 +76,7 @@ Item {
     Timer {
         interval: 5000
         repeat: true
-        running: ctx.shell.visible
+        running: ctx.Window.window ? ctx.Window.window.visible : false
         triggeredOnStart: true
         onTriggered: {
             if (!procBtProfile.running) procBtProfile.running = true
@@ -157,7 +155,7 @@ Item {
     Timer {
         interval: ctx.cfg.refreshRate
         repeat: true
-        running: ctx.shell.visible
+        running: ctx.Window.window ? ctx.Window.window.visible : false
         onTriggered: refreshStatus()
     }
 

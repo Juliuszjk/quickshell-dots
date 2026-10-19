@@ -5,8 +5,6 @@ import QtQuick
 Item {
     id: ctx
 
-    required property var shell
-
     readonly property var cfg: ({
         refreshRate: 8000
     })
@@ -327,7 +325,7 @@ Item {
     Timer {
         interval: ctx.cfg.refreshRate
         repeat: true
-        running: ctx.shell.visible
+        running: ctx.Window.window ? ctx.Window.window.visible : false
         onTriggered: {
             procBriGet.running = true
             procMonInfo.running = true

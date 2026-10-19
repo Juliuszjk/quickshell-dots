@@ -12,25 +12,8 @@ Item {
     property int currentTab: 0
     readonly property var tabs: ["Monitor", "Visuals", "Input Devices", "Performance", "Power & Tweaks"]
 
-    QtObject {
-        id: themeBridge
-        property color cBgAlt: Theme.bgCard
-        property color cCard: Theme.bgCard
-        property color cPrimary: Theme.accent
-        property color cFg: Theme.fgMain
-        property color cMuted: Theme.fgMuted
-        property color cBorder: Theme.border
-        property color cRed: Theme.accentRed
-        property string fontText: Theme.textFont
-        property string fontIcon: Theme.iconFont
-        property bool visible: true
-        
-        function focusCard() {} 
-    }
-
     DisplayRoot {
         id: displayCtx
-        shell: themeBridge
     }
 
     Component.onCompleted: displayCtx.refreshAll()

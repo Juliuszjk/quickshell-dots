@@ -8,7 +8,6 @@ ColumnLayout {
     spacing: 8
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Window Rounding"
         icon: "󰔎"
         valMin: 0; valMax: 20; valStep: 1
@@ -22,7 +21,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Inner Gaps"
         icon: "󰄀"
         valMin: 0; valMax: 30; valStep: 1
@@ -36,7 +34,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Outer Gaps"
         icon: "󰄀"
         valMin: 0; valMax: 60; valStep: 1
@@ -50,7 +47,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Border Size"
         icon: "󰮊"
         valMin: 0; valMax: 8; valStep: 1
@@ -64,7 +60,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Active Opacity"
         icon: "󰀭"
         valMin: 50; valMax: 100; valStep: 5
@@ -78,7 +73,6 @@ ColumnLayout {
     }
 
     ValueSlider {
-        ctx: parent.ctx
         label: "Inactive Opacity"
         icon: "󰀭"
         valMin: 50; valMax: 100; valStep: 5

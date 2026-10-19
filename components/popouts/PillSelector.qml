@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../theme.js" as Theme
 
 RowLayout {
     id: pills
 
-    property var ctx
     property var model
     property int currentValue: 0
     property bool fillWidth: true
@@ -26,11 +26,11 @@ RowLayout {
             property bool on: pills.currentValue === modelData.v
 
             color: on
-                   ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.15)
-                   : (hover.containsMouse ? ctx.shell.cBgAlt : "transparent")
+                   ? Qt.alpha(Theme.accent, 0.15)
+                   : (hover.containsMouse ? Theme.bgCard : "transparent")
             border.width: 1
             border.color: on
-                          ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.4)
+                          ? Qt.alpha(Theme.accent, 0.4)
                           : "transparent"
             Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -40,18 +40,18 @@ RowLayout {
 
                 Label {
                     text: modelData.i
-                    font.family: ctx.shell.fontIcon
+                    font.family: Theme.iconFont
                     font.pixelSize: 18
-                    color: pill.on ? ctx.shell.cPrimary : ctx.shell.cMuted
+                    color: pill.on ? Theme.accent : Theme.fgMuted
                     Layout.alignment: Qt.AlignHCenter
                     Behavior on color { ColorAnimation { duration: 150 } }
                 }
                 Label {
                     text: modelData.l
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 12
                     font.weight: pill.on ? 800 : 500
-                    color: pill.on ? ctx.shell.cPrimary : ctx.shell.cFg
+                    color: pill.on ? Theme.accent : Theme.fgMain
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
@@ -62,7 +62,6 @@ RowLayout {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    ctx.shell.focusCard()
                     pills.selected(modelData.v)
                 }
             }
