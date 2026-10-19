@@ -12,26 +12,11 @@ Item {
 
     function getIcon(cls, title) {
         const c = (cls || "").toLowerCase()
-        const t = (title || "").toLowerCase()
-
-        for (const entry of Icons.iconMap) {
-            if (entry.keys.some(k => c.includes(k))) {
-                if (c.includes("kitty") || c.includes("alacritty") || c.includes("foot")) {
-                    const cliApps = ["yazi:", "btop", "- n", "nvim", "vim", "systemmonitor", "usage"]
-                    for (const cliEntry of Icons.iconMap) {
-                        if (cliEntry.keys.some(k => cliApps.includes(k) && t.includes(k)))
-                            return cliEntry.icon
-                    }
-                }
-                return entry.icon
-            }
-        }
-
-        for (const entry of Icons.iconMap) {
-            if (entry.keys.some(k => t.includes(k))) return entry.icon
-        }
-
-        return ""
+        const byClass = Icons.forApp(c)
+        if (byClass === "") return Icons.forApp(title)
+        if (c.includes("kitty") || c.includes("alacritty") || c.includes("foot"))
+            return Icons.forCli(title) || byClass
+        return byClass
     }
 
     QtObject {

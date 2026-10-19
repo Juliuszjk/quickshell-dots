@@ -1,7 +1,39 @@
 pragma Singleton
 import QtQuick
 
+// Icons — the one app → Nerd Font glyph map. Keys are matched as lowercase
+// substrings of a window class, window title, notification app name or audio
+// stream name; the first matching entry wins, so specific keys come first.
+
 QtObject {
+    id: root
+
+    // Keys from iconMap that name terminal programs; matched against a terminal
+    // window's title so nvim/btop/yazi get their own icon instead of the terminal's
+    readonly property var cliKeys: ["yazi:", "btop", "- n", "nvim", "vim", "systemmonitor", "usage"]
+
+    // ── LOOKUP ────────────────────────────────────────────────────────────────
+    // Glyph for the first entry whose key occurs in `text`, or `fallback`
+    function forApp(text, fallback) {
+        const s = String(text || "").toLowerCase()
+        if (s !== "") {
+            for (const entry of root.iconMap) {
+                if (entry.keys.some(k => s.includes(k))) return entry.icon
+            }
+        }
+        return fallback ?? ""
+    }
+
+    // Glyph for a terminal program named in a window title, or ""
+    function forCli(title) {
+        const t = String(title || "").toLowerCase()
+        for (const entry of root.iconMap) {
+            if (entry.keys.some(k => root.cliKeys.includes(k) && t.includes(k))) return entry.icon
+        }
+        return ""
+    }
+
+    // ── MAP ───────────────────────────────────────────────────────────────────
     readonly property var iconMap: [
     // AI & Local LLMs
     { keys: ["gemini"],                                              icon: "󰫣"  },
@@ -106,6 +138,12 @@ QtObject {
     { keys: ["goverlay", "displays", "nwg-displays"],                icon: "󰹑"  },
     { keys: ["usos"],                                                icon: "󰑴"  },
     { keys: ["timeshift", "virtualbox", "virt-manager"],             icon: "󰒋"  },
+
+    // Notification senders that are not apps
+    { keys: ["screenshot", "swappy", "flameshot"],                   icon: "󰹑"  },
+    { keys: ["battery", "upower"],                                   icon: "󰁹"  },
+    { keys: ["bluetooth"],                                           icon: "󰂯"  },
+    { keys: ["network"],                                             icon: "󰤨"  },
 
     // Fallback
     { keys: ["env-usercreated", "usr-usercreated", "faugus-usercreated"], icon: "󰀻" }

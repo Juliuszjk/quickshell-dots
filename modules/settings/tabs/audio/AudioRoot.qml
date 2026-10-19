@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "../../../../utils"
 
 // AudioRoot — shared state for the audio tab: Bluetooth profile switching and
 // icon lookup. Devices, streams and volumes come from the Audio service (Pipewire).
@@ -18,13 +19,6 @@ Item {
         btToggle: "bt-toggle"
     })
 
-    readonly property var appIcons: [
-        { keys: ["spotify"], icon: "󰓇" },
-        { keys: ["discord", "vesktop", "telegram"], icon: "󰙯" },
-        { keys: ["firefox", "chrome", "vivaldi"], icon: "󰈹" },
-        { keys: ["vlc", "mpv"], icon: "󰕼" },
-        { keys: ["game", "steam", "minecraft"], icon: "󰊗" }
-    ]
     readonly property string fallbackAppIcon: "󰎆"
     readonly property var sinkIcons: [
         { keys: ["head", "ear", "bud", "bluez"], icon: "󰋋" },
@@ -86,11 +80,7 @@ Item {
     }
 
     function getAppIcon(name) {
-        const n = String(name || "").toLowerCase()
-        for (let i = 0; i < ctx.appIcons.length; i++) {
-            if (ctx.appIcons[i].keys.some(function(k) { return n.includes(k) })) return ctx.appIcons[i].icon
-        }
-        return ctx.fallbackAppIcon
+        return Icons.forApp(name, ctx.fallbackAppIcon)
     }
 
     function getSinkIcon(name, isOutput) {

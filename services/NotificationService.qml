@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
+import "../utils"
 
 // NotificationService — singleton that owns the full notification lifecycle.
 //
@@ -31,21 +32,6 @@ Singleton {
         defaultName:    "System",
         defaultSummary: "Notification"
     })
-
-    readonly property var iconMap: [
-        { keys: ["screenshot", "swappy", "flameshot"], icon: "󰹑" },
-        { keys: ["spotify"],                           icon: "" },
-        { keys: ["discord", "vesktop"],                icon: "󰙯" },
-        { keys: ["telegram"],                          icon: "" },
-        { keys: ["firefox"],                           icon: "󰈹" },
-        { keys: ["vivaldi", "chromium"],               icon: "" },
-        { keys: ["battery", "upower"],                 icon: "󰁹" },
-        { keys: ["network", "nm-applet"],              icon: "󰤨" },
-        { keys: ["bluetooth"],                         icon: "󰂯" },
-        { keys: ["kdeconnect"],                        icon: "󰄗" },
-        { keys: ["mail", "thunderbird"],               icon: "󰇰" },
-        { keys: ["noted", "notesnook"],                icon: "󰠮" }
-    ]
 
     readonly property var misc: ({
         fallbackIcon: "󰋽",
@@ -279,14 +265,7 @@ Singleton {
     }
 
     function appIconGlyph(appName) {
-        const c = (appName || "").toLowerCase()
-        for (let i = 0; i < root.iconMap.length; i++) {
-            let keys = root.iconMap[i].keys
-            for (let j = 0; j < keys.length; j++) {
-                if (c.includes(keys[j])) return root.iconMap[i].icon
-            }
-        }
-        return root.misc.fallbackIcon
+        return Icons.forApp(appName, root.misc.fallbackIcon)
     }
 
     function timeAgo(ms) {
