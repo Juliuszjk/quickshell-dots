@@ -21,7 +21,7 @@ Singleton {
     property list<string> savedConnections: []
     property list<string> savedConnectionSsids: []
 
-    // Hotspot uses the saved NetworkManager profile "Hotspot" (shared IPv4, ufw rules for wlan0 already in place)
+    // Hotspot uses the saved NetworkManager profile "Hotspot" (shared IPv4, ufw rules for the Wi-Fi interface already in place)
     readonly property string hotspotConnection: "Hotspot"
     property bool hotspotActive: false
     property bool hotspotBusy: false
@@ -341,6 +341,7 @@ Singleton {
             });
             getEthernetDevices();
             getHotspotStatus();
+            getWifiStatus();
         }
     }
 
@@ -370,7 +371,7 @@ Singleton {
     Process {
         id: hotspotClientsProc
         // Associated stations, their IPs, and hostnames from NetworkManager's dnsmasq DHCP log
-        command: ["sh", "-c", "iw dev wlan0 station dump 2>/dev/null; echo ---SEP---; ip -4 neigh show dev wlan0; echo ---SEP---; journalctl -b --no-pager -o cat -t dnsmasq-dhcp --grep DHCPACK -n 300 2>/dev/null"]
+        command: ["sh", "-c", `iw dev ${Hardware.wifiIface} station dump 2>/dev/null; echo ---SEP---; ip -4 neigh show dev ${Hardware.wifiIface}; echo ---SEP---; journalctl -b --no-pager -o cat -t dnsmasq-dhcp --grep DHCPACK -n 300 2>/dev/null`]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!root.hotspotActive) {

@@ -1,10 +1,10 @@
-import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
 import ".."
+import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../components/controls"
 import "../../../components/widgets"
@@ -17,10 +17,10 @@ BarDropdownMenu {
     signal requestSettingsOpen()
     menuBgColor: barPalette.bg
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property bool btEnabled: adapter?.enabled ?? false
-    readonly property var deviceList: [...Bluetooth.devices.values]
-    readonly property int connectedCount: deviceList.filter(d => d.connected).length
+    readonly property var adapter: Svc.BluetoothService.adapter
+    readonly property bool btEnabled: Svc.BluetoothService.enabled
+    readonly property var deviceList: Svc.BluetoothService.devices
+    readonly property int connectedCount: Svc.BluetoothService.connected.length
 
     function deviceTypeIcon(icon) {
         const i = (icon || "").toLowerCase()
@@ -74,16 +74,7 @@ BarDropdownMenu {
         Toggle {
             compact: true
             checked: root.btEnabled
-            onToggled: {
-                // Unblock rfkill before enabling adapter
-                if (!root.btEnabled) unblockBtProc.running = true
-                if (root.adapter) root.adapter.enabled = !root.adapter.enabled
-            }
-
-            Process {
-                id: unblockBtProc
-                command: ["rfkill", "unblock", "bluetooth"]
-            }
+            onToggled: Svc.BluetoothService.toggle()
         }
     }
 
@@ -106,7 +97,7 @@ BarDropdownMenu {
             compact: true
             enabled: root.btEnabled
             checked: root.adapter?.discovering ?? false
-            onToggled: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
+            onToggled: Svc.BluetoothService.toggleDiscovery()
         }
     }
 
@@ -132,7 +123,7 @@ BarDropdownMenu {
         model: ScriptModel {
             values: {
                 if (!root.btEnabled) return [];
-                return [...Bluetooth.devices.values]
+                return root.deviceList
                     .filter(d => d.paired || d.bonded)
                     .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name));
             }
@@ -147,7 +138,7 @@ BarDropdownMenu {
         // Show only if both saved and unsaved devices exist simultaneously
         visible: {
             if (!root.btEnabled) return false;
-            const devs = [...Bluetooth.devices.values];
+            const devs = root.deviceList;
             const hasPaired = devs.some(d => d.paired || d.bonded);
             const hasUnpaired = devs.some(d => !(d.paired || d.bonded));
             return hasPaired && hasUnpaired;
@@ -159,7 +150,7 @@ BarDropdownMenu {
         model: ScriptModel {
             values: {
                 if (!root.btEnabled) return [];
-                return [...Bluetooth.devices.values]
+                return root.deviceList
                     .filter(d => !(d.paired || d.bonded))
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .slice(0, 8);

@@ -182,7 +182,7 @@ Item {
         ]
         
         if (action === "add") {
-            args.push(activeNetwork.ssid, "ifname", "wlan0", "ssid", activeNetwork.ssid, "connection.autoconnect", optAutoConnect ? "yes" : "no")
+            args.push(activeNetwork.ssid, "ifname", Services.Hardware.wifiIface, "ssid", activeNetwork.ssid, "connection.autoconnect", optAutoConnect ? "yes" : "no")
         }
 
         if (netPassword !== "") {

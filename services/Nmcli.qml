@@ -761,7 +761,7 @@ Singleton {
         if (isSaved) {
             args = ["connection", "modify", connectionName];
         } else {
-            args = ["connection", "add", "type", "wifi", "con-name", connectionName, "ifname", "wlan0", "ssid", ssid];
+            args = ["connection", "add", "type", "wifi", "con-name", connectionName, "ifname", Hardware.wifiIface, "ssid", ssid];
         }
 
         // Security

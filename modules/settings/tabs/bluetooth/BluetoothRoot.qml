@@ -1,18 +1,18 @@
 import QtQuick
 import Quickshell
-import Quickshell.Bluetooth
 import Quickshell.Io
+import "../../../../services" as Svc
 
 Item {
     id: root
     // Native Adapter Reference
-    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property var adapter: Svc.BluetoothService.adapter
     readonly property string adapterName: adapter ? adapter.name : "Unknown Adapter"
-    readonly property bool isDiscovering: adapter ? adapter.discovering : false
-    readonly property bool powerOn: adapter ? adapter.enabled : false
+    readonly property bool isDiscovering: Svc.BluetoothService.discovering
+    readonly property bool powerOn: Svc.BluetoothService.enabled
 
     // Real-time monitored device list from Quickshell
-    readonly property var _allDevices: Bluetooth.devices ? [...Bluetooth.devices.values] : []
+    readonly property var _allDevices: Svc.BluetoothService.devices
 
     // Maintain raw object references to preserve reactive property notifications
     readonly property var pairedDevices: _allDevices.filter(d => d.paired || d.bonded)
@@ -36,13 +36,8 @@ Item {
         console.log("[BluetoothRoot] Native BlueZ reactive sync established.")
     }
 
-    function togglePower() {
-        if (adapter) adapter.enabled = !adapter.enabled
-    }
-
-    function toggleDiscovery() {
-        if (adapter) adapter.discovering = !adapter.discovering
-    }
+    function togglePower()     { Svc.BluetoothService.toggle() }
+    function toggleDiscovery() { Svc.BluetoothService.toggleDiscovery() }
 
     function renameAdapter(newName) {
         if (newName.trim() !== "") {

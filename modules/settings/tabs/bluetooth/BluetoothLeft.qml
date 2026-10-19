@@ -1,4 +1,3 @@
-import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -115,15 +114,7 @@ ColumnLayout {
 
         Toggle {
             checked: btContext.powerOn
-            onToggled: {
-                if (!btContext.powerOn) unblockBtProc.running = true
-                btContext.togglePower()
-            }
-
-            Process {
-                id: unblockBtProc
-                command: ["rfkill", "unblock", "bluetooth"]
-            }
+            onToggled: btContext.togglePower()
         }
     }
 

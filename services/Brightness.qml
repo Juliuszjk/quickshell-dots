@@ -14,7 +14,7 @@ Singleton {
     id: root
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property string device:    "intel_backlight"
+    readonly property string device:    Hardware.backlight
     readonly property string cacheFile: Quickshell.env("HOME") + "/.cache/quickshell/brightness"
     readonly property int    minPercent: 1
 

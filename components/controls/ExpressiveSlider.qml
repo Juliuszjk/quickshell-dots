@@ -5,8 +5,9 @@ import Qt5Compat.GraphicalEffects
 import "../../theme.js" as Theme
 
 // ExpressiveSlider — full-width pill slider with an icon, fill glow, and squish feedback.
-// The icon colour flips from fgMuted to fgOnAccent once the fill passes `thresholds.iconColorFlip`.
-// `userChanged` is emitted at most every `timing.throttle` ms to avoid flooding backends.
+// The icon colour flips from fgMuted to fgOnAccent once the fill passes 15%.
+// Controlled: `value` is set by the owner, user input only emits moved(newValue).
+// While dragging the pill follows the pointer; on release it snaps back to `value`.
 // The handle is invisible — the entire pill is the interactive surface.
 
 Item {
@@ -20,20 +21,11 @@ Item {
     property string icon:        ""
     property real   from:        0
     property real   to:          100
-    property alias  value:       slider.value
-    property bool   pressed:     slider.pressed
+    property real   value:       0
+    readonly property bool pressed: slider.pressed
     property color  accentColor: Theme.accent
 
-    signal userChanged(real v)
-
-    // ── THROTTLE TIMER ────────────────────────────────────────────────────────
-    // Coalesces rapid drag events before forwarding to backend
-    Timer {
-        id:       send
-        interval: 70
-        repeat:   false
-        onTriggered: root.userChanged(slider.value)
-    }
+    signal moved(real v)
 
     // ── SLIDER ────────────────────────────────────────────────────────────────
     Slider {
@@ -43,8 +35,10 @@ Item {
         to:           root.to
         hoverEnabled: true
 
-        onMoved:          send.restart()
-        onPressedChanged: if (!pressed) send.restart()
+        onMoved: root.moved(slider.value)
+
+        // Follow the owner's value except mid-drag, so the pill doesn't jump back
+        Binding on value { value: root.value; when: !slider.pressed; restoreMode: Binding.RestoreNone }
 
         background: Rectangle {
             x:      slider.leftPadding

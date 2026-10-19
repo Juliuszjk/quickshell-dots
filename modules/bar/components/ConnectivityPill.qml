@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Bluetooth
 import ".."
 import "../../../services"
 import "../../../theme.js" as Theme
@@ -17,8 +16,8 @@ Item {
     property string activeMenu: ""
 
     readonly property bool menuOpen:    activeMenu !== "" || networkMenu.open || bluetoothMenu.open
-    readonly property bool btEnabled:   Bluetooth.defaultAdapter?.enabled ?? false
-    readonly property bool btConnected: [...Bluetooth.devices.values].some(d => d.connected)
+    readonly property bool btEnabled:   BluetoothService.enabled
+    readonly property bool btConnected: BluetoothService.anyConnected
 
     // Option A: Monitor activeEthernet to trigger Hard Switch
     readonly property bool hasEthernet: Network.activeEthernet !== null && Network.activeEthernet.connected

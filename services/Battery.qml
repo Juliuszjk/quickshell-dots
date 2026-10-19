@@ -2,102 +2,89 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 
-Item {
+// Battery — single source of truth for the laptop battery, backed by native UPower.
+// The bar pill and the Hub's health card bind to it. Charge cycles and the design
+// capacity aren't exposed by UPower, so they're read from sysfs on refreshHealth().
+// Sends a notification once when the charge drops below the low / critical level.
+
+Singleton {
     id: root
 
-    readonly property int batWarnLow: 20
+    // ── TUNABLES ──────────────────────────────────────────────────────────────
+    readonly property int batWarnLow:      20
     readonly property int batWarnCritical: 10
-    
+
     readonly property var batIcons: ({
         charging: "󰂄",
         levels:   ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
     })
 
-    property alias batCap: batCap
-    property alias batStatus: batStatus
-    property alias acOnline: acOnline
-    property alias batTime: batTime
+    // ── DEVICE ────────────────────────────────────────────────────────────────
+    readonly property UPowerDevice device:
+        UPower.devices.values.find(d => d.nativePath === Hardware.battery) ?? UPower.displayDevice
+
+    readonly property bool ready:       device?.ready ?? false
+    readonly property int  percent:     ready ? Math.round(device.percentage * 100) : 0
+    readonly property int  state:       device?.state ?? UPowerDeviceState.Unknown
+    readonly property bool plugged:     !UPower.onBattery
+    readonly property bool discharging: state === UPowerDeviceState.Discharging
+    readonly property bool full:        state === UPowerDeviceState.FullyCharged
+    // Plugged in counts as charging even when the charge limit holds it below 100%
+    readonly property bool charging:    plugged || state === UPowerDeviceState.Charging
+
+    readonly property string stateText: ready ? UPowerDeviceState.toString(state) : "Unknown"
+
+    // "↓ 2h 15m" while discharging, "↑ 0h 40m" while charging
+    readonly property string timeText: {
+        if (full || (plugged && device.timeToFull <= 0)) return "Full"
+        const secs = discharging ? device.timeToEmpty : device.timeToFull
+        if (!(secs > 0)) return "--h --m"
+        const mins = Math.floor(secs / 60)
+        return (discharging ? "↓ " : "↑ ") + Math.floor(mins / 60) + "h " + (mins % 60) + "m"
+    }
+
+    // ── HEALTH ────────────────────────────────────────────────────────────────
+    readonly property real healthPercent: device?.healthSupported ? device.healthPercentage : 0
+    readonly property real energyFull:    device?.energyCapacity ?? 0                     // Wh
+    readonly property real energyDesign:  (parseInt(designFile.text(), 10) || 0) / 1e6   // µWh → Wh
+    readonly property int  cycles:        parseInt(cyclesFile.text(), 10) || 0
+
+    readonly property string sysfsDir: "/sys/class/power_supply/" + Hardware.battery
+
+    function refreshHealth() {
+        cyclesFile.reload()
+        designFile.reload()
+    }
+
+    FileView { id: cyclesFile; path: root.sysfsDir + "/cycle_count";        printErrors: false }
+    FileView { id: designFile; path: root.sysfsDir + "/energy_full_design"; printErrors: false }
 
     function getBatIcon(cap, charging) {
-        if (charging) return batIcons.charging;
-        if (cap >= 98) return batIcons.levels[9];
-        if (cap >= 90) return batIcons.levels[8];
-        if (cap >= 80) return batIcons.levels[7];
-        if (cap >= 70) return batIcons.levels[6];
-        if (cap >= 60) return batIcons.levels[5];
-        if (cap >= 50) return batIcons.levels[4];
-        if (cap >= 40) return batIcons.levels[3];
-        if (cap >= 30) return batIcons.levels[2];
-        if (cap >= 20) return batIcons.levels[1];
-        return batIcons.levels[0];
+        if (charging) return batIcons.charging
+        const steps = [20, 30, 40, 50, 60, 70, 80, 90, 98]
+        let i = 0
+        while (i < steps.length && cap >= steps[i]) i++
+        return batIcons.levels[i]
     }
 
-    CommandPoll {
-        id: powerPoll
-        interval: (batStatus.value === "Discharging") ? 3000 : 5000
-        command: ["bash", "-lc", `
-            info=$(upower -i /org/freedesktop/UPower/devices/battery_BAT0 2>/dev/null)
-            cap=$(echo "$info" | grep -E "^\\s*percentage:" | awk '{print $2}' | tr -d '%')
-            state=$(echo "$info" | grep -E "^\\s*state:" | awk '{print $2}')
-            rate=$(echo "$info" | grep -E "^\\s*energy-rate:" | awk '{print $2}' | tr ',' '.')
-            energy=$(echo "$info" | grep -E "^\\s*energy:" | awk '{print $2}' | tr ',' '.')
-            full_energy=$(echo "$info" | grep -E "^\\s*energy-full:" | awk '{print $2}' | tr ',' '.')
+    // ── LOW BATTERY WARNINGS ──────────────────────────────────────────────────
+    property bool _warnedLow:      false
+    property bool _warnedCritical: false
 
-            rate=\${rate:-0}
-            energy=\${energy:-0}
-            full_energy=\${full_energy:-0}
-
-            if [[ "$state" == "discharging" ]]; then
-                status="Discharging"; ac=0
-                time_fmt=$(awk -v r="$rate" -v e="$energy" 'BEGIN {
-                    if (r > 0) {
-                        mins = int((e / r) * 60);
-                        printf "↓ %dh %dm", int(mins/60), mins%60;
-                    } else {
-                        print "--h --m";
-                    }
-                }')
-            elif [[ "$state" == "charging" ]]; then
-                status="Charging"; ac=1
-                time_fmt=$(awk -v r="$rate" -v e="$energy" -v fe="$full_energy" 'BEGIN {
-                    if (r > 0) {
-                        mins = int(((fe - e) / r) * 60);
-                        printf "↑ %dh %dm", int(mins/60), mins%60;
-                    } else {
-                        print "--h --m";
-                    }
-                }')
-            else
-                status="Full"; ac=1; time_fmt="Full"
-            fi
-            echo "$cap|$status|$ac|$time_fmt"
-        `]
-        parse: function(o) {
-            const p = String(o ?? "").trim().split("|")
-            return { cap: Number(p[0]) || 0, status: (p[1]||"").trim(), ac: (p[2]||"").trim(), time: (p[3]||"").trim() }
+    function _checkLevel() {
+        if (!root.ready) return
+        if (!root.discharging) { _warnedLow = false; _warnedCritical = false; return }
+        if (root.percent <= root.batWarnCritical && !_warnedCritical) {
+            Quickshell.execDetached(["notify-send", "-u", "critical", "Battery Critically Low", "Please plug in your charger"])
+            _warnedCritical = true; _warnedLow = true
+        } else if (root.percent <= root.batWarnLow && !_warnedLow) {
+            Quickshell.execDetached(["notify-send", "Battery Low", "Please plug in your charger"])
+            _warnedLow = true
         }
     }
 
-    QtObject {
-        id: logic
-        property bool f20: false
-        property bool f10: false
-        function check(cap, status) {
-            if (status !== "Discharging") { f20 = false; f10 = false; return; }
-            if (cap === 0) return;
-            if (cap <= root.batWarnCritical && !f10) {
-                Quickshell.execDetached(["bash", "-c", "notify-send -u critical 'Battery Critically Low' 'Please plug in your charger'"])
-                f10 = true; f20 = true;
-            } else if (cap <= root.batWarnLow && !f20) {
-                Quickshell.execDetached(["bash", "-c", "notify-send 'Battery Low' 'Please plug in your charger'"])
-                f20 = true;
-            }
-        }
-    }
-
-    QtObject { id: batCap; property int value: powerPoll.value?.cap ?? 0; onValueChanged: logic.check(value, batStatus.value) }
-    QtObject { id: batStatus; property string value: powerPoll.value?.status ?? ""; onValueChanged: logic.check(batCap.value, value) }
-    QtObject { id: acOnline; property string value: powerPoll.value?.ac ?? "" }
-    QtObject { id: batTime; property string value: powerPoll.value?.time ?? "--h --m" }
+    onPercentChanged:     _checkLevel()
+    onDischargingChanged: _checkLevel()
 }

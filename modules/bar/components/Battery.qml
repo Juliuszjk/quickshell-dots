@@ -3,7 +3,7 @@ import ".."
 import "../../../components/controls"
 import "../../../theme.js" as Theme
 
-// Battery
+// Battery — bar pill with charge % (click: time remaining for 5 s). `logic` is Svc.Battery.
 IconTextButton {
     id: batteryItem
     required property var win
@@ -16,11 +16,9 @@ IconTextButton {
     property bool  showTime:   false
     Timer { id: batTimeTimer; interval: 5000; repeat: false; onTriggered: batteryItem.showTime = false }
 
-    property string status:     String(logic.batStatus.value).trim()
-    property int    rawCap:     Number(logic.batCap.value) || 0
-    property int    cap:        (rawCap === 0 && status !== "Discharging") ? 50 : rawCap
-    property bool   plugged:    String(logic.acOnline.value).trim() === "1"
-    property bool   isCharging: plugged || status === "Charging" || status === "Full"
+    // Until UPower answers, show a neutral 50% instead of a blinking empty battery
+    property int    cap:        logic.ready ? logic.percent : 50
+    property bool   isCharging: logic.charging
 
     property color battColor: {
         if (isCharging)                 return barPalette.accent
@@ -30,7 +28,7 @@ IconTextButton {
     }
 
     icon:        logic.getBatIcon(cap, isCharging)
-    text:        showTime ? logic.batTime.value : (cap + "%")
+    text:        showTime ? logic.timeText : (cap + "%")
     bgColor:     barPalette.bg
     iconColor:   battColor
     textColor:   battColor

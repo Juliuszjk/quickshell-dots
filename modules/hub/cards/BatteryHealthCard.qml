@@ -5,18 +5,12 @@ import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
 // BatteryHealthCard — expandable card shown in the Hub when the battery toggle is active.
-// Polls upower for BAT1 health data: capacity %, charge cycles, energy (full vs design),
-// and time remaining. Collapses to zero height when inactive (animated).
+// Shows battery health from the Battery service: capacity %, charge cycles, energy
+// (full vs design) and time remaining. Collapses to zero height when inactive (animated).
 
 Lib.Card {
     id: root
     Layout.fillWidth: true
-
-    // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property var commands: ({
-        // Falls back to empty output if BAT1 is not present (laptop with single battery)
-        getBattery: ["bash", "-lc", "upower -i /org/freedesktop/UPower/devices/battery_BAT0 2>/dev/null || true"]
-    })
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool active: false
@@ -46,44 +40,16 @@ Lib.Card {
         opacity:      root.active ? 0.18 : 0
     }
 
-    // ── POLLER ────────────────────────────────────────────────────────────────
-    Svc.CommandPoll {
-        id:       batteryPoll
-        running:  root.active && root.visible
-        interval: 8000
-        command:  root.commands.getBattery
-        parse: function(out) {
-            let info = {
-                percentage: 0, capacity: 0, cycles: 0,
-                energyFull: "", energyFullDesign: "",
-                timeRemaining: "", state: ""
-            }
-            for (let line of String(out || "").split("\n")) {
-                line = line.trim()
-                if (!line || !line.includes(":")) continue
-                const idx   = line.indexOf(":")
-                const key   = line.substring(0, idx).trim().toLowerCase()
-                const value = line.substring(idx + 1).trim()
-
-                if      (key === "percentage")                                 info.percentage       = parseFloat(value)
-                else if (key === "capacity")                                   info.capacity         = parseFloat(value)
-                else if (key === "charge cycles" || key === "charge-cycles")   info.cycles           = parseInt(value)
-                else if (key === "energy-full")                                info.energyFull       = value
-                else if (key === "energy-full-design")                         info.energyFullDesign = value
-                else if (key === "time to empty" || key === "time to full")    info.timeRemaining    = value
-                else if (key === "state")                                      info.state            = value
-            }
-            return info
-        }
-    }
-
     // ── DERIVED VALUES ────────────────────────────────────────────────────────
-    readonly property var    batteryInfo:   batteryPoll.value || ({})
-    readonly property real   healthPercent: Math.max(0, Math.min(100, Number(batteryInfo.capacity) || 0))
-    readonly property string cyclesText:   isFinite(batteryInfo.cycles) && batteryInfo.cycles > 0 ? String(batteryInfo.cycles) : "—"
-    readonly property string energyText:   (batteryInfo.energyFull && batteryInfo.energyFullDesign) ? (batteryInfo.energyFull + " / " + batteryInfo.energyFullDesign) : "—"
-    readonly property string timeText:     batteryInfo.timeRemaining || (batteryInfo.state === "fully-charged" ? "Full" : "—")
-    readonly property string stateText:    batteryInfo.state ? (batteryInfo.state.charAt(0).toUpperCase() + batteryInfo.state.slice(1)) : "Unknown"
+    // Cycles and design capacity are sysfs reads, refreshed each time the card opens
+    onActiveChanged: if (active) Svc.Battery.refreshHealth()
+
+    readonly property real   healthPercent: Math.max(0, Math.min(100, Svc.Battery.healthPercent))
+    readonly property string cyclesText:   Svc.Battery.cycles > 0 ? String(Svc.Battery.cycles) : "—"
+    readonly property string energyText:   (Svc.Battery.energyFull > 0 && Svc.Battery.energyDesign > 0)
+                                           ? (Svc.Battery.energyFull.toFixed(1) + " / " + Svc.Battery.energyDesign.toFixed(1) + " Wh") : "—"
+    readonly property string timeText:     Svc.Battery.timeText
+    readonly property string stateText:    Svc.Battery.stateText
 
     // ── CONTENT ───────────────────────────────────────────────────────────────
     ColumnLayout {
@@ -109,7 +75,7 @@ Lib.Card {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: Math.round(root.healthPercent) + "% capacity"; color: Theme.fgMain;  font.family: Theme.textFont; font.pixelSize: 14; Layout.fillWidth: true }
-                Text { text: "Charge " + Math.round(Number(batteryInfo.percentage) || 0) + "%";   color: Theme.fgMuted; font.family: Theme.textFont; font.pixelSize: 12 }
+                Text { text: "Charge " + Svc.Battery.percent + "%";   color: Theme.fgMuted; font.family: Theme.textFont; font.pixelSize: 12 }
             }
 
             Rectangle {
