@@ -242,11 +242,10 @@ services (`Network.signalIcon`, `BluetoothService.typeIcon` / `batteryIcon`).
   (source since deleted, originally based on someone else's repo). Nothing launched it
   anymore: MediaCard focuses Spotify instead. If the user wants it back, restore it with
   `git checkout 5f3873c -- modules/now_playing` and wire it to MediaCard's click handler.
-- Much of the layout was adapted from other people's Quickshell repos plus AI-written code,
-  and the sources aren't tracked. Before the repo goes public, review licensing: no
-  `LICENSE` should be added without the user's decision, and README credits should be
-  added where sources are known. The user leans towards **AGPL-3.0** (same as their
-  Noted app); decide before publishing.
+- License: **AGPL-3.0-or-later** (`LICENSE`, same text and wording as the user's Noted
+  app; decided 2026-10-19). Much of the layout was adapted from other people's Quickshell
+  repos and then reworked with AI, and the sources weren't tracked, so README *Credits*
+  asks authors to open an issue. Add a named credit there whenever a source becomes known.
 
 ## Open TODO
 

@@ -106,3 +106,14 @@ scripts/       helper scripts, linked into ~/.local/bin by setup.sh
 utils/         helpers, icon map, date tools, weather/calendar scripts
 private/       private.example.json (your private.json stays local)
 ```
+
+## Credits
+
+Parts of the layout started from other people's Quickshell configs and were then
+reworked heavily, so the original sources weren't tracked.
+If you recognise your code here, open an issue and I'll add a proper credit.
+
+## License
+
+[GNU AGPL-3.0-or-later](LICENSE). You may use, change and share this config; changed
+versions you distribute must be published under the same license.
