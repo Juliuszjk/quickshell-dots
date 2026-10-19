@@ -189,11 +189,12 @@ Item {
                             NumberAnimation { duration: root.animDurationMs; easing.type: Easing.OutCubic }
                         }
 
-                        // Border that merges with header (overlap by 1px to hide gap)
+                        // Border that merges with the header: it starts above the clip so its
+                        // top corners stay hidden and only the rounded bottom edge shows
                         Rectangle {
                             width: parent.width
-                            height: parent.height + 10  // extra so bottom radius is hidden when animating
-                            y: -1
+                            height: parent.height + radius
+                            y: -radius
                             radius: 10
                             color: Theme.bgCard
                             border.width: 1
