@@ -33,6 +33,9 @@ private data out of git so the repo can be published on GitHub.
   because the Hyprland side isn't in this repo.
 - Window rules (e.g. `quickshell-settings`, matched by class `org.quickshell` + title) are
   in `~/.config/hypr/rules.lua`.
+- Other apps are themed by matugen templates outside this repo
+  (`~/.config/matugen/templates/`, e.g. `qt-colors.conf` → qt6ct/qt5ct palette).
+  Polkit prompts come from `hyprpolkitagent` (started in `autostart.lua`).
 
 ## Verifying changes
 
@@ -176,8 +179,21 @@ Progress (2026-10-19): phases 0 and 1 are done. Phase 2: Audio, Brightness, Batt
 (UPower), Bluetooth and hardware names are services everywhere, and the Hub no longer
 polls nmcli/pactl/brightnessctl/rfkill/upower. Network is one service on native
 Quickshell.Networking (Nmcli.qml is gone). Spotlight apps come from DesktopEntries and
-windows from Hyprland.toplevels; Media (Mpris) and PowerActions are shared. Next: one
-CalendarEngine, shared Weather, NightLight, HyprConfig.
+windows from Hyprland.toplevels; Media (Mpris) and PowerActions are shared.
+
+Next update (rest of phase 2), one service per item in `services/`, registered in its qmldir:
+1. **Calendar**: `modules/calendar/services/CalendarEngine.qml` is instantiated twice
+   (calendar menu + Hub `CalendarWeatherCard`), so gcalcli runs twice. Turn it into one
+   singleton that both views bind to.
+2. **Weather**: Hub `CalendarWeatherCard` and Spotlight `WeatherEngine` each run
+   `utils/scripts/weather.sh` on their own. One Weather service (current + forecast,
+   one poll) used by both; Spotlight's `WeatherView` only renders.
+3. **NightLight**: hyprsunset is driven by inline shell in `settings/tabs/display/DisplayRoot.qml`
+   (`/tmp/night_mode_state`) and by `cycle-night` from the OSD (`osd/config/OsdConfig.qml`).
+   One service owns the mode (off / evening 4000K / night 2500K) and both call it.
+4. **HyprConfig**: the awk parser for Hyprland config values is copied in `DisplayRoot.qml`
+   and `services/FocusMode.qml`. Move it into one service.
+After that, phase 3 (split `spotlight/Content.qml`, `DisplayRoot.qml`, `MediaCard.qml`).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes
   to `services/Network.qml` are verified read-only (state, `nmcli -t dev`, ping) and
