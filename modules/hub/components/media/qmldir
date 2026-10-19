@@ -1,0 +1,4 @@
+module hub.components.media
+ArtPalette 1.0 ArtPalette.qml
+SeekBar 1.0 SeekBar.qml
+PlayButton 1.0 PlayButton.qml

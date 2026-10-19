@@ -1,0 +1,278 @@
+import QtQuick
+import "../../../services" as Services
+
+// Search — Spotlight's query router. Owns every engine, turns the query (plus the
+// active prefix mode) into result buckets and flattens them into `model`, with a
+// divider between sections. Async engines (calc, translate, processes, web) and
+// late-loading ones (emoji, clipboard, windows) re-render when their data arrives.
+
+Item {
+    id: root
+
+    required property var commands
+    property string mode:   ""      // active prefix mode ("" = global search)
+    property bool   active: false   // Spotlight is visible
+
+    signal rendered()               // `model` was rebuilt; the view resets its selection
+
+    // ── STATE ─────────────────────────────────────────────────────────────────
+    property string lastQuery:         ""
+    property bool   isWeatherMode:     false
+    property bool   isSkinToneMode:    false
+    property string activeEmojiAction: ""
+
+    property string transSource:               "pl"
+    property string transTarget:               "en"
+    property bool   transTargetManuallyChanged: false
+    property string lastTransMode:             ""
+
+    property alias model:   resultsModel
+    property alias apps:    appEngine
+    property alias emoji:   emojiEngine
+    property alias windows: windowEngine
+
+    ListModel { id: resultsModel }
+
+    // ── RESULT BUCKETS ────────────────────────────────────────────────────────
+    property var currentApps:      []
+    property var currentEmojis:    []
+    property var currentClip:      []
+    property var currentWindows:   []
+    property var currentPower:     []
+    property var currentProcesses: []
+    property var currentSsh:       []
+    property var currentHelp:      []
+    property var currentCalc:      null
+    property var currentTranslate: null
+    property var currentWeb:       []
+
+    // ── ENGINES ───────────────────────────────────────────────────────────────
+    AppEngine { id: appEngine }
+
+    EmojiEngine {
+        id: emojiEngine
+        onReadyChanged: if (ready) root.filterAll(root.lastQuery)
+    }
+
+    ClipboardEngine {
+        id: clipboardEngine
+        onReadyChanged: if (ready) root.filterAll(root.lastQuery)
+    }
+
+    CalcEngine {
+        id: calcEngine
+        onResultReady: (res) => { root.currentCalc = res; root.renderList() }
+    }
+
+    TranslateEngine {
+        id: translateEngine
+        onResultReady: (res) => { root.currentTranslate = res; root.renderList() }
+    }
+
+    ProcessEngine {
+        id: processEngine
+        onResultsReady: (res) => { root.currentProcesses = res; root.renderList() }
+    }
+
+    WindowEngine {
+        id: windowEngine
+        onWindowsChanged: if (root.active) root.filterAll(root.lastQuery)
+    }
+
+    WebSearchEngine {
+        id: webSearchEngine
+        onResultsUpdated: (items) => {
+            if (root.mode === root.commands.cmdWeb) {
+                root.currentWeb = items
+                root.renderList()
+            }
+        }
+    }
+
+    PowerEngine { id: powerEngine }
+    SshEngine   { id: sshEngine }
+
+    // ── LIFECYCLE ─────────────────────────────────────────────────────────────
+    // Fresh data each time Spotlight opens
+    function prepare(clipboard) {
+        windowEngine.refresh()
+        webSearchEngine.refresh()
+        if (clipboard) clipboardEngine.refresh()
+        root.reset()
+    }
+
+    function reset() {
+        root.isSkinToneMode             = false
+        root.isWeatherMode              = false
+        root.transTargetManuallyChanged = false
+        root.lastTransMode              = ""
+    }
+
+    function clear() {
+        root.reset()
+        resultsModel.clear()
+    }
+
+    // ── TRANSLATION LANGUAGES ─────────────────────────────────────────────────
+    function setSource(code) {
+        root.transSource = code
+        root.transTargetManuallyChanged = true
+        root.filterAll(root.lastQuery)
+    }
+
+    function setTarget(code) {
+        root.transTarget = code
+        root.transTargetManuallyChanged = true
+        root.filterAll(root.lastQuery)
+    }
+
+    function swapLanguages() {
+        root.transTargetManuallyChanged = true
+        if (root.transSource === "auto") {
+            root.transSource = root.transTarget
+            root.transTarget = root.transTarget === "en" ? "pl" : "en"
+        } else {
+            const tmp        = root.transSource
+            root.transSource = root.transTarget
+            root.transTarget = tmp
+        }
+        root.filterAll(root.lastQuery)
+    }
+
+    // ── SKIN TONES ────────────────────────────────────────────────────────────
+    function supportsSkinTone(desc) {
+        const d = desc.toLowerCase()
+        if (root.commands.skinToneBlacklist.some(w => d.includes(w))) return false
+        return root.commands.skinToneWhitelist.some(w => new RegExp("\\b" + w + "\\b").test(d))
+    }
+
+    // `item` is a row of `model`, so copy its fields before clearing the model
+    function openSkinToneMenu(item) {
+        const name   = item.name
+        const action = item.action
+        root.isSkinToneMode    = true
+        root.activeEmojiAction = action
+        resultsModel.clear()
+        for (const tone of root.commands.skinTones) {
+            resultsModel.append({
+                "name":       name + " (" + tone.name + ")",
+                "iconSource": "",
+                "iconText":   action + tone.suffix,
+                "action":     action + tone.suffix,
+                "type":       "emoji_tone",
+                "desc":       "",
+                "workspace":  ""
+            })
+        }
+        root.rendered()
+    }
+
+    // ── QUERY ─────────────────────────────────────────────────────────────────
+    function filterAll(query) {
+        root.lastQuery = query
+        if (root.isSkinToneMode) return
+
+        const cmd  = root.commands
+        const q    = query.trim()
+        const mode = root.mode
+
+        if (q.length === 0 || !(mode === cmd.cmdTrans || mode === cmd.cmdDef)) {
+            root.transTargetManuallyChanged = false
+            root.lastTransMode = ""
+        }
+
+        root.currentApps      = []; root.currentEmojis    = []; root.currentClip       = []; root.currentWindows = []
+        root.currentPower     = []; root.currentProcesses = []; root.currentSsh        = []; root.currentHelp    = []
+        root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
+
+        if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Services.Weather.refresh(); return }
+        root.isWeatherMode = false
+
+        if (mode === "") {
+            if (q.length > 0) {
+                root.currentPower   = powerEngine.search(q,     cmd.globalLimits.power,   false)
+                root.currentSsh     = sshEngine.search(q,       cmd.globalLimits.ssh)
+                root.currentWindows = windowEngine.search(q,    cmd.globalLimits.windows)
+                root.currentApps    = appEngine.search(q,       cmd.globalLimits.apps)
+                root.currentEmojis  = emojiEngine.search(q,     cmd.globalLimits.emojis)
+                root.currentWeb     = webSearchEngine.search(q, false)
+                calcEngine.evaluate(q)
+            } else {
+                root.currentApps    = appEngine.search("",   cmd.globalLimits.appsEmpty)
+                root.currentWindows = windowEngine.search("", 0)
+            }
+        } else {
+            const MAX = 9999
+            if      (mode === "calc"      && q.length > 0) { calcEngine.evaluate(q); return }
+            else if (mode === cmd.cmdSsh)                     root.currentSsh       = sshEngine.search(q, MAX)
+            else if (mode === cmd.cmdPower)                   root.currentPower     = powerEngine.search(q, MAX, true)
+            else if (mode === cmd.cmdEmoji)                   root.currentEmojis    = emojiEngine.search(q, MAX)
+            else if (mode === cmd.cmdApp)                     root.currentApps      = appEngine.search(q, MAX)
+            else if (mode === cmd.cmdClip)                    root.currentClip      = clipboardEngine.search(q, MAX)
+            else if (mode === cmd.cmdWin)                     root.currentWindows   = windowEngine.search(q, MAX)
+            else if (mode === cmd.cmdWeb  && q.length > 0)    root.currentWeb       = webSearchEngine.search(q, true)
+            else if (mode === cmd.cmdKill)                    { processEngine.search(q); return }
+            else if (mode === cmd.cmdDef  && q.length > 0) {
+                if (root.lastTransMode !== "dict" && !root.transTargetManuallyChanged) {
+                    root.transSource = "en"; root.transTarget = "pl"; root.lastTransMode = "dict"
+                }
+                translateEngine.translate(q, root.transSource, root.transTarget, true)
+                return
+            }
+            else if (mode === cmd.cmdHelp) {
+                const hq = q.toLowerCase()
+                root.currentHelp = hq
+                    ? cmd.helpItems.filter(h => h.name.toLowerCase().includes(hq) || h.desc.toLowerCase().includes(hq))
+                    : cmd.helpItems
+            }
+            else if (mode === cmd.cmdTrans && q.length > 0) {
+                if (root.lastTransMode !== "brief" && !root.transTargetManuallyChanged) {
+                    root.transSource = "pl"; root.transTarget = "en"; root.lastTransMode = "brief"
+                }
+                translateEngine.translate(q, root.transSource, root.transTarget, false)
+                return
+            }
+        }
+
+        root.renderList()
+    }
+
+    // ── RENDER ────────────────────────────────────────────────────────────────
+    function renderList() {
+        resultsModel.clear()
+        let hasItems = false
+
+        function divider() {
+            if (hasItems) resultsModel.append({ "name": "---", "iconSource": "", "iconText": "", "action": "", "type": "divider", "desc": "", "workspace": "" })
+        }
+
+        function addSection(arr, mapper) {
+            if (!arr || arr.length === 0) return
+            divider()
+            for (const item of arr) resultsModel.append(mapper(item))
+            hasItems = true
+        }
+
+        if (root.currentCalc) {
+            resultsModel.append({ "name": root.currentCalc.name, "iconSource": "", "iconText": "", "action": root.currentCalc.action, "type": "calc", "desc": "", "workspace": "" })
+            hasItems = true
+        }
+        if (root.currentTranslate) {
+            divider()
+            resultsModel.append({ "name": root.currentTranslate.name, "iconSource": "", "iconText": "", "action": root.currentTranslate.action, "type": root.currentTranslate.type, "desc": "", "workspace": "" })
+            hasItems = true
+        }
+
+        addSection(root.currentHelp,      h  => ({ "name": h.name,  "iconSource": "",           "iconText": h.iconText,  "action": h.action,  "type": "help",  "desc": h.desc,  "workspace": ""          }))
+        addSection(root.currentPower,     p  => ({ "name": p.name,  "iconSource": "",           "iconText": p.iconText,  "action": p.action,  "type": p.type,  "desc": "",      "workspace": ""          }))
+        addSection(root.currentProcesses, pr => ({ "name": pr.name, "iconSource": "",           "iconText": pr.iconText, "action": pr.action, "type": pr.type, "desc": pr.desc, "workspace": ""          }))
+        addSection(root.currentSsh,       s  => ({ "name": s.name,  "iconSource": "",           "iconText": s.iconText,  "action": s.action,  "type": s.type,  "desc": s.desc,  "workspace": ""          }))
+        addSection(root.currentWindows,   w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": "",      "workspace": w.workspace }))
+        addSection(root.currentClip,      c  => ({ "name": c.name,  "iconSource": c.iconSource, "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": "",      "workspace": ""          }))
+        addSection(root.currentApps,      a  => ({ "name": a.name,  "iconSource": a.icon,       "iconText": "",          "action": a.exec,    "type": "app",   "desc": "",      "workspace": ""          }))
+        addSection(root.currentEmojis,    e  => ({ "name": e.name,  "iconSource": "",           "iconText": e.iconText,  "action": e.action,  "type": e.type,  "desc": "",      "workspace": ""          }))
+        addSection(root.currentWeb,       w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": w.desc || "", "workspace": ""     }))
+
+        root.rendered()
+    }
+}

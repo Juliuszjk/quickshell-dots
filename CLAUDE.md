@@ -189,9 +189,16 @@ all views; the OSD no longer calls `cycle-night`). GameMode is a service too (th
 longer runs `~/.local/bin/GameMode`, which broke under the Lua config). Phase 2 is done apart from the
 on-campus network test.
 
-Next update: phase 3, splitting the large files (`spotlight/Content.qml` ~580 lines,
-`settings/tabs/display/DisplayRoot.qml` ~450, `hub/cards/MediaCard.qml` ~450), then
-phase 4 (scripts into the repo, logic out of views, README).
+Phase 3 (split large files): Spotlight `Content.qml` is now layout + selection only
+(query routing in `spotlight/services/Search.qml`, input in `components/SearchField.qml`,
+running a result in `utils/Actions.qml`, prefix parsing in `Commands.parsePrefix`);
+Display settings keep values in `DisplayRoot.qml`, the monitor picker in `MonitorModes.qml`
+and config writing in the HyprConfig service; MediaCard uses `hub/components/media/`
+(ArtPalette, SeekBar, PlayButton).
+
+Next update: phase 4 (scripts from `~/.local/bin` into `scripts/` + `setup.sh`, logic out
+of views, one import/singleton style, README). Remaining big files to consider:
+`bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes
   to `services/Network.qml` are verified read-only (state, `nmcli -t dev`, ping) and

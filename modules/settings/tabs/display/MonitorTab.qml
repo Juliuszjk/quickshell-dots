@@ -79,30 +79,30 @@ ColumnLayout {
         spacing: 8
 
         Repeater {
-            model: ctx.monitors
+            model: ctx.monitor.monitors
             delegate: Rectangle {
                 Layout.fillWidth: true
                 height: 38
                 radius: 8
-                color: ctx.monitorName === modelData.name 
+                color: ctx.monitor.monitorName === modelData.name 
                        ? Qt.alpha(Theme.accent, 0.2) 
                        : Theme.bgCard
                 border.width: 1
-                border.color: ctx.monitorName === modelData.name ? Theme.accent : Theme.border
+                border.color: ctx.monitor.monitorName === modelData.name ? Theme.accent : Theme.border
 
                 Label {
                     anchors.centerIn: parent
                     text: modelData.name
                     font.family: Theme.textFont
                     font.pixelSize: 14
-                    font.weight: ctx.monitorName === modelData.name ? 800 : 500
-                    color: ctx.monitorName === modelData.name ? Theme.accent : Theme.fgMain
+                    font.weight: ctx.monitor.monitorName === modelData.name ? 800 : 500
+                    color: ctx.monitor.monitorName === modelData.name ? Theme.accent : Theme.fgMain
                 }
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ctx.selectMonitor(modelData.name)
+                    onClicked: ctx.monitor.selectMonitor(modelData.name)
                 }
             }
         }
@@ -113,7 +113,7 @@ ColumnLayout {
         height: 54
         radius: 12
         color: Theme.bgCard
-        border.width: ctx.showModes ? 1 : 0
+        border.width: ctx.monitor.showModes ? 1 : 0
         border.color: Qt.alpha(Theme.accent, 0.3)
 
         RowLayout {
@@ -132,7 +132,7 @@ ColumnLayout {
                 spacing: 1
 
                 Label {
-                    text: ctx.monitorName
+                    text: ctx.monitor.monitorName
                     font.family: Theme.textFont
                     font.pixelSize: 14
                     font.weight: 800
@@ -141,7 +141,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 Label {
-                    text: ctx.monitorRes + "  @  " + ctx.monitorHz + " Hz"
+                    text: ctx.monitor.monitorRes + "  @  " + ctx.monitor.monitorHz + " Hz"
                     font.family: Theme.textFont
                     font.pixelSize: 12
                     color: Theme.fgMuted
@@ -149,7 +149,7 @@ ColumnLayout {
             }
 
             Label {
-                text: ctx.showModes ? "" : ""
+                text: ctx.monitor.showModes ? "" : ""
                 font.family: Theme.iconFont
                 font.pixelSize: 14
                 color: Theme.fgMuted
@@ -160,12 +160,12 @@ ColumnLayout {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                ctx.showModes = !ctx.showModes
-                if (ctx.showModes) {
-                    ctx.stagedRes = ""
-                    ctx.stagedHz = 0
-                    if (ctx.allModes.length === 0) ctx.loadModes()
-                    else ctx.updateVisibleModes()
+                ctx.monitor.showModes = !ctx.monitor.showModes
+                if (ctx.monitor.showModes) {
+                    ctx.monitor.stagedRes = ""
+                    ctx.monitor.stagedHz = 0
+                    if (ctx.monitor.allModes.length === 0) ctx.monitor.loadModes()
+                    else ctx.monitor.updateVisibleModes()
                 }
             }
         }
@@ -178,7 +178,7 @@ ColumnLayout {
         color: Theme.bgCard
         border.width: 1
         border.color: Theme.border
-        visible: ctx.showModes
+        visible: ctx.monitor.showModes
 
         ColumnLayout {
             id: configCol
@@ -200,10 +200,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: ctx.visibleResolutions
+                    model: ctx.monitor.visibleResolutions
                     delegate: Rectangle {
-                        property bool isStaged: ctx.stagedRes === modelData
-                        property bool isSystem: ctx.monitorRes === modelData && ctx.stagedRes === ""
+                        property bool isStaged: ctx.monitor.stagedRes === modelData
+                        property bool isSystem: ctx.monitor.monitorRes === modelData && ctx.monitor.stagedRes === ""
                         
                         height: 28
                         width: resLabel.implicitWidth + 16
@@ -229,7 +229,7 @@ ColumnLayout {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                ctx.selectRes(modelData)
+                                ctx.monitor.selectRes(modelData)
                             }
                         }
                     }
@@ -250,10 +250,10 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {
-                    model: ctx.visibleRefreshRates
+                    model: ctx.monitor.visibleRefreshRates
                     delegate: Rectangle {
-                        property bool isStaged: ctx.stagedHz === modelData
-                        property bool isSystem: ctx.monitorHz === modelData && ctx.stagedHz === 0
+                        property bool isStaged: ctx.monitor.stagedHz === modelData
+                        property bool isSystem: ctx.monitor.monitorHz === modelData && ctx.monitor.stagedHz === 0
                         
                         height: 28
                         width: hzLabel.implicitWidth + 16
@@ -279,7 +279,7 @@ ColumnLayout {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                ctx.selectHz(modelData)
+                                ctx.monitor.selectHz(modelData)
                             }
                         }
                     }

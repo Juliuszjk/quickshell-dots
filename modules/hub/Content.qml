@@ -23,6 +23,7 @@ Item {
     required property bool loadNotifs
 
     readonly property alias header: header
+    readonly property var   mediaCard: mediaLoader.item
 
     signal closeRequested()
     signal powerAction(string action)
@@ -38,6 +39,7 @@ Item {
 
         property alias active:          loader.active
         property alias sourceComponent: loader.sourceComponent
+        readonly property alias item:   loader.item
         property real  reveal:          0
 
         Layout.fillWidth:       true

@@ -8,37 +8,19 @@ import Quickshell.Services.Mpris
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../components/media" as MediaUi
 
-// MediaCard — MPRIS now-playing card for the Hub panel.
+// MediaCard — Spotify now-playing card for the Hub panel (MPRIS via Svc.Media).
 //
-// Shows album art, title, artist, progress and playback controls.
-// Clicking the card focuses the Spotify window.
-// Auto-hides when nothing has been playing for > 60 seconds.
+// Shows album art over a blurred copy of it, title, artist, time, a seek bar and
+// playback controls; colours come from the art (ArtPalette). Clicking the card
+// focuses the Spotify window; Space toggles playback while the pointer is over the
+// card (handled by HubWindow). Collapses when Spotify isn't running.
 
 Rectangle {
     id: root
 
     signal closeRequested()
-
-    // ── TUNABLES ──────────────────────────────────────────────────────────────
-
-
-    readonly property var wavyParams: ({
-        fps:       24,
-        speed:     1.0,
-        amplitude: 2.5,
-        frequency: 0.15,
-        lineWidth:  2.5,
-        gap:        6
-    })
-
-
-    // ── DEFAULT PALETTE (overridden by colour extraction from album art) ───────
-    property color accentColor: Qt.rgba(0.85, 0.85, 0.85, 1)
-    property color titleColor:  Qt.rgba(1, 1, 1, 0.95)
-    property color artistColor: Qt.rgba(1, 1, 1, 0.65)
-    property color timeColor:   Qt.rgba(1, 1, 1, 0.45)
-    property color bgTint:      Qt.rgba(1, 1, 1, 0.06)
 
     // ── VISIBILITY / ANIMATION ────────────────────────────────────────────────
     // Card is always visible — collapses only if there is truly no player at all.
@@ -65,13 +47,12 @@ Rectangle {
     property MprisPlayer player: Svc.Media.spotify
 
     property bool hasPlayer: root.player !== null
-    property bool isPlaying: root.player ? root.player.isPlaying : false
+    property bool active:    root.hasPlayer
 
-    onIsPlayingChanged: {
-        if (!root.pendingToggle) root.uiPlaying = root.isPlaying
-    }
+    readonly property bool hovered: cardHover.hovered
+    function togglePlaying() { playBtn.togglePlaying() }
 
-    property bool active: root.hasPlayer
+    HoverHandler { id: cardHover }
 
     // ── METADATA ──────────────────────────────────────────────────────────────
     readonly property string title:  root.player?.trackTitle  || "Not Playing"
@@ -88,32 +69,10 @@ Rectangle {
         if (root.artUrl?.length > 0) root.lastGoodArtUrl = root.artUrl
     }
 
-    // ── PLAY/PAUSE OPTIMISTIC STATE ───────────────────────────────────────────
-    // uiPlaying leads the real state by pendingToggle ms to avoid icon flicker
-    // when the MPRIS signal lags behind the button press.
-    property bool uiPlaying:     root.isPlaying
-    property bool pendingToggle: false
-
-    Timer {
-        id:       pendingTimer
-        interval: 1400
-        repeat:   false
-        onTriggered: root.pendingToggle = false
-    }
-
-    Connections {
-        target: root.player
-        function onPlaybackStateChanged() {
-            if (!root.pendingToggle && root.player) root.uiPlaying = root.player.isPlaying
-        }
-    }
-
     // ── TIME ──────────────────────────────────────────────────────────────────
     // Seconds, straight from MPRIS (the Media service refreshes the position)
     readonly property real lenSec:     root.player?.lengthSupported ? root.player.length : 0
     readonly property real displayPos: root.player ? Math.max(0, Math.min(root.lenSec || Infinity, root.player.position)) : 0
-    property bool isSeeking: false   // true while user drags the progress bar
-    property real seekPos:   0       // candidate position during drag (seconds)
 
     // ── TIME FORMATTING ───────────────────────────────────────────────────────
     function fmt(s) {
@@ -129,59 +88,11 @@ Rectangle {
 
     function fmtLen() { return root.lenSec > 0.5 ? root.fmt(root.lenSec) : "--:--" }
 
-    // ── PALETTE EXTRACTION ────────────────────────────────────────────────────
-    // Samples a 6×6 grid of the album art thumbnail to compute an average colour,
-    // then lifts it toward white for legibility against the dark blurred background.
-    function mix(a, b, t) {
-        return Qt.rgba(a.r + (b.r-a.r)*t, a.g + (b.g-a.g)*t, a.b + (b.b-a.b)*t, 1)
-    }
-
-    // Tiny off-screen image used only for grabToImage() colour sampling
-    Image {
-        id: artSample
-        x: -1000; y: -1000
-        width:  32
-        height: 32
-        source:     root.effectiveArtUrl
-        sourceSize: Qt.size(32, 32)
-        fillMode:    Image.PreserveAspectCrop
-        visible:     false
-        opacity:     0.0
-        cache:       true
-        asynchronous: true
-
-        onStatusChanged: {
-            if (!root.visible || !root.effectiveArtUrl) return
-            if (status !== Image.Ready || !root.Window.window) return
-
-            artSample.grabToImage(function(res) {
-                if (!res?.image?.pixelColor) return
-                const img = res.image
-                const w = img.width, h = img.height
-                if (w <= 0 || h <= 0) return
-
-                let r = 0, g = 0, b = 0, n = 0
-                for (let yy = 0; yy < 6; yy++) {
-                    for (let xx = 0; xx < 6; xx++) {
-                        const c = img.pixelColor(
-                            Math.floor((xx + 0.5) * w / 6),
-                            Math.floor((yy + 0.5) * h / 6)
-                        )
-                        r += c.r; g += c.g; b += c.b; n++
-                    }
-                }
-                if (n <= 0) return
-
-                const avg    = Qt.rgba(r/n, g/n, b/n, 1)
-                const lifted = mix(avg, Qt.rgba(1, 1, 1, 1), 0.55)
-
-                root.accentColor = lifted
-                root.titleColor  = mix(lifted, Qt.rgba(1, 1, 1, 1), 0.4)
-                root.artistColor = Qt.rgba(lifted.r, lifted.g, lifted.b, 0.75)
-                root.timeColor   = Qt.rgba(lifted.r, lifted.g, lifted.b, 0.55)
-                root.bgTint      = Qt.rgba(avg.r, avg.g, avg.b, 0.08)
-            })
-        }
+    // ── PALETTE ───────────────────────────────────────────────────────────────
+    MediaUi.ArtPalette {
+        id:       artPalette
+        artUrl:   root.effectiveArtUrl
+        sampling: root.visible
     }
 
     // ── BACKGROUND ────────────────────────────────────────────────────────────
@@ -216,7 +127,7 @@ Rectangle {
         }
 
         // Subtle tint derived from album palette
-        Rectangle { anchors.fill: parent; color: root.bgTint }
+        Rectangle { anchors.fill: parent; color: artPalette.bgTint }
     }
 
     // Clicking the card focuses or launches Spotify
@@ -281,7 +192,7 @@ Rectangle {
                     font.family:    Theme.textFont
                     font.pixelSize: 17
                     font.weight:    600
-                    color:          root.titleColor
+                    color:          artPalette.titleColor
                     elide:          Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -290,7 +201,7 @@ Rectangle {
                     font.family:    Theme.textFont
                     font.pixelSize: 15
                     font.weight:    500
-                    color:          root.artistColor
+                    color:          artPalette.artistColor
                     elide:          Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -299,7 +210,7 @@ Rectangle {
                     font.family:    Theme.textFont
                     font.pixelSize: 14
                     font.weight:    600
-                    color:          root.timeColor
+                    color:          artPalette.timeColor
                     Layout.topMargin: 2
                 }
             }
@@ -312,84 +223,22 @@ Rectangle {
                 spacing: 10
 
                 Lib.MediaButton {
-                    icon: "󰒮"; size: 26; tint: root.accentColor
+                    icon: "󰒮"; size: 26; tint: artPalette.accentColor
                     onClicked: if (root.player?.canGoPrevious) root.player.previous()
                 }
-                Item {
-                    Layout.fillWidth:     true
-                    Layout.leftMargin:    -10
-                    Layout.rightMargin:   -10
+                MediaUi.SeekBar {
+                    Layout.fillWidth:       true
+                    Layout.leftMargin:      -10
+                    Layout.rightMargin:     -10
                     Layout.preferredHeight: 20   // taller hit area for easier grab
-
-                    // Seek handle — vertical bar at the current position
-                    Rectangle {
-                        id: seekHandle
-                        property real frac: root.lenSec > 0.5
-                                            ? (root.isSeeking ? root.seekPos : root.displayPos) / root.lenSec
-                                            : 0
-                        width:  2
-                        height: root.isSeeking ? 14 : 10
-                        radius: 1
-                        color:  root.accentColor
-                        opacity: root.lenSec > 0.5 ? 1.0 : 0.0
-                        Behavior on height  { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
-                        Behavior on opacity { NumberAnimation { duration: 150 } }
-
-                        x: Math.max(0, Math.min(parent.width - width, frac * parent.width - width / 2))
-                        anchors.verticalCenter: parent.verticalCenter
-                        z: 2
-                    }
-
-                    Lib.WavyProgress {
-                        anchors.centerIn: parent
-                        width:  parent.width
-                        height: 10
-                        value:      root.lenSec > 0.5
-                                    ? (root.isSeeking ? root.seekPos : root.displayPos) / root.lenSec
-                                    : 0
-                        active:     root.uiPlaying && root.visible && !root.isSeeking
-                        color:      root.isSeeking ? Qt.rgba(root.accentColor.r, root.accentColor.g,
-                                                             root.accentColor.b, 0.7)
-                                                   : root.accentColor
-                        trackColor: Qt.rgba(1, 1, 1, 0.15)
-                        fps:        root.wavyParams.fps
-                        speed:      root.wavyParams.speed
-                        amplitude:  root.wavyParams.amplitude
-                        frequency:  root.wavyParams.frequency
-                        lineWidth:  root.wavyParams.lineWidth
-                        gap:        root.wavyParams.gap
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled:      root.lenSec > 0.5 && (root.player?.canSeek ?? false)
-                        cursorShape:  Qt.PointingHandCursor
-                        hoverEnabled: true
-
-                        // Clamp drag position to [0, lenSec]
-                        function posFromMouse(mx) {
-                            return Math.max(0, Math.min(root.lenSec, (mx / width) * root.lenSec))
-                        }
-
-                        onPressed:  (e) => {
-                            root.isSeeking = true
-                            root.seekPos   = posFromMouse(e.x)
-                        }
-                        onPositionChanged: (e) => {
-                            if (root.isSeeking)
-                                root.seekPos = posFromMouse(e.x)
-                        }
-                        onReleased: (e) => {
-                            if (root.lenSec > 0.5 && root.player?.canSeek) {
-                                root.player.position = root.seekPos
-                            }
-                            root.isSeeking = false
-                        }
-                        onCanceled: { root.isSeeking = false }
-                    }
+                    player:   root.player
+                    length:   root.lenSec
+                    position: root.displayPos
+                    playing:  playBtn.uiPlaying
+                    color:    artPalette.accentColor
                 }
                 Lib.MediaButton {
-                    icon: "󰒭"; size: 26; tint: root.accentColor
+                    icon: "󰒭"; size: 26; tint: artPalette.accentColor
                     onClicked: if (root.player?.canGoNext) root.player.next()
                 }
             }
@@ -398,54 +247,14 @@ Rectangle {
         }
 
         // Play / pause button
-        Rectangle {
+        MediaUi.PlayButton {
             id: playBtn
             Layout.preferredWidth:  42
             Layout.preferredHeight: 42
             Layout.alignment: Qt.AlignVCenter
-            radius: 21
-            color:  Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b,
-                            playArea.containsMouse ? 0.20 : 0.12)
-            Behavior on color { ColorAnimation { duration: 140 } }
-
-            scale: playArea.pressed ? 0.90 : 1.0
-            Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-
-            // Play icon (visible when paused)
-            Text {
-                anchors.centerIn: parent
-                text:           "󰐊"
-                font.family:    Theme.iconFont
-                font.pixelSize: 22
-                color:          root.titleColor
-                opacity:        root.uiPlaying ? 0.0 : 1.0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-            }
-
-            // Pause icon (visible when playing)
-            Text {
-                anchors.centerIn: parent
-                text:           "󰏤"
-                font.family:    Theme.iconFont
-                font.pixelSize: 22
-                color:          root.titleColor
-                opacity:        root.uiPlaying ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-            }
-
-            MouseArea {
-                id:           playArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape:  Qt.PointingHandCursor
-                onClicked: {
-                    if (!root.player?.canTogglePlaying) return
-                    root.pendingToggle = true
-                    pendingTimer.restart()
-                    root.uiPlaying = !root.uiPlaying
-                    root.player.togglePlaying()
-                }
-            }
+            player:    root.player
+            tint:      artPalette.accentColor
+            iconColor: artPalette.titleColor
         }
     }
 }

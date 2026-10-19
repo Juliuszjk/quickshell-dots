@@ -11,3 +11,4 @@ WebSearchEngine 1.0 WebSearchEngine.qml
 WindowEngine 1.0 WindowEngine.qml
 BrowserDataProvider 1.0 BrowserDataProvider.qml
 WebSuggestProvider 1.0 WebSuggestProvider.qml
+Search 1.0 Search.qml

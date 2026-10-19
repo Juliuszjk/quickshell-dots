@@ -69,16 +69,16 @@ Rectangle {
             height: 24
             Layout.alignment: Qt.AlignTop
 
-            // App / window / clipboard image icon.
+            // App / clipboard image icon.
             // App icons: the desktop entry's Icon= value.
             //   Absolute paths  → "file://<path>"
-            //   XDG theme names → "image://icon/<name>" (windows: entry found by class)
+            //   XDG theme names → "image://icon/<name>"
             // Clipboard images: absolute PNG paths from cache dir → "file://<path>"
             Image {
                 id:           iconImage
                 anchors.fill: parent
-                visible:      ["app", "clip_image", "window"].includes(model.type) && status === Image.Ready
-                source:       ["app", "clip_image", "window"].includes(model.type) && model.iconSource !== ""
+                visible:      (model.type === "app" || model.type === "clip_image") && status === Image.Ready
+                source:       (model.type === "app" || model.type === "clip_image") && model.iconSource !== ""
                                   ? (model.iconSource.startsWith("/") ? "file://" + model.iconSource : "image://icon/" + model.iconSource)
                                   : ""
                 sourceSize:   Qt.size(48, 48)
@@ -98,15 +98,14 @@ Rectangle {
                 visible:        model.type === "app" && iconImage.status !== Image.Ready
             }
 
-            // Nerd Font / emoji glyph (for windows only when no theme icon loaded)
+            // Nerd Font / emoji glyph
             Label {
                 anchors.centerIn: parent
                 text:           model.iconText || ""
                 font.pixelSize: getIconSize(model.type)
                 font.family:    getIconFont(model.type)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        (model.type === "window" && iconImage.status !== Image.Ready)
-                             || ["emoji", "emoji_tone", "clip_text", "power",
+                visible:        ["emoji", "emoji_tone", "clip_text", "window", "power",
                                  "web", "process", "ssh", "cmd", "help"].includes(model.type)
             }
 

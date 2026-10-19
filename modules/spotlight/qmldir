@@ -5,4 +5,5 @@ Content 1.0 Content.qml
 
 LanguageBar 1.0 components/LanguageBar.qml
 ResultDelegate 1.0 components/ResultDelegate.qml
+SearchField 1.0 components/SearchField.qml
 WeatherView 1.0 components/WeatherView.qml

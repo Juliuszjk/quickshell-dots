@@ -1,6 +1,7 @@
 import QtQuick
 
 // Command prefixes, help catalogue, and global search limits for Spotlight.
+// parsePrefix() recognises a typed prefix ("/w ", "w/", "= ", "? ").
 Item {
     id: root
 
@@ -58,4 +59,22 @@ Item {
 
     readonly property var skinToneBlacklist: ["arrow", "triangle", "polygon", "magnifying", "chart"]
     readonly property var skinToneWhitelist: ["hand", "thumb", "finger", "fist", "wave", "clap", "pray", "muscle", "peace", "vulcan", "shaka", "nail polish"]
+
+    // ── PREFIX PARSING ────────────────────────────────────────────────────────
+    // { mode, prefix, payload } when `t` starts with a command prefix, else null
+    function parsePrefix(t) {
+        if (t === "=")          return { mode: "calc", prefix: "=",  payload: "" }
+        if (t.startsWith("= ")) return { mode: "calc", prefix: "= ", payload: t.substring(2) }
+        if (t === "?")          return { mode: cmdWeb, prefix: "?",  payload: "" }
+        if (t.startsWith("? ")) return { mode: cmdWeb, prefix: "? ", payload: t.substring(2) }
+        for (const c of allCmds) {
+            const slash  = "/" + c
+            const slashS = "/" + c + " "
+            const back   = c + "/"
+            if (t === slash)          return { mode: c, prefix: slash,  payload: "" }
+            if (t.startsWith(slashS)) return { mode: c, prefix: slashS, payload: t.substring(slashS.length) }
+            if (t.startsWith(back))   return { mode: c, prefix: back,   payload: t.substring(back.length) }
+        }
+        return null
+    }
 }

@@ -3,12 +3,13 @@ import Quickshell.Io
 import QtQuick
 import "../../../../services" as Svc
 
+// DisplayRoot — shared state (`ctx`) for the Settings → Display tabs: the option
+// maps the tabs render, the current Hyprland values read from the config files
+// and hyprctl, and thin setters. Writing goes through the HyprConfig service,
+// the monitor picker lives in MonitorModes, night light in NightLight.
+
 Item {
     id: ctx
-
-    readonly property var cfg: ({
-        refreshRate: 8000
-    })
 
     readonly property string pathBase: Svc.HyprConfig.dir
     readonly property string hyprLua:  Svc.HyprConfig.hyprLua
@@ -16,7 +17,6 @@ Item {
     readonly property string idleConf: Svc.HyprConfig.idleConf
 
     readonly property var cmds: ({
-        monInfo: "hyprctl -j monitors 2>/dev/null | jq -r '.[] | \"\\(.name)|\\(.width)x\\(.height)|\\(.refreshRate|floor)\"'",
         get readAll() {
             const L = ctx.themeLua, I = ctx.hyprLua, D = ctx.idleConf
             const getn = Svc.HyprConfig.getn
@@ -96,18 +96,12 @@ Item {
     readonly property int brightness: Svc.Brightness.percent
     readonly property int nightMode: Svc.NightLight.mode
 
-    property var monitors: []
-    property string monitorName: ""
-    property string monitorRes: ""
-    property int monitorHz: 0
-    property bool showModes: false
+    readonly property alias monitor: monitorModes
 
-    // Two-step logic state
-    property var allModes: []
-    property var visibleResolutions: []
-    property var visibleRefreshRates: []
-    property string stagedRes: ""
-    property int stagedHz: 0
+    MonitorModes {
+        id:     monitorModes
+        active: ctx.Window.window ? ctx.Window.window.visible : false
+    }
 
     property int vrrMode: 0
     property bool vfr: true
@@ -140,78 +134,6 @@ Item {
     property int idleDim: 600
     property int idleLock: 900
     property int idleOff: 1200
-
-    // Builds a nested Lua table from a colon path, e.g. "decoration:blur:enabled"
-    // -> "decoration = { blur = { enabled = true } }"
-    function luaNestedExpr(parts, value) {
-        if (parts.length === 1) return parts[0] + " = " + value
-       return parts[0] + " = { " + luaNestedExpr(parts.slice(1), value) + " }"
-    }
-    
-    function cmdHyprEval(path, value) {
-       const parts = path.split(":").map(p => p.trim())
-       const luaVal = (typeof value === "boolean") ? (value ? "true" : "false") : value
-       return "hyprctl eval \"hl.config({ " + luaNestedExpr(parts, luaVal) + " })\""
-    }
-
-    Process {
-        id: procMonInfo
-        command: ["bash", "-c", ctx.cmds.monInfo]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = String(text).trim().split("\n").filter(function(l) { return l.length > 0 })
-                let mons = []
-                let foundCurrent = false
-                lines.forEach(function(l) {
-                    const p = l.split("|")
-                    if (p.length >= 3) {
-                        mons.push({ name: p[0], res: p[1], hz: parseInt(p[2], 10) })
-                        if (p[0] === ctx.monitorName) foundCurrent = true
-                    }
-                })
-                ctx.monitors = mons
-                if (mons.length > 0 && (!ctx.monitorName || !foundCurrent)) {
-                    ctx.monitorName = mons[0].name
-                    ctx.monitorRes = mons[0].res
-                    ctx.monitorHz = mons[0].hz
-                }
-                Qt.callLater(ctx.loadModes)
-            }
-        }
-    }
-
-    Process {
-        id: procModes
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = String(text).trim().split("\n").filter(function(l) { return l.length > 0 })
-                let parsedModes = []
-                
-                lines.forEach(function(l) {
-                    const m = l.match(/^(\d+x\d+)@([\d.]+)/)
-                    if (!m) return
-                    const res = m[1]
-                    const hz = Math.floor(parseFloat(m[2]))
-                    
-                    let exists = false
-                    for (let i = 0; i < parsedModes.length; i++) {
-                        if (parsedModes[i].res === res && parsedModes[i].hz === hz) {
-                            exists = true
-                            break
-                        }
-                    }
-                    if (!exists) {
-                        parsedModes.push({ res: res, hz: hz })
-                    }
-                })
-                
-                ctx.allModes = parsedModes
-                ctx.updateVisibleModes()
-            }
-        }
-    }
 
     Process {
         id: procReadAll
@@ -262,63 +184,15 @@ Item {
         }
     }
 
-    Timer {
-        interval: ctx.cfg.refreshRate
-        repeat: true
-        running: ctx.Window.window ? ctx.Window.window.visible : false
-        onTriggered: {
-            procMonInfo.running = true
-        }
-    }
-
-    function cmdSedWrite(keyword, value, file) {
-       const k = keyword.replace(/\./g, "\\.")
-       return "sed -i -E 's/^(\\s*" + k + "\\s*=\\s*)[^,]+(,?)\\s*$/\\1" + value + "\\2/' \"" + file + "\""
-    }
-
-    function cmdSedWriteNested(section, keyword, value, file) {
-        return "perl -i -0777 -pe 's/(\\b" + section + "\\s*=?\\s*\\{(?:[^{}]|\\{[^{}]*\\})*?\\b" + keyword + "\\s*=\\s*)[^,\\n]+(,?)/${1}" + value + "${2}/s' \"" + file + "\""
-    }
-
-    function cmdSetIdleTimeout(section, value) {
-        return "sed -i '/" + section + "/{n;n;s/timeout\\s*=.*/timeout = " + value + "/}' \"" + ctx.idleConf + "\" && killall hypridle 2>/dev/null; hypridle & disown"
-    }
-
-    function cmdSetMonitorMode(name, res, hz) {
-        return "hyprctl eval \"hl.monitor({ output = '" + name + "', mode = '" + res + "@" + hz + "', position = 'auto', scale = '1' })\""
-    }
-
-    function cmdSedMonitorMode(name, res, hz, file) {
-        return ["bash", "set-monitor-mode", name, res + "@" + hz]
-    }
-
+    // ── SETTERS ───────────────────────────────────────────────────────────────
     function refreshAll() {
-        procMonInfo.running = true
+        monitorModes.refresh()
         procReadAll.running = true
     }
 
-    function runCmd(cmd) {
-        Quickshell.execDetached(["bash", "-c", cmd])
-    }
-
-    function hyprSetLive(path, value, file) {
-        runCmd(cmdHyprEval(path, value))
-       confOnly(path, value, file)
-    }
-
-    function confOnly(path, value, file) {
-        const parts = path.split(":")
-        const keyword = parts[parts.length - 1].trim()
-        if (parts.length >= 3) {
-            runCmd(cmdSedWriteNested(parts[parts.length - 2].trim(), keyword, value, file))
-        } else {
-            runCmd(cmdSedWrite(keyword, value, file))
-        }
-    }
-
-    function setIdleTimeout(section, value) {
-        runCmd(cmdSetIdleTimeout(section, value))
-    }
+    function hyprSetLive(path, value, file)  { Svc.HyprConfig.setLive(path, value, file) }
+    function confOnly(path, value, file)     { Svc.HyprConfig.writeConf(path, value, file) }
+    function setIdleTimeout(section, value)  { Svc.HyprConfig.setIdleTimeout(section, value) }
 
     function setBrightness(v) {
         Svc.Brightness.set(v)
@@ -326,93 +200,6 @@ Item {
 
     function setNight(target) {
         if (target !== ctx.nightMode) Svc.NightLight.set(target)
-    }
-
-    function selectMonitor(name) {
-        const mon = ctx.monitors.find(function(m) { return m.name === name })
-        if (mon) {
-            ctx.monitorName = mon.name
-            ctx.monitorRes = mon.res
-            ctx.monitorHz = mon.hz
-            ctx.stagedRes = ""
-            ctx.stagedHz = 0
-            ctx.loadModes()
-        }
-    }
-
-    function loadModes() {
-        if (!ctx.monitorName) return
-        const cmd = "hyprctl -j monitors 2>/dev/null | jq -r '.[] | select(.name == \"" + ctx.monitorName + "\") | .availableModes[]' 2>/dev/null | sort -t@ -k2 -rn | uniq"
-        procModes.command = ["bash", "-c", cmd]
-        procModes.running = true
-    }
-
-    function getUnique(arr) {
-        let u = {}
-        let r = []
-        for (let i = 0; i < arr.length; i++) {
-            if (!u[arr[i]]) {
-                r.push(arr[i])
-                u[arr[i]] = true
-            }
-        }
-        return r
-    }
-
-    function updateVisibleModes() {
-        let vRes = []
-        let vHz = []
-
-        if (ctx.stagedRes !== "" && ctx.stagedHz === 0) {
-            vRes = ctx.allModes.map(function(m) { return m.res })
-            vHz = ctx.allModes.filter(function(m) { return m.res === ctx.stagedRes }).map(function(m) { return m.hz })
-        } else if (ctx.stagedHz !== 0 && ctx.stagedRes === "") {
-            vRes = ctx.allModes.filter(function(m) { return m.hz === ctx.stagedHz }).map(function(m) { return m.res })
-            vHz = ctx.allModes.map(function(m) { return m.hz })
-        } else {
-            vRes = ctx.allModes.map(function(m) { return m.res })
-            vHz = ctx.allModes.map(function(m) { return m.hz })
-        }
-
-        vRes = getUnique(vRes).sort(function(a, b) {
-            var pa = a.split("x"); var pb = b.split("x")
-            return (pb[0] * pb[1]) - (pa[0] * pa[1])
-        })
-        vHz = getUnique(vHz).sort(function(a, b) { return b - a })
-
-        ctx.visibleResolutions = vRes
-        ctx.visibleRefreshRates = vHz
-    }
-
-    function selectRes(r) {
-        if (ctx.stagedRes === r) ctx.stagedRes = ""
-        else ctx.stagedRes = r
-        ctx.checkAndApply()
-    }
-
-    function selectHz(h) {
-        if (ctx.stagedHz === h) ctx.stagedHz = 0
-        else ctx.stagedHz = h
-        ctx.checkAndApply()
-    }
-
-    function checkAndApply() {
-        if (ctx.stagedRes !== "" && ctx.stagedHz !== 0) {
-            runCmd(cmdSetMonitorMode(ctx.monitorName, ctx.stagedRes, ctx.stagedHz))
-            Quickshell.execDetached(cmdSedMonitorMode(ctx.monitorName, ctx.stagedRes, ctx.stagedHz, ctx.hyprLua))
-            
-            ctx.monitorRes = ctx.stagedRes
-            ctx.monitorHz = ctx.stagedHz
-            ctx.monitors = ctx.monitors.map(function(m) {
-                if (m.name === ctx.monitorName) { m.res = ctx.stagedRes; m.hz = ctx.stagedHz }
-                return m
-            })
-            
-            ctx.stagedRes = ""
-            ctx.stagedHz = 0
-            ctx.showModes = false
-        }
-        ctx.updateVisibleModes()
     }
 
     function confFileFor(flag) {

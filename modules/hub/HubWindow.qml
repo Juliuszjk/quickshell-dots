@@ -110,6 +110,9 @@ PanelWindow {
             if (event.key === Qt.Key_P && content.header) {
                 content.header.expanded = !content.header.expanded
                 event.accepted          = true
+            } else if (event.key === Qt.Key_Space && content.mediaCard?.hovered) {
+                content.mediaCard.togglePlaying()
+                event.accepted = true
             }
         }
 

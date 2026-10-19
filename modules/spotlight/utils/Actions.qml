@@ -1,11 +1,16 @@
 import QtQuick
 import Quickshell
+import "../../../services" as Services
 
-// Shared exec / clipboard helpers for Spotlight result actions.
+// Actions — runs the selected Spotlight result: copy, restore from clipboard
+// history, focus a window, launch an app, kill a process, power actions…
+// Help entries and the emoji skin-tone menu need the input, so Content handles
+// those before calling run().
 Item {
     id: root
 
     required property var spotlight
+    required property var search
 
     function execAndNotify(cmdArray, notifyTitle, notifyBody) {
         Quickshell.execDetached(cmdArray)
@@ -17,5 +22,57 @@ Item {
     function copyToClipboard(text, notifyTitle, notifyBody) {
         // Passed as an argument, never through a shell, so quotes in the text are safe
         execAndNotify(["wl-copy", "--", text], notifyTitle, notifyBody)
+    }
+
+    function run(item) {
+        switch (item.type) {
+        case "calc":
+        case "translate":
+        case "translate_dict":
+            copyToClipboard(item.action, "Copied to clipboard")
+            break
+
+        case "clip_text":
+        case "clip_image":
+            execAndNotify(["bash", "-c", "cliphist list | grep -m1 '^" + item.action + "\t' | cliphist decode | wl-copy"], "Clipboard Restored", "Item copied to your clipboard")
+            break
+
+        case "ssh":
+            execAndNotify(["kitty", "--class", "ssh-float", "-e", "ssh", item.action])
+            break
+
+        case "window":
+            execAndNotify(search.windows.focusCommand(item.action, item.workspace))
+            break
+
+        case "process":
+            execAndNotify(["bash", "-c", item.action], "Process Killed", item.name)
+            break
+
+        case "app":
+            search.apps.trackUsage(item.name)
+            search.apps.launch(item.action)
+            spotlight._hide()
+            break
+
+        case "web":
+            execAndNotify(["bash", "-c", item.action])
+            break
+
+        case "power":
+            Services.PowerActions.run(item.action)
+            spotlight._hide()
+            break
+
+        case "emoji":
+            search.emoji.trackUsage(item.action)
+            copyToClipboard(item.action, "Copied", item.action)
+            break
+
+        case "emoji_tone":
+            search.emoji.trackUsage(search.activeEmojiAction)
+            copyToClipboard(item.action, "Copied", item.action)
+            break
+        }
     }
 }

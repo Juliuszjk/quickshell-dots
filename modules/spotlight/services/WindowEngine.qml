@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import "../../../utils" as Lib
+import "../../../services" as Svc
 
 // WindowEngine — open windows from native Hyprland.toplevels (kept live by
-// Quickshell's Hyprland IPC), searchable by title and class. Each result carries
-// the app's theme icon (desktop entry looked up by class) and a Nerd Font fallback.
+// Quickshell's Hyprland IPC), searchable by title and class. Icons are the same
+// Nerd Font glyphs the bar's workspaces use (Svc.Hypr.getIcon).
 
 Item {
     id: root
@@ -42,11 +42,21 @@ Item {
             .slice(0, limit)
             .map(t => ({
                 name:      t.title || root.classOf(t) || "Unknown Window",
-                icon:      DesktopEntries.heuristicLookup(root.classOf(t))?.icon ?? "",
-                iconText:  Lib.Icons.forApp(root.classOf(t) + " " + t.title, "󰖯"),
+                iconText:  Svc.Hypr.getIcon(root.classOf(t), t.title) || "󰖯",
                 action:    "address:0x" + t.address,
                 workspace: root.workspaceLabel(t.workspace),
                 type:      "window"
             }))
+    }
+
+    // ── FOCUS ─────────────────────────────────────────────────────────────────
+    // Command that focuses a result; it leaves an open scratchpad first, unless
+    // the target window lives in one.
+    function focusCommand(action, workspace) {
+        const focusCmd = "hyprctl dispatch \"hl.dsp.focus({ window = '" + action + "' })\""
+        const closeSpecialCmd =
+            "[ -n \"$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .specialWorkspace.name')\" ] && " +
+            "{ hyprctl dispatch \"hl.dsp.togglespecialworkspace('')\"; sleep 0.05; }; "
+        return ["bash", "-c", workspace.startsWith("special:") ? focusCmd : closeSpecialCmd + focusCmd]
     }
 }

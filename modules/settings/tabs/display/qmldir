@@ -6,3 +6,4 @@ MonitorTab 1.0 MonitorTab.qml
 PerformanceTab 1.0 PerformanceTab.qml
 TweaksTab 1.0 TweaksTab.qml
 VisualsTab 1.0 VisualsTab.qml
+MonitorModes 1.0 MonitorModes.qml
