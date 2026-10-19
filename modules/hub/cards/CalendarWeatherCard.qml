@@ -6,6 +6,7 @@ import "../../../services" as Svc
 import "../../calendar/services" as CalendarSvc
 import "../../../theme.js" as Theme
 import "../components/calendar" as HubCalendar
+import "../../../components/widgets"
 
 // CalendarWeatherCard — Hub card that combines:
 //   • Left column: day name, day number, weather icon + temp + description
@@ -233,11 +234,7 @@ Lib.Card {
             enabled:  opacity > 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
 
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color:  Qt.rgba(1, 1, 1, 0.05)
-            }
+            Separator {}
 
             Repeater {
                 model: root.displayEvents

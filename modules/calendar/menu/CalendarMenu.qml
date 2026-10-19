@@ -9,6 +9,7 @@ import "../services"
 import "../components"
 import "../editor"
 import "../../../utils"
+import "../../../components/widgets"
 
 PanelWindow {
     id: root
@@ -180,10 +181,7 @@ PanelWindow {
                     onSearchChanged: function(q) { root.searchQuery = q }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: Theme.border
+                Separator {
                     visible: !root.showEditor
                 }
 

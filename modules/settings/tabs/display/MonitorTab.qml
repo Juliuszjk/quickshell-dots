@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 ColumnLayout {
     id: tab
@@ -237,7 +238,7 @@ ColumnLayout {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; opacity: 0.5 }
+            Separator {}
 
             Label {
                 text: "Refresh Rate"

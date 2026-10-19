@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/controls"
 import "../../../../services" as Services
+import "../../../../components/widgets"
 
 ColumnLayout {
     required property var rootTab
@@ -75,27 +77,13 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
-            width: 50; height: 26; radius: 13
-            color: Services.Network.wifiEnabled ? Theme.accent : Theme.bgItem
-            
-            Rectangle {
-                width: 22; height: 22; radius: 11
-                y: 2
-                x: Services.Network.wifiEnabled ? parent.width - width - 2 : 2
-                color: Theme.bgCard
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-            }
-            
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: Services.Network.toggleWifi()
-            }
+        Toggle {
+            checked: Services.Network.wifiEnabled
+            onToggled: Services.Network.toggleWifi()
         }
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline }
+    Separator {}
 
     // --- Network Lists Container ---
     Flickable {
@@ -157,7 +145,7 @@ ColumnLayout {
         spacing: 10
         visible: Services.Network.hotspotActive
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline }
+        Separator {}
 
         RowLayout {
             Layout.fillWidth: true

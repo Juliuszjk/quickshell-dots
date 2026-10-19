@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme.js" as Theme
+import "../../components/widgets"
 
 RowLayout {
     id: rootLayout
@@ -19,10 +20,8 @@ RowLayout {
         }
     }
 
-    Rectangle {
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        color: Theme.outline
+    Separator {
+        vertical: true
     }
 
     Loader {

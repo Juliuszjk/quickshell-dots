@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 Item {
     id: root
@@ -123,11 +124,7 @@ Item {
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            height: 1
-            color: Theme.outline
-        }
+        Separator {}
 
         GridLayout {
             Layout.fillWidth: true
@@ -159,10 +156,8 @@ Item {
                 }
             }
 
-            Rectangle {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                color: Theme.outline
+            Separator {
+                vertical: true
                 visible: !root.isMobileView
             }
 
@@ -172,10 +167,7 @@ Item {
                 Layout.preferredWidth: root.isMobileView ? -1 : 40
                 spacing: 20
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Theme.outline
+                Separator {
                     visible: root.isMobileView
                 }
 
@@ -199,11 +191,7 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Theme.outline
-                }
+                Separator {}
 
                 ColumnLayout {
                     Layout.fillWidth: true

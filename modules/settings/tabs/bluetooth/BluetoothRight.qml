@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 Item {
     id: rightPanelRoot
@@ -124,10 +125,8 @@ Item {
             }
         }
 
-        Rectangle { 
-            Layout.fillWidth: true 
-            height: 1 
-            color: Theme.outline 
+        Separator {
+ 
             Layout.topMargin: 10 
             Layout.bottomMargin: 10 
         }

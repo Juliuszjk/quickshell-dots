@@ -3,6 +3,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/controls"
+import "../../../../components/widgets"
 
 ColumnLayout {
     required property var btContext
@@ -115,27 +117,11 @@ ColumnLayout {
             }
         }
 
-        Rectangle {
-            width: 50; height: 26; radius: 13
-            color: btContext.powerOn ? Theme.accent : Theme.bgItem
-            
-            Rectangle {
-                width: 22; height: 22; radius: 11
-                y: 2
-                x: btContext.powerOn ? parent.width - width - 2 : 2
-                color: Theme.bgCard
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-            }
-            
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (!btContext.powerOn) {
-                        unblockBtProc.running = true
-                    }
-                    btContext.togglePower()
-                }
+        Toggle {
+            checked: btContext.powerOn
+            onToggled: {
+                if (!btContext.powerOn) unblockBtProc.running = true
+                btContext.togglePower()
             }
 
             Process {
@@ -145,7 +131,7 @@ ColumnLayout {
         }
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.outline }
+    Separator {}
 
     // --- Device Container Views ---
     Flickable {

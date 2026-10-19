@@ -3,8 +3,10 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import ".."
 import "../../../theme.js" as Theme
+import "../../../components/controls"
 import "../../../utils"
 import "../../../services"
+import "../../../components/widgets"
 
 BarDropdownMenu {
     id: root
@@ -87,12 +89,9 @@ BarDropdownMenu {
         }
 
         // Distinct visual separation below the Ethernet tile
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
+        Separator {
             Layout.topMargin: 4
             Layout.bottomMargin: 4
-            color: Theme.border
         }
     }
 
@@ -158,25 +157,10 @@ BarDropdownMenu {
             }
         }
 
-        // Enabled toggle
-        Rectangle {
-            Layout.preferredWidth: 40
-            Layout.preferredHeight: 20
-            radius: 10
-            color: Network.wifiEnabled ? Theme.accent : Theme.bgItem
-
-            Rectangle {
-                width: 16; height: 16; radius: 8; y: 2
-                x: Network.wifiEnabled ? parent.width - width - 2 : 2
-                color: Network.wifiEnabled ? Theme.textOnAccent : Theme.fgMuted
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: Network.toggleWifi()
-            }
+        Toggle {
+            compact: true
+            checked: Network.wifiEnabled
+            onToggled: Network.toggleWifi()
         }
     }
 
@@ -230,28 +214,13 @@ BarDropdownMenu {
             Layout.preferredHeight: 20
         }
 
-        Rectangle {
-            Layout.preferredWidth: 40
-            Layout.preferredHeight: 20
-            radius: 10
-            color: Network.hotspotActive ? Theme.accent : Theme.bgItem
-            opacity: Network.hotspotBusy ? 0.6 : 1.0
-
-            Rectangle {
-                width: 16; height: 16; radius: 8; y: 2
-                x: Network.hotspotActive ? parent.width - width - 2 : 2
-                color: Network.hotspotActive ? Theme.textOnAccent : Theme.fgMuted
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: !Network.hotspotBusy
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.cancelClose()
-                    Network.toggleHotspot()
-                }
+        Toggle {
+            compact: true
+            enabled: !Network.hotspotBusy
+            checked: Network.hotspotActive
+            onToggled: {
+                root.cancelClose()
+                Network.toggleHotspot()
             }
         }
     }
@@ -270,11 +239,8 @@ BarDropdownMenu {
         Layout.topMargin: 2
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
-        color: Theme.border
     }
 
     // ── Saved Networks ────────────────────────────────────────────────────────
@@ -293,12 +259,9 @@ BarDropdownMenu {
     }
 
     // ── Dynamic Separator ─────────────────────────────────────────────────────
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
-        color: Theme.border
         // Show only if both saved and unsaved networks exist simultaneously
         visible: {
             if (!Network.wifiEnabled || Network.hotspotActive) return false;
@@ -327,48 +290,17 @@ BarDropdownMenu {
         delegate: networkDelegateComp
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
-        color: Theme.border
     }
 
     // ── Open Settings ─────────────────────────────────────────────────────────
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 36
-        radius: 18
-        color: openSettingsMouse.containsMouse ? Theme.accent : Theme.bgItem
-
-        RowLayout {
-            anchors.centerIn: parent
-            spacing: 8
-
-            Text {
-                text: "󰒓"
-                color: openSettingsMouse.containsMouse ? Theme.textOnAccent : Theme.fgMain
-                font.family: Theme.iconFont
-                font.pixelSize: 15
-            }
-
-            Text {
-                text: qsTr("Open settings")
-                color: openSettingsMouse.containsMouse ? Theme.textOnAccent : Theme.fgMain
-                font.family: Theme.textFont
-                font.pixelSize: 13
-            }
-        }
-
-        MouseArea {
-            id: openSettingsMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                root.cancelClose()
-                root.requestSettingsOpen()
-            }
+    PillButton {
+        icon:  "󰒓"
+        label: qsTr("Open settings")
+        onClicked: {
+            root.cancelClose()
+            root.requestSettingsOpen()
         }
     }
 

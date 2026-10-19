@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 Item {
     id: root
@@ -32,10 +33,8 @@ Item {
         }
 
         // VERTICAL SEPARATOR
-        Rectangle {
-            Layout.fillHeight: true
-            Layout.preferredWidth: 1
-            color: Theme.outline
+        Separator {
+            vertical: true
             visible: !root.isMobileView
         }
 

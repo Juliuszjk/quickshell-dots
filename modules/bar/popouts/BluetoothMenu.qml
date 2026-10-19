@@ -6,6 +6,8 @@ import Quickshell
 import Quickshell.Bluetooth
 import ".."
 import "../../../theme.js" as Theme
+import "../../../components/controls"
+import "../../../components/widgets"
 
 BarDropdownMenu {
     id: root
@@ -69,27 +71,13 @@ BarDropdownMenu {
             Layout.leftMargin: 2
         }
 
-        Rectangle {
-            Layout.preferredWidth: 40
-            Layout.preferredHeight: 20
-            radius: 10
-            color: root.btEnabled ? Theme.accent : Theme.bgItem
-
-            Rectangle {
-                width: 16; height: 16; radius: 8; y: 2
-                x: root.btEnabled ? parent.width - width - 2 : 2
-                color: root.btEnabled ? Theme.textOnAccent : Theme.fgMuted
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { 
-                    // Unblock rfkill before enabling adapter
-                    if (!root.btEnabled) unblockBtProc.running = true;
-                    if (root.adapter) root.adapter.enabled = !root.adapter.enabled;
-                }
+        Toggle {
+            compact: true
+            checked: root.btEnabled
+            onToggled: {
+                // Unblock rfkill before enabling adapter
+                if (!root.btEnabled) unblockBtProc.running = true
+                if (root.adapter) root.adapter.enabled = !root.adapter.enabled
             }
 
             Process {
@@ -114,26 +102,11 @@ BarDropdownMenu {
             Layout.leftMargin: 2
         }
 
-        Rectangle {
-            Layout.preferredWidth: 40
-            Layout.preferredHeight: 20
-            radius: 10
-            opacity: root.btEnabled ? 1.0 : 0.4
-            color: (root.adapter?.discovering ?? false) ? Theme.accent : Theme.bgItem
-
-            Rectangle {
-                width: 16; height: 16; radius: 8; y: 2
-                x: (root.adapter?.discovering ?? false) ? parent.width - width - 2 : 2
-                color: (root.adapter?.discovering ?? false) ? Theme.textOnAccent : Theme.fgMuted
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: root.btEnabled
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { if (root.adapter) root.adapter.discovering = !root.adapter.discovering }
-            }
+        Toggle {
+            compact: true
+            enabled: root.btEnabled
+            checked: root.adapter?.discovering ?? false
+            onToggled: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
         }
     }
 
@@ -150,11 +123,8 @@ BarDropdownMenu {
         Layout.topMargin: 2
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
-        color: Theme.border
     }
 
     // ── Saved Devices ─────────────────────────────────────────────────────────
@@ -171,12 +141,9 @@ BarDropdownMenu {
     }
 
     // ── Dynamic Separator ─────────────────────────────────────────────────────
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
-        color: Theme.border
         // Show only if both saved and unsaved devices exist simultaneously
         visible: {
             if (!root.btEnabled) return false;
@@ -201,48 +168,17 @@ BarDropdownMenu {
         delegate: deviceDelegateComp
     }
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
+    Separator {
         Layout.topMargin: 4
-        color: Theme.border
     }
 
     // ── Open Settings (Bluetooth tab = index 2) ───────────────────────────────
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 36
-        radius: 18
-        color: settingsMouse.containsMouse ? Theme.accent : Theme.bgItem
-
-        RowLayout {
-            anchors.centerIn: parent
-            spacing: 8
-
-            Text {
-                text: "󰒓"
-                color: settingsMouse.containsMouse ? Theme.textOnAccent : Theme.fgMain
-                font.family: Theme.iconFont
-                font.pixelSize: 15
-            }
-
-            Text {
-                text: qsTr("Open settings")
-                color: settingsMouse.containsMouse ? Theme.textOnAccent : Theme.fgMain
-                font.family: Theme.textFont
-                font.pixelSize: 13
-            }
-        }
-
-        MouseArea {
-            id: settingsMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                root.cancelClose()
-                root.requestSettingsOpen()
-            }
+    PillButton {
+        icon:  "󰒓"
+        label: qsTr("Open settings")
+        onClicked: {
+            root.cancelClose()
+            root.requestSettingsOpen()
         }
     }
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../../../theme.js" as Theme
+import "../../../components/widgets"
 
 // Center — collapsible notification panel embedded in the Hub.
 // Groups notifications by app via NotificationService.getGroups().
@@ -44,10 +45,7 @@ Item {
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            height:  1
-            color:   Theme.outline
+        Separator {
             visible: root.centerExpanded
         }
 

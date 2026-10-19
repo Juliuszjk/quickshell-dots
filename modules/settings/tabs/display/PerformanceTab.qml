@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 ColumnLayout {
     required property var ctx
@@ -17,7 +18,7 @@ ColumnLayout {
         onSelected: function(v) { ctx.setVrr(v) }
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; opacity: 0.5 }
+    Separator {}
 
     Repeater {
         model: ctx.perfFlagsMap

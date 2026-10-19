@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../theme.js" as Theme
+import "../../../../components/widgets"
 
 ColumnLayout {
     required property var ctx
@@ -52,7 +53,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
-    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border; opacity: 0.5 }
+    Separator {}
 
     SectionLabel { sectionText: "System Tweaks" }
 
