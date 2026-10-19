@@ -85,13 +85,13 @@ Item {
                         width: tabLabel.implicitWidth + 24
                         radius: Theme.radiusInner
                         color: active
-                               ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
+                               ? Qt.alpha(Theme.accent, 0.18)
                                : (tabHover.containsMouse
-                                  ? Qt.rgba(Theme.fgMain.r, Theme.fgMain.g, Theme.fgMain.b, 0.07)
+                                  ? Qt.alpha(Theme.fgMain, 0.07)
                                   : "transparent")
                         border.width: 1
                         border.color: active
-                                      ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.45)
+                                      ? Qt.alpha(Theme.accent, 0.45)
                                       : Theme.outline
                         Behavior on color { ColorAnimation { duration: 100 } }
 

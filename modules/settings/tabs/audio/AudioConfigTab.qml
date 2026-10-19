@@ -110,11 +110,11 @@ Item {
                         height: 48
                         radius: 10
                         color: headerHover.containsMouse
-                               ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08)
+                               ? Qt.alpha(Theme.accent, 0.08)
                                : Theme.bgCard
                         border.width: 1
                         border.color: cardCol.isOpen
-                                      ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+                                      ? Qt.alpha(Theme.accent, 0.35)
                                       : Theme.outline
                         Behavior on color      { ColorAnimation { duration: 100 } }
                         Behavior on border.color { ColorAnimation { duration: 100 } }
@@ -197,7 +197,7 @@ Item {
                             radius: 10
                             color: Theme.bgCard
                             border.width: 1
-                            border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+                            border.color: Qt.alpha(Theme.accent, 0.35)
                         }
 
                         Column {
@@ -221,12 +221,12 @@ Item {
                                     height: 38
                                     radius: 8
                                     color: active
-                                           ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
+                                           ? Qt.alpha(Theme.accent, 0.18)
                                            : (rowHover.containsMouse && modelData.available
-                                              ? Qt.rgba(Theme.fgMain.r, Theme.fgMain.g, Theme.fgMain.b, 0.07)
+                                              ? Qt.alpha(Theme.fgMain, 0.07)
                                               : "transparent")
                                     border.width: active ? 1 : 0
-                                    border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.4)
+                                    border.color: Qt.alpha(Theme.accent, 0.4)
                                     opacity: modelData.available ? 1.0 : 0.4
                                     Behavior on color { ColorAnimation { duration: 80 } }
 
