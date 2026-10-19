@@ -5,12 +5,12 @@ import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../calendar/services" as CalendarSvc
 import "../../../theme.js" as Theme
-import "../components/calendar" as HubCalendar
+import "../../../utils"
 import "../../../components/widgets"
 
 // CalendarWeatherCard — Hub card that combines:
 //   • Left column: day name, day number, weather icon + temp + description
-//   • Right column: month name + CalendarGrid with event dots
+//   • Right column: month name + DayGrid with event dots
 //   • Below (conditional): events for the selected day from Google Calendar
 //
 // NOTE: This card instantiates its own CalendarEngine (separate from CalendarMenu).
@@ -47,26 +47,32 @@ Lib.Card {
     property bool active: true
     property date now:    new Date()
 
+    // Grid state: shown month and selected day ("yyyy-MM-dd")
+    property var    viewMonth:    new Date(now.getFullYear(), now.getMonth(), 1)
+    property string selectedDate: Dates.todayStr()
+
     // Events for the currently selected calendar day
     property var displayEvents: []
 
-    function _dateStr(d) {
-        return d.getFullYear() + "-"
-             + String(d.getMonth() + 1).padStart(2, "0") + "-"
-             + String(d.getDate()).padStart(2, "0")
-    }
+    onSelectedDateChanged: _refreshDisplayEvents()
 
     function _refreshDisplayEvents() {
-        if (!engine.ready || !calendarGrid) { root.displayEvents = []; return }
-        root.displayEvents = engine.eventsForDate(_dateStr(calendarGrid.selectedDate))
+        root.displayEvents = engine.ready ? engine.eventsForDate(root.selectedDate) : []
+    }
+
+    function _moveSelection(deltaDays) {
+        const moved = Dates.moveDate(root.selectedDate, deltaDays)
+        root.selectedDate = moved.dateStr
+        if (moved.month.getMonth() !== root.viewMonth.getMonth()
+            || moved.month.getFullYear() !== root.viewMonth.getFullYear())
+            root.viewMonth = moved.month
     }
 
     function _resetCalendarState() {
-        root.now = new Date()
-        if (calendarGrid) {
-            calendarGrid.resetToToday()
-            calendarGrid.forceActiveFocus()
-        }
+        root.now          = new Date()
+        root.viewMonth    = new Date(root.now.getFullYear(), root.now.getMonth(), 1)
+        root.selectedDate = Dates.todayStr()
+        calendarGrid.forceActiveFocus()
         _refreshDisplayEvents()
     }
 
@@ -92,7 +98,7 @@ Lib.Card {
         triggeredOnStart: true
         onTriggered: {
             root.now = new Date()
-            if (calendarGrid && root._dateStr(calendarGrid.selectedDate) === root._dateStr(root.now))
+            if (root.selectedDate === Dates.todayStr())
                 root._refreshDisplayEvents()
         }
     }
@@ -139,9 +145,7 @@ Lib.Card {
                 spacing: 0
 
                 Text {
-                    text: calendarGrid
-                          ? Qt.formatDate(calendarGrid.selectedDate, "ddd").toUpperCase()
-                          : Qt.formatDate(root.now, "ddd").toUpperCase()
+                    text: Qt.formatDate(Dates.parseDateStr(root.selectedDate), "ddd").toUpperCase()
                     font.family:      Theme.textFont
                     font.pixelSize:   20
                     font.weight:      600
@@ -149,9 +153,7 @@ Lib.Card {
                     Layout.alignment: Qt.AlignHCenter
                 }
                 Text {
-                    text: calendarGrid
-                          ? Qt.formatDate(calendarGrid.selectedDate, "d")
-                          : Qt.formatDate(root.now, "d")
+                    text: Qt.formatDate(Dates.parseDateStr(root.selectedDate), "d")
                     font.family:      Theme.textFont
                     font.pixelSize:   54
                     font.weight:      800
@@ -207,9 +209,7 @@ Lib.Card {
                 z: 1
 
                 Text {
-                    text: calendarGrid
-                          ? Qt.formatDate(calendarGrid.viewMonth, "MMM").toUpperCase()
-                          : Qt.formatDate(root.now, "MMM").toUpperCase()
+                    text: Qt.formatDate(root.viewMonth, "MMM").toUpperCase()
                     font.family:        Theme.textFont
                     font.pixelSize:     13
                     font.weight:        800
@@ -217,11 +217,15 @@ Lib.Card {
                     color:              Theme.accent
                     Layout.alignment:   Qt.AlignRight
                 }
-                HubCalendar.CalendarGrid {
+                DayGrid {
                     id:               calendarGrid
+                    compact:          true
                     Layout.alignment: Qt.AlignRight
-                    events:           engine.events
-                    onSelectedDateChanged: root._refreshDisplayEvents()
+                    viewMonth:        root.viewMonth
+                    selectedDate:     root.selectedDate
+                    hasEvents:        dateStr => engine.events.some(e => e.startDate === dateStr)
+                    onDateClicked:    dateStr => root.selectedDate = dateStr
+                    onMoveSelection:  delta => root._moveSelection(delta)
                 }
             }
         }

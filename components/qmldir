@@ -11,3 +11,4 @@ TrackSlider 1.0 controls/TrackSlider.qml
 WavyProgress 1.0 widgets/WavyProgress.qml
 Separator 1.0 widgets/Separator.qml
 SectionHeader 1.0 widgets/SectionHeader.qml
+DayGrid 1.0 widgets/DayGrid.qml
