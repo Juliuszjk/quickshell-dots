@@ -244,7 +244,7 @@ PanelWindow {
                         root.showEditor = true
                     }
                     onDeleteRequested: function(evt) {
-                        engine.deleteEvent(evt.id, evt.title)
+                        engine.deleteEvent(evt)
                     }
                 }
 
@@ -267,13 +267,13 @@ PanelWindow {
                     onAccepted: function(title, startDt, endDt, loc, desc, cal) {
                         const isAllDay = startDt.indexOf(" ") === -1
                         if (root.editingEvent !== null) {
-                            engine.deleteEvent(root.editingEvent.id, root.editingEvent.title)
+                            engine.deleteEvent(root.editingEvent)
                             Qt.callLater(function() {
-                                engine.createEvent(title, startDt, endDt, isAllDay, loc, cal)
+                                engine.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
                             })
                             root.editingEvent = null
                         } else {
-                            engine.createEvent(title, startDt, endDt, isAllDay, loc, cal)
+                            engine.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
                         }
                         root.showEditor = false
                     }

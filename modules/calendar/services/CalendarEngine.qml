@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "../../../services"
+import "../../../utils"
 
 // CalendarEngine — reads events from gcalcli (Google Calendar).
 // Auto-refreshes every 5 minutes.
@@ -171,7 +172,7 @@ Item {
         procHardRefresh.running = true
     }
 
-    function createEvent(title, startDt, endDt, allDay, location, calendar) {
+    function createEvent(title, startDt, endDt, allDay, location, description, calendar) {
         if (!title || !title.trim()) return
         const cal = (calendar && calendar.trim()) ? calendar.trim() : root.defaultCalendar
         let cmd = root.gcalcliBin
@@ -179,20 +180,25 @@ Item {
              + " add --noprompt"
              + " --title "    + root.shellQuote(title.trim())
              + " --when "     + root.shellQuote(startDt)
-        if (allDay) {
-            cmd += " --allday --duration 1"
-        } else {
-            cmd += " --duration 60"
-        }
-        if (location) cmd += " --where " + root.shellQuote(location)
+        // All-day events from the editor are single-day; timed events end at endDt
+        if (allDay) cmd += " --allday --duration 1"
+        else        cmd += " --end " + root.shellQuote(endDt)
+        if (location)    cmd += " --where "       + root.shellQuote(location)
+        if (description) cmd += " --description " + root.shellQuote(description)
         procCreate.command = ["bash", "-c", cmd + " 2>&1"]
         procCreate.running = true
     }
 
-    function deleteEvent(eventId, title) {
-        if (!title) return
-        procDelete.command = ["bash", "-c",
-            root.gcalcliBin + " delete --iamaexpert " + root.shellQuote(title)]
+    // gcalcli can only delete by text search, so the search is narrowed to the
+    // event's calendar and its own date range to avoid hitting other events.
+    function deleteEvent(evt) {
+        if (!evt || !evt.title) return
+        const endDay = Dates.moveDate(evt.endDate || evt.startDate, 1).dateStr
+        let cmd = root.gcalcliBin
+        if (evt.calendar) cmd += " --calendar " + root.shellQuote(evt.calendar)
+        cmd += " delete --iamaexpert " + root.shellQuote(evt.title)
+             + " " + root.shellQuote(evt.startDate) + " " + root.shellQuote(endDay)
+        procDelete.command = ["bash", "-c", cmd]
         procDelete.running = true
     }
 
