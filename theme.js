@@ -42,5 +42,5 @@ var btnH = 54
 var sliderH = 24
 
 // Fonts
-var textFont = 'JetBrainsMono Nerd Font Propo'
+var textFont = 'Inter'
 var iconFont = 'JetBrainsMono Nerd Font Propo'

@@ -97,7 +97,7 @@ Lib.Card {
             Layout.fillWidth: true
             spacing: 0
             Text { text: "Battery Health  "; color: Theme.fgMain;  font.family: Theme.textFont; font.pixelSize: 12; font.weight: Font.DemiBold }
-            Text { text: "󱟢";               color: Theme.fgMain;  font.family: Theme.textFont; font.pixelSize: 22;  Layout.fillWidth: true }
+            Text { text: "󱟢";               color: Theme.fgMain;  font.family: Theme.iconFont; font.pixelSize: 22;  Layout.fillWidth: true }
             Text { text: root.stateText;    color: Theme.fgMuted; font.family: Theme.textFont; font.pixelSize: 12 }
         }
 

@@ -81,12 +81,22 @@ Item {
                         font.pixelSize: 15
                         color:          Theme.fgMuted
                     }
-                    Text {
-                        text:           (root.hasData && currentW.city) ? ("󰍎  " + currentW.city) : ""
-                        font.family:    Theme.textFont
-                        font.pixelSize: 12
-                        color:          Theme.accent
-                        opacity:        0.8
+                    Row {
+                        visible: root.hasData && !!currentW.city
+                        spacing: 6
+                        opacity: 0.8
+                        Text {
+                            text:           "󰍎"
+                            font.family:    Theme.iconFont
+                            font.pixelSize: 12
+                            color:          Theme.accent
+                        }
+                        Text {
+                            text:           root.hasData ? currentW.city : ""
+                            font.family:    Theme.textFont
+                            font.pixelSize: 12
+                            color:          Theme.accent
+                        }
                     }
                 }
 
