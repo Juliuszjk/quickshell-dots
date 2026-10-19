@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../../../theme.js" as Theme
 
 Rectangle {
     id: delRoot
@@ -19,10 +20,10 @@ Rectangle {
     width: ListView.view ? ListView.view.width : 0
     height: 72
     radius: 12
-    color: ctx.shell.cBgAlt
+    color: Theme.bgCard
     border.width: 1
     border.color: isDefault
-                  ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.3)
+                  ? Qt.alpha(Theme.accent, 0.3)
                   : "transparent"
 
     ColumnLayout {
@@ -37,16 +38,16 @@ Rectangle {
                 text: type === "app"
                       ? ctx.getAppIcon(desc)
                       : ctx.getSinkIcon(name, type === "sink")
-                font.family: ctx.shell.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 16
-                color: isDefault ? ctx.shell.cPrimary : ctx.shell.cMuted
+                color: isDefault ? Theme.accent : Theme.fgMuted
             }
             Label {
                 text: desc
-                font.family: ctx.shell.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 14
                 font.weight: 800
-                color: ctx.shell.cFg
+                color: Theme.fgMain
                 Layout.fillWidth: true
                 elide: Text.ElideRight
             }
@@ -58,20 +59,20 @@ Rectangle {
                 height: 20
                 radius: 6
                 color: isDefault
-                       ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.2)
-                       : (defMouse.containsMouse ? Qt.rgba(ctx.shell.cFg.r, ctx.shell.cFg.g, ctx.shell.cFg.b, 0.1) : "transparent")
+                       ? Qt.alpha(Theme.accent, 0.2)
+                       : (defMouse.containsMouse ? Qt.alpha(Theme.fgMain, 0.1) : "transparent")
                 border.width: 1
                 border.color: isDefault
-                              ? Qt.rgba(ctx.shell.cPrimary.r, ctx.shell.cPrimary.g, ctx.shell.cPrimary.b, 0.5)
-                              : ctx.shell.cBorder
+                              ? Qt.alpha(Theme.accent, 0.5)
+                              : Theme.border
 
                 Label {
                     anchors.centerIn: parent
                     text: isDefault ? "Default" : "Set"
-                    font.family: ctx.shell.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 11
                     font.weight: 800
-                    color: isDefault ? ctx.shell.cPrimary : ctx.shell.cMuted
+                    color: isDefault ? Theme.accent : Theme.fgMuted
                 }
 
                 MouseArea {
@@ -88,26 +89,34 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 10
 
+            // Mute toggle
             Rectangle {
-                Layout.preferredWidth: 24
-                Layout.minimumWidth: 24
-                height: 24
-                radius: 6
-                color: "transparent"
+                Layout.preferredWidth: 28
+                Layout.minimumWidth: 28
+                height: 28
+                radius: 8
+                color: muted
+                       ? Qt.alpha(Theme.accentRed, muteMouse.containsMouse ? 0.25 : 0.15)
+                       : Qt.alpha(Theme.fgMain, muteMouse.containsMouse ? 0.12 : 0.05)
+                border.width: muted ? 1 : 0
+                border.color: Qt.alpha(Theme.accentRed, 0.5)
+                Behavior on color { ColorAnimation { duration: 120 } }
 
                 Label {
                     anchors.centerIn: parent
                     text: muted
                           ? (type === "source" ? "󰍭" : "󰖁")
                           : (type === "source" ? "󰍬" : "󰕾")
-                    font.family: ctx.shell.fontIcon
+                    font.family: Theme.iconFont
                     font.pixelSize: 16
-                    color: muted ? ctx.shell.cRed : ctx.shell.cMuted
+                    color: muted ? Theme.accentRed : Theme.fgMuted
                     Behavior on color { ColorAnimation { duration: 150 } }
                 }
 
                 MouseArea {
+                    id: muteMouse
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ctx.runCmdRefresh(ctx.cmdToggleMute(type, id))
                 }
@@ -122,7 +131,7 @@ Rectangle {
                     width: parent.width
                     height: 6
                     radius: 3
-                    color: Qt.darker(ctx.shell.cBgAlt, 1.2)
+                    color: Qt.darker(Theme.bgCard, 1.2)
                     anchors.verticalCenter: parent.verticalCenter
                 }
 
@@ -131,7 +140,7 @@ Rectangle {
                     radius: 3
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.max(6, track.width * (vol / 150.0))
-                    color: muted ? ctx.shell.cMuted : ctx.shell.cPrimary
+                    color: muted ? Theme.fgMuted : Theme.accent
                     Behavior on width {
                         NumberAnimation {
                             duration: delRoot.isDragging ? 0 : 120
@@ -189,10 +198,10 @@ Rectangle {
 
             Label {
                 text: muted ? "Muted" : vol + "%"
-                font.family: ctx.shell.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 12
                 font.weight: 800
-                color: muted ? ctx.shell.cRed : ctx.shell.cMuted
+                color: muted ? Theme.accentRed : Theme.fgMuted
                 Layout.preferredWidth: 40
                 Layout.minimumWidth: 40
                 horizontalAlignment: Text.AlignRight
