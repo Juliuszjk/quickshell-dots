@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "./controls" as Controls
 import "../../../utils"
+import "../../../theme.js" as Theme
 
 Rectangle {
     id: root
@@ -10,13 +11,6 @@ Rectangle {
     required property var viewMonth
     required property string selectedDate
     required property var engine
-
-    property color fg: "#ffffff"
-    property color accent: "#89b4fa"
-    property color textOnAccent: "#11111b"
-    property color textPrimary: "#cdd6f4"
-    property string fontText: "Inter"
-    property string fontIcon: "JetBrainsMono Nerd Font"
 
     signal prevMonth()
     signal nextMonth()
@@ -51,23 +45,19 @@ Rectangle {
 
             Controls.NavBtn {
                 icon: "󰅁"
-                fg: root.fg
-                fontIcon: root.fontIcon
                 onClicked: root.prevMonth()
             }
             Label {
                 text: Dates.monthLabel(root.viewMonth)
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 16
                 font.weight: 800
-                color: root.fg
+                color: Theme.fgMain
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
             }
             Controls.NavBtn {
                 icon: "󰅂"
-                fg: root.fg
-                fontIcon: root.fontIcon
                 onClicked: root.nextMonth()
             }
         }
@@ -121,9 +111,9 @@ Rectangle {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData
-                        font.family: root.fontText
+                        font.family: Theme.textFont
                         font.pixelSize: 12
-                        color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.35)
+                        color: Qt.alpha(Theme.fgMain, 0.35)
                     }
                 }
 
@@ -153,9 +143,9 @@ Rectangle {
                             anchors.centerIn: parent
                             width: 30; height: 30; radius: 15
                             visible: dayNum > 0
-                            color: isToday ? root.accent : "transparent"
+                            color: isToday ? Theme.accent : "transparent"
                             border.width: isSel && !isToday ? 2 : 0
-                            border.color: root.accent
+                            border.color: Theme.accent
                             Behavior on color { ColorAnimation { duration: 100 } }
                         }
 
@@ -163,12 +153,12 @@ Rectangle {
                             anchors.centerIn: parent
                             visible: dayNum > 0
                             text: dayNum > 0 ? String(dayNum) : ""
-                            font.family: root.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 14
                             font.weight: isToday || isSel ? 800 : 400
-                            color: isToday ? root.textOnAccent
-                                 : isSel   ? root.textPrimary
-                                 :           root.fg
+                            color: isToday ? Theme.fgOnAccent
+                                 : isSel   ? Theme.fgMain
+                                 :           Theme.fgMain
                         }
 
                         Rectangle {
@@ -176,7 +166,7 @@ Rectangle {
                             anchors.bottomMargin: 2
                             visible: hasEvts && !isToday
                             width: 4; height: 4; radius: 2
-                            color: root.accent
+                            color: Theme.accent
                         }
 
                         MouseArea {

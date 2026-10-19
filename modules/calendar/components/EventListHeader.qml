@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../../theme.js" as Theme
 
 Rectangle {
     id: root
@@ -8,13 +9,6 @@ Rectangle {
     required property string selectedDate
     required property string searchQuery
     required property var engine
-
-    property color fg: "#ffffff"
-    property color accent: "#89b4fa"
-    property color fgOnAccent: "#11111b"
-    property color muted: "#a6adc8"
-    property string fontText: "Inter"
-    property string fontIcon: "JetBrainsMono Nerd Font"
 
     signal newEventRequested()
     signal hardRefreshRequested()
@@ -31,10 +25,10 @@ Rectangle {
             Label {
                 text: root.searchQuery ? "Search Results"
                      : engine.formatDateLabel(root.selectedDate)
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 18
                 font.weight: 800
-                color: root.fg
+                color: Theme.fgMain
             }
             Label {
                 visible: root.selectedDate !== "" || root.searchQuery !== ""
@@ -46,9 +40,9 @@ Rectangle {
                          : evts.length === 1 ? "1 event"
                          : evts.length + " events"
                 }
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 12
-                color: root.muted
+                color: Theme.fgMuted
             }
         }
 
@@ -59,16 +53,16 @@ Rectangle {
             width: 34
             radius: 10
             color: hrMa.containsMouse
-                   ? root.accent
-                   : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.15)
+                   ? Theme.accent
+                   : Qt.alpha(Theme.accent, 0.15)
             Behavior on color { ColorAnimation { duration: 120 } }
 
             Label {
                 anchors.centerIn: parent
                 text: "󰜉"
-                font.family: root.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 16
-                color: hrMa.containsMouse ? root.fgOnAccent : root.accent
+                color: hrMa.containsMouse ? Theme.fgOnAccent : Theme.accent
             }
             MouseArea {
                 id: hrMa
@@ -84,8 +78,8 @@ Rectangle {
             width: newLbl.implicitWidth + 32
             radius: 10
             color: newMa.containsMouse
-                   ? root.accent
-                   : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.15)
+                   ? Theme.accent
+                   : Qt.alpha(Theme.accent, 0.15)
             Behavior on color { ColorAnimation { duration: 120 } }
 
             RowLayout {
@@ -93,17 +87,17 @@ Rectangle {
                 spacing: 6
                 Label {
                     text: "󰐕"
-                    font.family: root.fontIcon
+                    font.family: Theme.iconFont
                     font.pixelSize: 14
-                    color: newMa.containsMouse ? root.fgOnAccent : root.accent
+                    color: newMa.containsMouse ? Theme.fgOnAccent : Theme.accent
                 }
                 Label {
                     id: newLbl
                     text: "New Event"
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 13
                     font.weight: 700
-                    color: newMa.containsMouse ? root.fgOnAccent : root.accent
+                    color: newMa.containsMouse ? Theme.fgOnAccent : Theme.accent
                 }
             }
             MouseArea {

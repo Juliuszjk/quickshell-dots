@@ -30,18 +30,6 @@ PanelWindow {
     readonly property int cardX: (Screen.width - cardW) / 2
     readonly property int cardY: (Screen.height - cardH) / 2
 
-    readonly property color cBg:     Theme.bgPanel
-    readonly property color cCard:   Theme.bgCard
-    readonly property color cBgAlt:  Theme.bgItem
-    readonly property color cFg:     Theme.fgMain
-    readonly property color cMuted:  Theme.fgMuted
-    readonly property color cBorder: Theme.border
-    readonly property color cAccent: Theme.accent
-    readonly property color cRed:    Theme.accentRed
-
-    readonly property string fontText: "Inter"
-    readonly property string fontIcon: "JetBrainsMono Nerd Font"
-
     property var    viewMonth:    new Date()
     property string selectedDate: Dates.todayStr()
     property string searchQuery:  ""
@@ -102,7 +90,7 @@ PanelWindow {
     Rectangle {
         x: root.cardX; y: root.cardY
         width: root.cardW; height: root.cardH
-        color: root.cCard; radius: 16
+        color: Theme.bgCard; radius: 16
         layer.enabled: true
         layer.effect: DropShadow {
             radius: 48; samples: 64; verticalOffset: 20
@@ -116,10 +104,10 @@ PanelWindow {
         y: root.cardY
         width: root.cardW
         height: root.cardH
-        color: root.cCard
+        color: Theme.bgCard
         radius: 16
         border.width: 1
-        border.color: root.cBorder
+        border.color: Theme.border
         clip: true
 
         MouseArea { anchors.fill: parent; onClicked: {} }
@@ -144,12 +132,6 @@ PanelWindow {
                         viewMonth: root.viewMonth
                         selectedDate: root.selectedDate
                         engine: engine
-                        fg: root.cFg
-                        accent: root.cAccent
-                        textOnAccent: Theme.textOnAccent
-                        textPrimary: Theme.textPrimary
-                        fontText: root.fontText
-                        fontIcon: root.fontIcon
                         onPrevMonth: root._prevMonth()
                         onNextMonth: root._nextMonth()
                         onDateSelected: function(dateStr) {
@@ -166,11 +148,6 @@ PanelWindow {
                         Layout.rightMargin: 20
                         Layout.bottomMargin: 20
                         engine: engine
-                        fg: root.cFg
-                        accent: root.cAccent
-                        red: root.cRed
-                        fontText: root.fontText
-                        fontIcon: root.fontIcon
                     }
                 }
             }
@@ -186,12 +163,6 @@ PanelWindow {
                     selectedDate: root.selectedDate
                     searchQuery: root.searchQuery
                     engine: engine
-                    fg: root.cFg
-                    accent: root.cAccent
-                    fgOnAccent: Theme.fgOnAccent
-                    muted: root.cMuted
-                    fontText: root.fontText
-                    fontIcon: root.fontIcon
                     onNewEventRequested: {
                         editor.reset(root.selectedDate)
                         root.showEditor = true
@@ -206,19 +177,13 @@ PanelWindow {
                     Layout.bottomMargin: 8
                     visible: !root.showEditor
                     query: root.searchQuery
-                    fg: root.cFg
-                    accent: root.cAccent
-                    borderColor: root.cBorder
-                    muted: root.cMuted
-                    fontText: root.fontText
-                    fontIcon: root.fontIcon
                     onSearchChanged: function(q) { root.searchQuery = q }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     height: 1
-                    color: root.cBorder
+                    color: Theme.border
                     visible: !root.showEditor
                 }
 
@@ -230,14 +195,6 @@ PanelWindow {
                     engine: engine
                     selectedDate: root.selectedDate
                     searchQuery: root.searchQuery
-                    fg: root.cFg
-                    accent: root.cAccent
-                    muted: root.cMuted
-                    bgAlt: root.cBgAlt
-                    borderColor: root.cBorder
-                    red: root.cRed
-                    fontText: root.fontText
-                    fontIcon: root.fontIcon
                     onEditRequested: function(evt) {
                         root.editingEvent = evt
                         editor.resetForEdit(evt)
@@ -254,16 +211,6 @@ PanelWindow {
                     Layout.fillHeight: true
                     visible: root.showEditor
                     availableCalendars: Calendars.writableFromEvents(engine.events)
-                    bg: root.cCard
-                    bgAlt: root.cBgAlt
-                    fg: root.cFg
-                    muted: root.cMuted
-                    borderColor: root.cBorder
-                    accent: root.cAccent
-                    red: root.cRed
-                    fgOnAccent: Theme.fgOnAccent
-                    fontText: root.fontText
-                    fontIcon: root.fontIcon
                     onAccepted: function(title, startDt, endDt, loc, desc, cal) {
                         const isAllDay = startDt.indexOf(" ") === -1
                         if (root.editingEvent !== null) {

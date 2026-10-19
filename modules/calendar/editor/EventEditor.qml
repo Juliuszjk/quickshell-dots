@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components/controls" as Controls
+import "../../../theme.js" as Theme
 
 Rectangle {
     id: root
@@ -11,26 +12,15 @@ Rectangle {
     property string prefillDate: ""
     property var availableCalendars: []
 
-    property color bg: "#1e1e2e"
-    property color bgAlt: "#313244"
-    property color fg: "#cdd6f4"
-    property color muted: "#a6adc8"
-    property color borderColor: "#45475a"
-    property color accent: "#89b4fa"
-    property color red: "#f38ba8"
-    property color fgOnAccent: "#11111b"
-    property string fontText: "Inter"
-    property string fontIcon: "JetBrainsMono Nerd Font"
-
     signal accepted(string title, string startDt, string endDt,
                     string location, string desc, string calendar)
     signal cancelled()
 
-    color: root.bg
+    color: Theme.bgCard
     radius: 14
     clip: true
     border.width: 1
-    border.color: root.borderColor
+    border.color: Theme.border
 
     property string _title:    ""
     property string _date:     ""
@@ -88,8 +78,6 @@ Rectangle {
             Layout.fillWidth: true
             placeholder: "Event title"
             text: root._title
-            fg: root.fg; accent: root.accent; borderColor: root.borderColor
-            fontText: root.fontText
             onFieldTextChanged: function(t) { root._title = t }
             onFieldAccepted: dateField.forceActiveFocus()
         }
@@ -102,28 +90,26 @@ Rectangle {
                 Layout.fillWidth: true
                 placeholder: "Date (YYYY-MM-DD)"
                 text: root._date
-                fg: root.fg; accent: root.accent; borderColor: root.borderColor
-                fontText: root.fontText
                 onFieldTextChanged: function(t) { root._date = t }
                 onFieldAccepted: _allDay ? titleField.forceActiveFocus() : fromField.forceActiveFocus()
             }
             Rectangle {
                 width: 64; height: 32; radius: 8
                 color: root._allDay
-                       ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.2)
-                       : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.06)
+                       ? Qt.alpha(Theme.accent, 0.2)
+                       : Qt.alpha(Theme.fgMain, 0.06)
                 border.width: 1
                 border.color: root._allDay
-                              ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
-                              : root.borderColor
+                              ? Qt.alpha(Theme.accent, 0.5)
+                              : Theme.border
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Label {
                     anchors.centerIn: parent
                     text: "All day"
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 11
                     font.weight: 700
-                    color: root._allDay ? root.accent : root.muted
+                    color: root._allDay ? Theme.accent : Theme.fgMuted
                 }
                 MouseArea { anchors.fill: parent; onClicked: root._allDay = !root._allDay }
             }
@@ -139,24 +125,20 @@ Rectangle {
                 Layout.fillWidth: true
                 placeholder: "From (HH:MM)"
                 text: root._timeFrom
-                fg: root.fg; accent: root.accent; borderColor: root.borderColor
-                fontText: root.fontText
                 onFieldTextChanged: function(t) { root._timeFrom = t }
                 onFieldAccepted: toField.forceActiveFocus()
             }
             Label {
                 text: "→"
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 14
-                color: root.muted
+                color: Theme.fgMuted
             }
             Controls.EditorField {
                 id: toField
                 Layout.fillWidth: true
                 placeholder: "To (HH:MM)"
                 text: root._timeTo
-                fg: root.fg; accent: root.accent; borderColor: root.borderColor
-                fontText: root.fontText
                 onFieldTextChanged: function(t) { root._timeTo = t }
                 onFieldAccepted: locationField.forceActiveFocus()
             }
@@ -167,8 +149,6 @@ Rectangle {
             Layout.fillWidth: true
             placeholder: "Location (optional)"
             text: root._location
-            fg: root.fg; accent: root.accent; borderColor: root.borderColor
-            fontText: root.fontText
             onFieldTextChanged: function(t) { root._location = t }
             onFieldAccepted: root._submit()
         }
@@ -180,9 +160,9 @@ Rectangle {
 
             Label {
                 text: "Calendar"
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 12
-                color: root.muted
+                color: Theme.fgMuted
             }
             Flow {
                 Layout.fillWidth: true
@@ -195,21 +175,21 @@ Rectangle {
                         width: calLbl.implicitWidth + 16
                         radius: 6
                         color: active
-                               ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.2)
-                               : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.06)
+                               ? Qt.alpha(Theme.accent, 0.2)
+                               : Qt.alpha(Theme.fgMain, 0.06)
                         border.width: 1
                         border.color: active
-                                      ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.5)
+                                      ? Qt.alpha(Theme.accent, 0.5)
                                       : "transparent"
                         Behavior on color { ColorAnimation { duration: 100 } }
                         Label {
                             id: calLbl
                             anchors.centerIn: parent
                             text: modelData
-                            font.family: root.fontText
+                            font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: active ? 700 : 400
-                            color: active ? root.accent : root.muted
+                            color: active ? Theme.accent : Theme.fgMuted
                         }
                         MouseArea { anchors.fill: parent; onClicked: root._calendar = modelData }
                     }
@@ -225,15 +205,15 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true; height: 38; radius: 10
                 color: cancelMa.containsMouse
-                       ? Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.08)
+                       ? Qt.alpha(Theme.fgMain, 0.08)
                        : "transparent"
-                border.width: 1; border.color: root.borderColor
+                border.width: 1; border.color: Theme.border
                 Label {
                     anchors.centerIn: parent
                     text: "Cancel"
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 14
-                    color: root.fg
+                    color: Theme.fgMain
                 }
                 MouseArea {
                     id: cancelMa
@@ -246,16 +226,16 @@ Rectangle {
                 Layout.fillWidth: true; height: 38; radius: 10
                 property bool canSave: root._title.trim().length > 0 && root._date.length === 10
                 color: canSave
-                       ? (saveMa.containsMouse ? Qt.darker(root.accent, 1.1) : root.accent)
-                       : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.3)
+                       ? (saveMa.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent)
+                       : Qt.alpha(Theme.accent, 0.3)
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Label {
                     anchors.centerIn: parent
                     text: "Save"
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 14
                     font.weight: 800
-                    color: root.fgOnAccent
+                    color: Theme.fgOnAccent
                 }
                 MouseArea {
                     id: saveMa

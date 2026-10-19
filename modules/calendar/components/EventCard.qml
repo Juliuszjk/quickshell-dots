@@ -1,21 +1,13 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../../../theme.js" as Theme
 
 Rectangle {
     id: root
 
     required property var modelData
     required property string searchQuery
-
-    property color fg: "#ffffff"
-    property color accent: "#89b4fa"
-    property color muted: "#a6adc8"
-    property color bgAlt: "#313244"
-    property color borderColor: "#45475a"
-    property color red: "#f38ba8"
-    property string fontText: "Inter"
-    property string fontIcon: "JetBrainsMono Nerd Font"
 
     signal editRequested(var event)
     signal deleteRequested(var event)
@@ -26,15 +18,15 @@ Rectangle {
     height: evtRow.implicitHeight + 16
     visible: evt !== undefined && evt !== null
     radius: 12
-    color: bgAlt
+    color: Theme.bgItem
     border.width: 1
-    border.color: borderColor
+    border.color: Theme.border
 
     Rectangle {
         x: 0; y: 6; width: 3
         height: parent.height - 12
         radius: 2
-        color: root.accent
+        color: Theme.accent
     }
 
     RowLayout {
@@ -52,17 +44,17 @@ Rectangle {
                 Label {
                     text: evt.startTime + " – " + evt.endTime
                         + (root.searchQuery ? " (" + evt.startDate + ")" : "")
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 12
-                    color: root.accent
+                    color: Theme.accent
                     font.weight: 700
                 }
                 Label {
                     visible: evt && evt.calendar !== ""
                     text: "· " + evt.calendar
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 12
-                    color: root.muted
+                    color: Theme.fgMuted
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -72,16 +64,16 @@ Rectangle {
                 text: "All day"
                     + (root.searchQuery ? " (" + evt.startDate + ")" : "")
                     + (evt.calendar !== "" ? " · " + evt.calendar : "")
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 12
-                color: root.muted
+                color: Theme.fgMuted
             }
             Label {
                 text: evt ? evt.title : ""
-                font.family: root.fontText
+                font.family: Theme.textFont
                 font.pixelSize: 14
                 font.weight: 700
-                color: root.fg
+                color: Theme.fgMain
                 Layout.fillWidth: true
                 elide: Text.ElideRight
             }
@@ -90,15 +82,15 @@ Rectangle {
                 visible: evt && (evt.location || "") !== ""
                 Label {
                     text: "󰍎"
-                    font.family: root.fontIcon
+                    font.family: Theme.iconFont
                     font.pixelSize: 10
-                    color: root.muted
+                    color: Theme.fgMuted
                 }
                 Label {
                     text: evt ? evt.location : ""
-                    font.family: root.fontText
+                    font.family: Theme.textFont
                     font.pixelSize: 11
-                    color: root.muted
+                    color: Theme.fgMuted
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
@@ -109,15 +101,15 @@ Rectangle {
             width: 26; height: 26; radius: 7
             Layout.alignment: Qt.AlignVCenter
             color: editMa.containsMouse
-                   ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.2)
-                   : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.07)
+                   ? Qt.alpha(Theme.accent, 0.2)
+                   : Qt.alpha(Theme.accent, 0.07)
             Behavior on color { ColorAnimation { duration: 100 } }
             Label {
                 anchors.centerIn: parent
                 text: "󰏫"
-                font.family: root.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 12
-                color: root.accent
+                color: Theme.accent
             }
             MouseArea {
                 id: editMa
@@ -132,15 +124,15 @@ Rectangle {
             width: 26; height: 26; radius: 7
             Layout.alignment: Qt.AlignVCenter
             color: delBtnMa.containsMouse
-                   ? Qt.rgba(root.red.r, root.red.g, root.red.b, 0.2)
-                   : Qt.rgba(root.red.r, root.red.g, root.red.b, 0.07)
+                   ? Qt.alpha(Theme.accentRed, 0.2)
+                   : Qt.alpha(Theme.accentRed, 0.07)
             Behavior on color { ColorAnimation { duration: 100 } }
             Label {
                 anchors.centerIn: parent
                 text: "󰅖"
-                font.family: root.fontIcon
+                font.family: Theme.iconFont
                 font.pixelSize: 12
-                color: root.red
+                color: Theme.accentRed
             }
             MouseArea {
                 id: delBtnMa
