@@ -138,12 +138,9 @@ Item {
                 Layout.preferredWidth: root.isMobileView ? -1 : 60
                 spacing: 15
 
-                Text {
+                SectionHeader {
+                    variant: "title"
                     text: "Playback (Apps)"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont
-                    font.pixelSize: 22
-                    font.bold: true
                 }
 
                 PlaybackTab {
@@ -174,12 +171,9 @@ Item {
                     Layout.fillHeight: true
                     spacing: 15
 
-                    Text {
+                    SectionHeader {
+                        variant: "title"
                         text: "Output Devices"
-                        color: Theme.fgMain
-                        font.family: Theme.textFont
-                        font.pixelSize: 22
-                        font.bold: true
                     }
 
                     OutputTab {
@@ -196,12 +190,9 @@ Item {
                     Layout.fillHeight: true
                     spacing: 15
 
-                    Text {
+                    SectionHeader {
+                        variant: "title"
                         text: "Input Devices"
-                        color: Theme.fgMain
-                        font.family: Theme.textFont
-                        font.pixelSize: 22
-                        font.bold: true
                     }
 
                     InputTab {

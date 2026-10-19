@@ -32,13 +32,10 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 4
 
-            Text {
-                Layout.fillWidth: true
+            SectionHeader {
+                variant: "page"
                 text: "Wi-Fi"
-                color: Theme.fgMain
-                font.family: Theme.textFont
-                font.pixelSize: 28
-                font.bold: true
+                Layout.fillWidth: true
             }
 
             Text {
@@ -103,12 +100,8 @@ ColumnLayout {
                 spacing: 10
                 visible: savedNetworks.length > 0 && Services.Network.wifiEnabled
 
-                Text {
+                SectionHeader {
                     text: "Known Networks"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont
-                    font.pixelSize: 18
-                    font.bold: true
                 }
 
                 Repeater {
@@ -122,12 +115,8 @@ ColumnLayout {
                 spacing: 10
                 visible: availableNetworks.length > 0 && Services.Network.wifiEnabled
 
-                Text {
+                SectionHeader {
                     text: "Available Networks"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont
-                    font.pixelSize: 18
-                    font.bold: true
                 }
 
                 Repeater {
@@ -151,12 +140,8 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 10
 
-            Text {
+            SectionHeader {
                 text: "Connected Devices"
-                color: Theme.fgMain
-                font.family: Theme.textFont
-                font.pixelSize: 18
-                font.bold: true
                 Layout.fillWidth: true
             }
 

@@ -63,7 +63,7 @@ ColumnLayout {
         }
     }
 
-    SectionLabel { sectionText: "Night Light" }
+    SectionHeader { variant: "label"; text: "Night Light" }
 
     PillSelector {
         Layout.fillWidth: true
@@ -72,7 +72,7 @@ ColumnLayout {
         onSelected: function(v) { ctx.setNight(v) }
     }
 
-    SectionLabel { sectionText: "Displays" }
+    SectionHeader { variant: "label"; text: "Displays" }
 
     RowLayout {
         Layout.fillWidth: true

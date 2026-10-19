@@ -8,6 +8,6 @@ MediaButton 1.0 controls/MediaButton.qml
 Toggle 1.0 controls/Toggle.qml
 PillButton 1.0 controls/PillButton.qml
 TrackSlider 1.0 controls/TrackSlider.qml
-Ripple 1.0 effects/Ripple.qml
 WavyProgress 1.0 widgets/WavyProgress.qml
 Separator 1.0 widgets/Separator.qml
+SectionHeader 1.0 widgets/SectionHeader.qml

@@ -9,7 +9,7 @@ ColumnLayout {
 
     spacing: 8
 
-    SectionLabel { sectionText: "Hypridle Timers" }
+    SectionHeader { variant: "label"; text: "Hypridle Timers" }
 
     ValueSlider {
         label: "Screen Dim"
@@ -55,7 +55,7 @@ ColumnLayout {
 
     Separator {}
 
-    SectionLabel { sectionText: "System Tweaks" }
+    SectionHeader { variant: "label"; text: "System Tweaks" }
 
     Repeater {
         model: ctx.tweakFlagsMap

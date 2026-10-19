@@ -1,4 +1,3 @@
 module Effects
 Shimmer 1.0 Shimmer.qml
 ClickRipple 1.0 ClickRipple.qml
-Ripple 1.0 Ripple.qml

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../../../theme.js" as Theme
+import "../../../components/effects"
 
 // Clock
 Item {
@@ -26,18 +27,11 @@ Item {
 
         Rectangle { anchors.fill: parent; color: barPalette.bg }
 
-        Rectangle {
+        Shimmer {
             id: clockShimmer
-            width:    44
-            height:   parent.height * 2
-            rotation: 20
-            x: -100; y: -parent.height / 2
-            color: "transparent"
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.20) }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
+            bandWidth: 44
+            intensity: 0.20
+            duration:  800
         }
 
         Rectangle {
@@ -72,21 +66,11 @@ Item {
         }
     }
 
-    NumberAnimation {
-        id:       clockShimmerAnim
-        target:   clockShimmer
-        property: "x"
-        from:     -60
-        to:       clockContainer.width + 60
-        duration: 800
-        easing.type: Easing.InOutQuad
-    }
-
     MouseArea {
         id:           clockArea
         anchors.fill: parent
         hoverEnabled: true
         onPressed:  (mouse) => { win.requestHubToggle(); mouse.accepted = true }
-        onEntered:  clockShimmerAnim.restart()
+        onEntered:  clockShimmer.trigger()
     }
 }

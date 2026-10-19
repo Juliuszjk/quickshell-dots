@@ -24,15 +24,11 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 4
 
-            Text {
+            SectionHeader {
+                variant: "page"
                 visible: !isEditingAdapter
                 Layout.fillWidth: true
                 text: btContext.adapterName
-                color: Theme.fgMain
-                font.family: Theme.textFont
-                font.pixelSize: 28
-                font.bold: true
-                elide: Text.ElideRight
             }
 
             TextField {
@@ -151,12 +147,8 @@ ColumnLayout {
                 spacing: 10
                 visible: btContext.pairedDevices.length > 0
 
-                Text {
+                SectionHeader {
                     text: "Saved Devices"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont
-                    font.pixelSize: 18
-                    font.bold: true
                 }
 
                 Repeater {
@@ -170,12 +162,8 @@ ColumnLayout {
                 spacing: 10
                 visible: btContext.availableDevices.length > 0
 
-                Text {
+                SectionHeader {
                     text: "Available Devices"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont
-                    font.pixelSize: 18
-                    font.bold: true
                 }
 
                 Repeater {

@@ -9,7 +9,7 @@ ColumnLayout {
 
     spacing: 8
 
-    SectionLabel { sectionText: "Variable Refresh Rate" }
+    SectionHeader { variant: "label"; text: "Variable Refresh Rate" }
 
     PillSelector {
         Layout.fillWidth: true
