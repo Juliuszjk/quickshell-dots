@@ -10,25 +10,16 @@ Item {
         refreshRate: 8000
     })
 
-      readonly property string pathBase: Quickshell.env("HOME") + "/.config/hypr"
-      readonly property string hyprLua:  pathBase + "/hyprland.lua"
-      readonly property string themeLua: pathBase + "/theme.lua"
-      readonly property string idleConf: pathBase + "/hypridle.conf"
+    readonly property string pathBase: Svc.HyprConfig.dir
+    readonly property string hyprLua:  Svc.HyprConfig.hyprLua
+    readonly property string themeLua: Svc.HyprConfig.themeLua
+    readonly property string idleConf: Svc.HyprConfig.idleConf
 
     readonly property var cmds: ({
         monInfo: "hyprctl -j monitors 2>/dev/null | jq -r '.[] | \"\\(.name)|\\(.width)x\\(.height)|\\(.refreshRate|floor)\"'",
         get readAll() {
             const L = ctx.themeLua, I = ctx.hyprLua, D = ctx.idleConf
-            const getn =
-              "getn() {\n"
-              + "  awk -v s=\"$1\" -v k=\"$2\" \x27"
-              + "/^[[:space:]]*#/{next}"
-              + " $0~s\"[[:space:]]*=?[[:space:]]*\\\\{\" {b=1;next}"
-              + " b&&/^[[:space:]]*\\\\}/{b=0}"
-              + " b&&/^[[:space:]]*#/{next}"
-              + " b&&$0~\"^[[:space:]]*\"k\"[[:space:]]*=\""
-              + " {sub(/^[^=]+=[[:space:]]*/,\"\");gsub(/[[:space:],#].*/,\"\");print;exit}"
-              + "\x27 \"$3\" 2>/dev/null; }\n"
+            const getn = Svc.HyprConfig.getn
             const geti =
                 "geti() { grep -A3 \"$1\" '" + D + "' | grep -oP '(?<=timeout = )\\d+' | head -1; }\n"
             return getn + geti
@@ -61,11 +52,7 @@ Item {
                 + "echo \"idim:$(geti  '=== MONITOR DIM ===')\"\n"
                 + "echo \"ilock:$(geti '=== LOCKSCREEN ===')\"\n"
                 + "echo \"ioff:$(geti  '=== TURN OFF SCREEN ===')\"\n"
-                + "[ -f /tmp/night_mode_state ] && echo \"night:$(cat /tmp/night_mode_state)\" || echo \"night:0\"\n"
         },
-        nightDay: "killall -q hyprsunset 2>/dev/null; echo 0 > /tmp/night_mode_state; notify-send -h string:x-canonical-private-synchronous:night-notify -i \"$HOME/.config/quickshell/assets/icons/notifications/clear-sky.png\" \"Night Light\" \"Day Mode (Disabled)\"",
-        nightEvening: "killall -q hyprsunset 2>/dev/null; sleep 0.1; hyprsunset -t 4000 & disown; echo 1 > /tmp/night_mode_state; notify-send -h string:x-canonical-private-synchronous:night-notify -i \"$HOME/.config/quickshell/assets/icons/notifications/half-moon.png\" \"Night Light\" \"Evening Mode (4000K)\"",
-        nightNight: "killall -q hyprsunset 2>/dev/null; sleep 0.1; hyprsunset -t 2500 & disown; echo 2 > /tmp/night_mode_state; notify-send -h string:x-canonical-private-synchronous:night-notify -i \"$HOME/.config/quickshell/assets/icons/notifications/full-moon.png\" \"Night Light\" \"Night Mode (2500K)\"",
         get openConf() {
             return ["kitty", "-e", "yazi", ctx.pathBase]
         }
@@ -107,7 +94,7 @@ Item {
 
     property int currentTab: 0
     readonly property int brightness: Svc.Brightness.percent
-    property int nightMode: 0
+    readonly property int nightMode: Svc.NightLight.mode
 
     property var monitors: []
     property string monitorName: ""
@@ -154,9 +141,7 @@ Item {
     property int idleLock: 900
     property int idleOff: 1200
 
-    property bool _nightBusy: false
-
-    // Buduje zagnieżdżoną tabelę Lua z dwukropkowej ścieżki, np. "decoration:blur:enabled"
+    // Builds a nested Lua table from a colon path, e.g. "decoration:blur:enabled"
     // -> "decoration = { blur = { enabled = true } }"
     function luaNestedExpr(parts, value) {
         if (parts.length === 1) return parts[0] + " = " + value
@@ -167,21 +152,6 @@ Item {
        const parts = path.split(":").map(p => p.trim())
        const luaVal = (typeof value === "boolean") ? (value ? "true" : "false") : value
        return "hyprctl eval \"hl.config({ " + luaNestedExpr(parts, luaVal) + " })\""
-    }
-
-    FileView {
-        id: nightStateWatcher
-        path: "/tmp/night_mode_state"
-        watchChanges: true
-        preload: true
-        onFileChanged: reload()
-        onTextChanged: {
-            if (ctx._nightBusy) return
-            const v = parseInt(text().trim(), 10)
-            if (!isNaN(v)) {
-                ctx.nightMode = Math.max(0, Math.min(2, v))
-            }
-        }
     }
 
     Process {
@@ -287,7 +257,6 @@ Item {
                     else if (k === "idim") ctx.idleDim = isNaN(iv) ? 1800 : iv
                     else if (k === "ilock") ctx.idleLock = isNaN(iv) ? 1200 : iv
                     else if (k === "ioff") ctx.idleOff = isNaN(iv) ? 2400 : iv
-                    else if (k === "night") ctx.nightMode = isNaN(iv) ? 0 : Math.max(0, Math.min(2, iv))
                 })
             }
         }
@@ -355,20 +324,8 @@ Item {
         Svc.Brightness.set(v)
     }
 
-    Timer {
-        id: nightBusyReset
-        interval: 250
-        onTriggered: ctx._nightBusy = false
-    }
-
     function setNight(target) {
-        if (_nightBusy || ctx.nightMode === target) return
-        _nightBusy = true
-        ctx.nightMode = target
-        if (target === 0) runCmd(ctx.cmds.nightDay)
-        else if (target === 1) runCmd(ctx.cmds.nightEvening)
-        else runCmd(ctx.cmds.nightNight)
-        nightBusyReset.restart()
+        if (target !== ctx.nightMode) Svc.NightLight.set(target)
     }
 
     function selectMonitor(name) {

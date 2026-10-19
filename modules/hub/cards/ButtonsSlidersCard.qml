@@ -25,18 +25,15 @@ Lib.Card {
     property bool autoMode: true
 
 
-    // Shell commands — polling and one-shot actions
+    // Shell commands — one-shot actions
     readonly property var cmds: ({
-        gamePoll:  "hyprctl getoption animations:enabled | grep -q 'int: 0' && echo true || echo false",
         actShare:  "share-to-phone",
-        actGame:   "GameMode",
         actOcr:    "ocr-grab",
         actPicker: "picker"
     })
 
     readonly property var limits: ({
         strLenMax: 9,                    // max characters shown for SSID / BT device name
-        gamePoll:  2000,                 // ms — game mode (animations disabled) check
         volMax:    Svc.Audio.maxVolume   // volume slider maximum (allows boosting above 100%)
     })
 
@@ -109,13 +106,8 @@ Lib.Card {
     }
 
     // ── GAME MODE ─────────────────────────────────────────────────────────────
-    Svc.CommandPoll {
-        id:       gamePoll
-        running:  root.active && root.visible
-        interval: root.limits.gamePoll
-        command:  sh(root.cmds.gamePoll)
-        parse:    function(o) { return String(o).trim() === "true" }
-    }
+    // Re-read the real state when the Hub opens (a config reload ends game mode)
+    onActiveChanged: if (active) Svc.GameMode.refresh()
 
     // ── QUICK ACTION BUTTON ───────────────────────────────────────────────────
     // Inline component for the icon-only action pills in the middle row.
@@ -195,7 +187,7 @@ Lib.Card {
             Layout.fillWidth: true
 
             QuickBtn { iconText: "";  onTapped: { root.closeRequested(); det(root.cmds.actShare)  } }
-            QuickBtn { iconText: "";  isActive: gamePoll.value; onTapped: { gamePoll.value = !gamePoll.value; det(root.cmds.actGame) } }
+            QuickBtn { iconText: "";  isActive: Svc.GameMode.active; onTapped: Svc.GameMode.toggle() }
             QuickBtn { iconText: "󰍹"; onTapped: { root.closeRequested(); det(root.cmds.actOcr)   } }
             QuickBtn { iconText: "";  onTapped: { root.closeRequested(); det(root.cmds.actPicker) } }
         }

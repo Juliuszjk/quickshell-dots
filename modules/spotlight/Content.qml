@@ -134,7 +134,6 @@ Item {
     }
     Svc.PowerEngine     { id: powerEngine }
     Svc.SshEngine       { id: sshEngine }
-    Svc.WeatherEngine   { id: weatherEngine }
 
     // ── SHOW / HIDE ───────────────────────────────────────────────────────────
     function show(mode) {
@@ -338,7 +337,6 @@ Item {
                 id:      weatherView
                 visible: root.isWeatherMode
                 Layout.fillWidth: true
-                engine:  weatherEngine
             }
 
             ListView {
@@ -417,7 +415,7 @@ Item {
         root.currentPower     = []; root.currentProcesses = []; root.currentSsh        = []; root.currentHelp    = []
         root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
 
-        if (mode === commands.cmdWeather) { root.isWeatherMode = true; weatherEngine.refresh(); return }
+        if (mode === commands.cmdWeather) { root.isWeatherMode = true; Services.Weather.refresh(); return }
         root.isWeatherMode = false
 
         if (mode === "") {

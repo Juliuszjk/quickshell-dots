@@ -15,3 +15,8 @@ singleton Hardware 1.0 Hardware.qml
 singleton BluetoothService 1.0 BluetoothService.qml
 singleton PowerActions 1.0 PowerActions.qml
 singleton Media 1.0 Media.qml
+singleton NightLight 1.0 NightLight.qml
+singleton HyprConfig 1.0 HyprConfig.qml
+singleton Weather 1.0 Weather.qml
+singleton CalendarService 1.0 CalendarService.qml
+singleton GameMode 1.0 GameMode.qml

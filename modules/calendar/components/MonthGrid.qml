@@ -5,13 +5,13 @@ import "./controls" as Controls
 import "../../../utils"
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
+import "../../../services" as Svc
 
 Rectangle {
     id: root
 
     required property var viewMonth
     required property string selectedDate
-    required property var engine
 
     signal prevMonth()
     signal nextMonth()
@@ -52,7 +52,7 @@ Rectangle {
             Layout.fillWidth: true
             viewMonth:    root.viewMonth
             selectedDate: root.selectedDate
-            hasEvents:    dateStr => root.engine.eventsForDate(dateStr).length > 0
+            hasEvents:    dateStr => Svc.CalendarService.eventsForDate(dateStr).length > 0
             onDateClicked:   dateStr => root.dateSelected(dateStr)
             onMoveSelection: delta => root.moveSelection(delta)
         }

@@ -7,7 +7,6 @@ PowerEngine 1.0 PowerEngine.qml
 ProcessEngine 1.0 ProcessEngine.qml
 SshEngine 1.0 SshEngine.qml
 TranslateEngine 1.0 TranslateEngine.qml
-WeatherEngine 1.0 WeatherEngine.qml
 WebSearchEngine 1.0 WebSearchEngine.qml
 WindowEngine 1.0 WindowEngine.qml
 BrowserDataProvider 1.0 BrowserDataProvider.qml

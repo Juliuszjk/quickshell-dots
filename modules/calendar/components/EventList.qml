@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 ListView {
     id: root
 
-    required property var engine
     required property string selectedDate
     required property string searchQuery
 
@@ -13,7 +13,7 @@ ListView {
     signal deleteRequested(var event)
 
     clip: true
-    model: searchQuery ? engine.searchEvents(searchQuery) : engine.eventsForDate(selectedDate)
+    model: searchQuery ? Svc.CalendarService.searchEvents(searchQuery) : Svc.CalendarService.eventsForDate(selectedDate)
     spacing: 8
     topMargin: 12
     bottomMargin: 12
@@ -29,8 +29,8 @@ ListView {
 
     Label {
         anchors.centerIn: parent
-        visible: root.count === 0 && !engine.loading
-        text: engine.ready
+        visible: root.count === 0 && !Svc.CalendarService.loading
+        text: Svc.CalendarService.ready
               ? (root.searchQuery ? "No matches found" : "No events")
               : "Loading…"
         font.family: Theme.textFont

@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import "../../services" as Svc
 import "../../theme.js" as Theme
@@ -35,8 +34,7 @@ PanelWindow {
     readonly property bool muted:      Svc.Audio.muted
     readonly property bool micMuted:   Svc.Audio.micMuted
 
-    property int  nightMode:    0
-    property bool _readyNight:  false
+    readonly property int nightMode: Svc.NightLight.mode
     property bool isHeadphones: false
 
     readonly property color volSliderColor: {
@@ -79,27 +77,8 @@ PanelWindow {
     }
 
     // ── NIGHT LIGHT ───────────────────────────────────────────────────────────
-    FileView {
-        id: nightWatcher
-        path:         cfg.paths.night
-        watchChanges: true
-        preload:      true
-        onFileChanged: reload()
-        onLoaded:      root._readyNight = true
-        onTextChanged: {
-            const v = parseInt(text().trim(), 10)
-            if (!isNaN(v)) {
-                root.nightMode = v
-            }
-        }
-    }
-
-    Process { id: nightProc; running: false }
-
     function _toggleNight() {
-        root.nightMode    = (root.nightMode + 1) % 3
-        nightProc.command = cfg.cmds.nightToggle
-        nightProc.running = true
+        Svc.NightLight.cycle()
         root._showOsd("brightness")
     }
 

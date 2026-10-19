@@ -3,13 +3,8 @@ import QtQuick
 QtObject {
     id: root
 
-    readonly property var paths: ({
-        night: "/tmp/night_mode_state"
-    })
-
     readonly property var cmds: ({
-        nightToggle: ["bash", "-c", "cycle-night"],
-        sinkPoll:    ["bash", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
+        sinkPoll: ["bash", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
     })
 
     readonly property var timing: ({

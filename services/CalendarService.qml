@@ -1,17 +1,19 @@
+pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
-import "../../../services"
-import "../../../utils"
 
-// CalendarEngine — reads events from gcalcli (Google Calendar).
-// Auto-refreshes every 5 minutes.
+// CalendarService — events from gcalcli (Google Calendar), shared by the calendar
+// menu and the Hub card so gcalcli runs once. Auto-refreshes every 5 minutes;
+// both views also call refresh() when they open.
 
-Item {
+Singleton {
     id: root
 
     readonly property int    refreshInterval: 300000
     readonly property int    loadDays:        365
     readonly property string gcalcliBin:      "gcalcli"
+    readonly property string eventScript:     Quickshell.shellDir + "/utils/scripts/gcal-event.py"
 
     property var    events:      []
     property bool   loading:     false
@@ -189,16 +191,11 @@ Item {
         procCreate.running = true
     }
 
-    // gcalcli can only delete by text search, so the search is narrowed to the
-    // event's calendar and its own date range to avoid hitting other events.
+    // Deletes exactly this event by its id (gcalcli itself can only delete by text
+    // search, which would also hit other events with the same title)
     function deleteEvent(evt) {
-        if (!evt || !evt.title) return
-        const endDay = Dates.moveDate(evt.endDate || evt.startDate, 1).dateStr
-        let cmd = root.gcalcliBin
-        if (evt.calendar) cmd += " --calendar " + root.shellQuote(evt.calendar)
-        cmd += " delete --iamaexpert " + root.shellQuote(evt.title)
-             + " " + root.shellQuote(evt.startDate) + " " + root.shellQuote(endDay)
-        procDelete.command = ["bash", "-c", cmd]
+        if (!evt || !evt.id || !evt.calendar) return
+        procDelete.command = [root.eventScript, "delete", evt.calendar, evt.id]
         procDelete.running = true
     }
 

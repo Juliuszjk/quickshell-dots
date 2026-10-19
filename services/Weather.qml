@@ -1,16 +1,18 @@
+pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell
+import Quickshell.Io
 
-// WeatherEngine — fetches current conditions and 5-day forecast via weather.sh.
-// Call refresh() to trigger a fetch; loading turns false when both processes finish.
-// Auto-refreshes every refreshInterval ms.
+// Weather — current conditions and the forecast from utils/scripts/weather.sh,
+// shared by the Hub card and Spotlight's weather view. The script caches for
+// 30 min, so refresh() is cheap; views call it when they open. Auto-refreshes
+// every 30 min; loading turns false when both processes finish.
 
-Item {
+Singleton {
     id: root
 
-    readonly property string scriptPath: Quickshell.env("HOME") + "/.config/quickshell/utils/scripts/weather.sh"
-
+    readonly property string scriptPath:      Quickshell.shellDir + "/utils/scripts/weather.sh"
+    readonly property int    refreshInterval: 1800000
 
     // Night hours used by iconForId to pick night vs day variants
     readonly property int nightStart: 18
@@ -22,9 +24,10 @@ Item {
     property bool loading:  false
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
-    function iconForId(id) {
+    // dayOnly: always the day variant (forecast days are shown at noon)
+    function iconForId(id, dayOnly) {
         const h     = new Date().getHours()
-        const night = h < root.nightEnd || h >= root.nightStart
+        const night = !dayOnly && (h < root.nightEnd || h >= root.nightStart)
         if (id === 800)             return night ? "󰖔" : "󰖙"   // clear sky
         if (id === 801)             return night ? "󰼱" : "󰖕"   // few clouds
         if (id >= 802 && id <= 804) return "󰖐"                  // clouds
@@ -47,6 +50,7 @@ Item {
 
     // ── REFRESH ───────────────────────────────────────────────────────────────
     function refresh() {
+        if (currentProcess.running || forecastProcess.running) return
         root.loading = true
         currentProcess.running  = true
         forecastProcess.running = true
@@ -76,11 +80,12 @@ Item {
         }
     }
 
-    // Auto-refresh timer
+    // Auto-refresh timer (first fetch on start)
     Timer {
-        interval:  1800000
-        repeat:    true
-        running:   true
-        onTriggered: root.refresh()
+        interval:         root.refreshInterval
+        repeat:           true
+        running:          true
+        triggeredOnStart: true
+        onTriggered:      root.refresh()
     }
 }

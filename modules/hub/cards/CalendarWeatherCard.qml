@@ -3,19 +3,17 @@ import QtQuick.Layouts
 import Quickshell
 import "../../../components" as Lib
 import "../../../services" as Svc
-import "../../calendar/services" as CalendarSvc
 import "../../../theme.js" as Theme
 import "../../../utils"
 import "../../../components/widgets"
 
 // CalendarWeatherCard — Hub card that combines:
-//   • Left column: day name, day number, weather icon + temp + description
+//   • Left column: day name, day number, weather for that day (icon, temp, description)
 //   • Right column: month name + DayGrid with event dots
 //   • Below (conditional): events for the selected day from Google Calendar
 //
-// NOTE: This card instantiates its own CalendarEngine (separate from CalendarMenu).
-// This is intentional — the Hub card is a lightweight read-only view that refreshes
-// independently. A shared singleton engine would require moving state to shell.qml.
+// Events come from the shared CalendarService (same data as the CalendarMenu) and
+// weather from the shared Weather service; both refresh when the Hub opens.
 //
 // Clicking anywhere opens the full CalendarMenu and closes the Hub.
 
@@ -26,12 +24,7 @@ Lib.Card {
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property var intervals: ({
-        clock:   60000,     // how often `now` is refreshed (ms) — drives date display
-        weather: 1800000    // weather script poll interval (ms, 30 min)
-    })
-
-    readonly property var cmds: ({
-        weather: ["bash", "-lc", "~/.config/quickshell/utils/scripts/weather.sh current"]
+        clock: 60000    // how often `now` is refreshed (ms) — drives date display
     })
 
     readonly property var misc: ({
@@ -40,7 +33,7 @@ Lib.Card {
         fallbackDesc: "—",
         eventIcon:    "󰃭",   // calendar glyph shown next to each today-event
         maxEventLines: 3,    // max events shown in the today-events section
-        weatherDescLines: 3  // max lines for weather description text
+        weatherDescLines: 2  // max lines for weather description text
     })
 
     // ── STATE ─────────────────────────────────────────────────────────────────
@@ -57,7 +50,7 @@ Lib.Card {
     onSelectedDateChanged: _refreshDisplayEvents()
 
     function _refreshDisplayEvents() {
-        root.displayEvents = engine.ready ? engine.eventsForDate(root.selectedDate) : []
+        root.displayEvents = Svc.CalendarService.ready ? Svc.CalendarService.eventsForDate(root.selectedDate) : []
     }
 
     function _moveSelection(deltaDays) {
@@ -80,14 +73,24 @@ Lib.Card {
     onActiveChanged: {
         if (active) {
             _resetCalendarState()
-            engine.refresh()
+            Svc.CalendarService.refresh()
+            Svc.Weather.refresh()
         }
     }
 
-    // ── ENGINE ────────────────────────────────────────────────────────────────
-    CalendarSvc.CalendarEngine {
-        id: engine
-        onEventsLoaded: root._refreshDisplayEvents()
+    // ── DATA ──────────────────────────────────────────────────────────────────
+    // Weather for the selected day: live conditions today, the forecast after that
+    readonly property var weather: {
+        if (root.selectedDate === Dates.todayStr()) return Svc.Weather.current
+        const d = Svc.Weather.forecast.find(f => f.date === root.selectedDate)
+        return d ? { icon: Svc.Weather.iconForId(d.id, true),
+                     temp: d.temp_max + "°/" + d.temp_min,
+                     desc: d.desc } : null
+    }
+
+    Connections {
+        target: Svc.CalendarService
+        function onEventsLoaded() { root._refreshDisplayEvents() }
     }
 
     // Refresh `now` so the date display stays current across midnight
@@ -100,31 +103,6 @@ Lib.Card {
             root.now = new Date()
             if (root.selectedDate === Dates.todayStr())
                 root._refreshDisplayEvents()
-        }
-    }
-
-    // ── WEATHER POLLER ────────────────────────────────────────────────────────
-    Svc.CommandPoll {
-        id:       weather
-        running:  root.active && root.visible
-        interval: root.intervals.weather
-        command:  root.cmds.weather
-        parse: function(out) {
-            try {
-                const d = JSON.parse(String(out))
-                return {
-                    temp:  d.temp  ?? "--",
-                    feels: d.feels ?? "--",
-                    icon:  d.icon  ?? root.misc.fallbackIcon,
-                    desc:  d.desc  ?? root.misc.fallbackDesc,
-                    humid: d.humid ?? "--",
-                    wind:  d.wind  ?? "--",
-                    city:  d.city  ?? ""
-                }
-            } catch(e) {
-                return { temp: "--", feels: "--", icon: root.misc.fallbackIcon,
-                         desc: "Error", humid: "--", wind: "--", city: "" }
-            }
         }
     }
 
@@ -162,43 +140,40 @@ Lib.Card {
                     Layout.topMargin: -8
                 }
 
-                // Weather icon + temp + description
+                // Weather icon + temp, description below (wraps inside this column)
                 RowLayout {
                     spacing:          5
                     Layout.topMargin: 14
-                    Layout.fillWidth: true
                     Layout.alignment: Qt.AlignHCenter
 
                     Text {
-                        text:           weather.value ? weather.value.icon : root.misc.fallbackIcon
+                        text:           root.weather?.icon ?? root.misc.fallbackIcon
                         font.family:    Theme.iconFont
                         font.pixelSize: 15
                         color:          Theme.accent
                     }
                     Text {
-                        text:           weather.value ? weather.value.temp + "°" : root.misc.fallbackTemp
+                        text:           root.weather ? root.weather.temp + "°" : root.misc.fallbackTemp
                         font.family:    Theme.textFont
                         font.pixelSize: 13
                         font.weight:    600
                         color:          Theme.fgMain
                     }
-                    Text {
-                        text:           "•"
-                        font.pixelSize: 10
-                        color:          Theme.fgMuted
-                        opacity:        0.4
-                    }
-                    Text {
-                        text:             weather.value ? weather.value.desc : root.misc.fallbackDesc
-                        font.family:      Theme.textFont
-                        font.pixelSize:   13
-                        font.weight:      500
-                        color:            Theme.fgMuted
-                        wrapMode:         Text.WordWrap
-                        elide:            Text.ElideRight
-                        maximumLineCount: root.misc.weatherDescLines
-                        Layout.fillWidth: true
-                    }
+                }
+                Text {
+                    text:                  root.weather?.desc ?? root.misc.fallbackDesc
+                    font.family:           Theme.textFont
+                    font.pixelSize:        12
+                    font.weight:           500
+                    color:                 Theme.fgMuted
+                    horizontalAlignment:   Text.AlignHCenter
+                    wrapMode:              Text.WordWrap
+                    elide:                 Text.ElideRight
+                    maximumLineCount:      root.misc.weatherDescLines
+                    Layout.fillWidth:      true
+                    Layout.preferredWidth: 0
+                    Layout.topMargin:      2
+                    Layout.rightMargin:    Theme.gapCard
                 }
             }
 
@@ -223,7 +198,7 @@ Lib.Card {
                     Layout.alignment: Qt.AlignRight
                     viewMonth:        root.viewMonth
                     selectedDate:     root.selectedDate
-                    hasEvents:        dateStr => engine.events.some(e => e.startDate === dateStr)
+                    hasEvents:        dateStr => Svc.CalendarService.events.some(e => e.startDate === dateStr)
                     onDateClicked:    dateStr => root.selectedDate = dateStr
                     onMoveSelection:  delta => root._moveSelection(delta)
                 }

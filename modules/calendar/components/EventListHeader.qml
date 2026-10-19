@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 Rectangle {
     id: root
 
     required property string selectedDate
     required property string searchQuery
-    required property var engine
 
     signal newEventRequested()
     signal hardRefreshRequested()
@@ -24,7 +24,7 @@ Rectangle {
             spacing: 2
             Label {
                 text: root.searchQuery ? "Search Results"
-                     : engine.formatDateLabel(root.selectedDate)
+                     : Svc.CalendarService.formatDateLabel(root.selectedDate)
                 font.family: Theme.textFont
                 font.pixelSize: 18
                 font.weight: 800
@@ -34,8 +34,8 @@ Rectangle {
                 visible: root.selectedDate !== "" || root.searchQuery !== ""
                 text: {
                     const evts = root.searchQuery
-                        ? engine.searchEvents(root.searchQuery)
-                        : engine.eventsForDate(root.selectedDate)
+                        ? Svc.CalendarService.searchEvents(root.searchQuery)
+                        : Svc.CalendarService.eventsForDate(root.selectedDate)
                     return evts.length === 0 ? "No events"
                          : evts.length === 1 ? "1 event"
                          : evts.length + " events"

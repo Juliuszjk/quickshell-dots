@@ -1,21 +1,20 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // WeatherView — full weather panel shown in Spotlight's /weather mode.
 // Displays a today hero card (icon, temp, sun parabola, feels-like),
 // humidity/wind stat pills, and a 7-day forecast with relative temp bars.
-// Requires a WeatherEngine instance passed as `engine`.
+// Data comes from the shared Weather service.
 
 Item {
     id: root
 
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property var engine: null
-
-    property var  currentW:  engine ? engine.current  : null
-    property var  forecastW: engine ? engine.forecast : []
+    property var  currentW:  Svc.Weather.current
+    property var  forecastW: Svc.Weather.forecast
     property bool hasData:   currentW !== null
 
     // Week-wide temp range used to normalise the forecast bar widths
@@ -299,7 +298,7 @@ Item {
 
                             // Day name
                             Text {
-                                text:           engine ? engine.dayLabel(modelData.date) : ""
+                                text:           Svc.Weather.dayLabel(modelData.date)
                                 font.family:    Theme.textFont
                                 font.pixelSize: 14
                                 font.weight:    text === "Today" ? Font.Medium : Font.Normal
@@ -309,7 +308,7 @@ Item {
 
                             // Condition icon
                             Text {
-                                text:           engine ? engine.iconForId(modelData.id) : ""
+                                text:           Svc.Weather.iconForId(modelData.id)
                                 font.family:    Theme.iconFont
                                 font.pixelSize: 17
                                 color:          Theme.accent
@@ -374,7 +373,7 @@ Item {
 
         // ── LOADING PLACEHOLDER ───────────────────────────────────────────────
         Text {
-            visible:        engine && engine.loading && !root.hasData && root.forecastW.length === 0
+            visible:        Svc.Weather.loading && !root.hasData && root.forecastW.length === 0
             text:           "Fetching weather..."
             font.family:    Theme.textFont
             font.pixelSize: 14

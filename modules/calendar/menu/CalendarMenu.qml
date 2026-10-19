@@ -5,7 +5,7 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Wayland
 import "../../../theme.js" as Theme
-import "../services"
+import "../../../services" as Svc
 import "../components"
 import "../editor"
 import "../../../utils"
@@ -78,11 +78,6 @@ PanelWindow {
         }
     }
 
-    CalendarEngine {
-        id: engine
-        onEventsLoaded: {}
-    }
-
     MouseArea {
         anchors.fill: parent
         onClicked: root.visible = false
@@ -132,7 +127,6 @@ PanelWindow {
                         Layout.fillHeight: true
                         viewMonth: root.viewMonth
                         selectedDate: root.selectedDate
-                        engine: engine
                         onPrevMonth: root._prevMonth()
                         onNextMonth: root._nextMonth()
                         onDateSelected: function(dateStr) {
@@ -148,7 +142,6 @@ PanelWindow {
                         Layout.leftMargin: 20
                         Layout.rightMargin: 20
                         Layout.bottomMargin: 20
-                        engine: engine
                     }
                 }
             }
@@ -163,12 +156,11 @@ PanelWindow {
                     visible: !root.showEditor
                     selectedDate: root.selectedDate
                     searchQuery: root.searchQuery
-                    engine: engine
                     onNewEventRequested: {
                         editor.reset(root.selectedDate)
                         root.showEditor = true
                     }
-                    onHardRefreshRequested: engine.hardRefresh()
+                    onHardRefreshRequested: Svc.CalendarService.hardRefresh()
                 }
 
                 SearchBar {
@@ -190,7 +182,6 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: !root.showEditor
-                    engine: engine
                     selectedDate: root.selectedDate
                     searchQuery: root.searchQuery
                     onEditRequested: function(evt) {
@@ -199,7 +190,7 @@ PanelWindow {
                         root.showEditor = true
                     }
                     onDeleteRequested: function(evt) {
-                        engine.deleteEvent(evt)
+                        Svc.CalendarService.deleteEvent(evt)
                     }
                 }
 
@@ -208,17 +199,17 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root.showEditor
-                    availableCalendars: Calendars.writableFromEvents(engine.events)
+                    availableCalendars: Calendars.writableFromEvents(Svc.CalendarService.events)
                     onAccepted: function(title, startDt, endDt, loc, desc, cal) {
                         const isAllDay = startDt.indexOf(" ") === -1
                         if (root.editingEvent !== null) {
-                            engine.deleteEvent(root.editingEvent)
+                            Svc.CalendarService.deleteEvent(root.editingEvent)
                             Qt.callLater(function() {
-                                engine.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
+                                Svc.CalendarService.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
                             })
                             root.editingEvent = null
                         } else {
-                            engine.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
+                            Svc.CalendarService.createEvent(title, startDt, endDt, isAllDay, loc, desc, cal)
                         }
                         root.showEditor = false
                     }

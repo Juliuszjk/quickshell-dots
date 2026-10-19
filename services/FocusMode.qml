@@ -6,9 +6,7 @@ Singleton {
     id: root
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property string hyprConfDir: Quickshell.env("HOME") + "/.config/hypr"
-    readonly property string themeLua:    root.hyprConfDir + "/theme.lua"
-    readonly property string cacheFile:   Quickshell.env("HOME") + "/.cache/quickshell/focus-mode.json"
+    readonly property string cacheFile: Quickshell.env("HOME") + "/.cache/quickshell/focus-mode.json"
 
     readonly property var focusValues: ({
         gaps_in:          0,
@@ -22,25 +20,13 @@ Singleton {
     property bool active: false
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
-    readonly property string _getn: (
-        "getn() {\n"
-      + "  awk -v s=\"$1\" -v k=\"$2\" \x27"
-      + "/^[[:space:]]*#/{next}"
-      + " $0~s\"[[:space:]]*=?[[:space:]]*\\\\{\" {b=1;next}"
-      + " b&&/^[[:space:]]*\\\\}/{b=0}"
-      + " b&&/^[[:space:]]*#/{next}"
-      + " b&&$0~\"^[[:space:]]*\"k\"[[:space:]]*=\""
-      + " {sub(/^[^=]+=[[:space:]]*/,\"\");gsub(/[[:space:],#].*/,\"\");print;exit}"
-      + "\x27 \"$3\" 2>/dev/null; }\n"
-    )
-
     function runCmd(cmd) {
         Quickshell.execDetached(["bash", "-c", cmd])
     }
 
     function _cmdOn() {
-        const T = root.themeLua, C = root.cacheFile, v = root.focusValues
-        return root._getn
+        const T = HyprConfig.themeLua, C = root.cacheFile, v = root.focusValues
+        return HyprConfig.getn
             + "mkdir -p \"$(dirname '" + C + "')\"\n"
             + "gin=$(getn general gaps_in '" + T + "')\n"
             + "gout=$(getn general gaps_out '" + T + "')\n"
