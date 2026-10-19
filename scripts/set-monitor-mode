@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Usage: set-monitor-mode <output> <WxH@Hz>  (used by Settings → Display → Monitor)
+# Persists the monitor mode into hyprland.lua and logs every step, so a silent
+# failure inside Quickshell's execDetached (which swallows stderr) is visible.
+
+# ── TUNABLES ──────────────────────────────────────────────────────────────
+readonly LOG_FILE="/tmp/set-monitor-mode.log"
+readonly CONF_FILE="$HOME/.config/hypr/hyprland.lua"
+
+# ── MAIN ──────────────────────────────────────────────────────────────────
+{
+    echo "── $(date '+%T') args: $*"
+    MON_NAME="$1" MON_MODE="$2" perl -i -0777 -pe '
+        s/(output\s*=\s*"\Q$ENV{MON_NAME}\E"[^{}]*?mode\s*=\s*")[^"]*(")/${1}$ENV{MON_MODE}${2}/
+        or $_ .= "\nhl.monitor({ output = \"$ENV{MON_NAME}\", mode = \"$ENV{MON_MODE}\", position = \"auto\", scale = \"1\" })\n";
+    ' "$CONF_FILE"
+    echo "perl exit: $?"
+    grep -n "hl.monitor" "$CONF_FILE"
+} >>"$LOG_FILE" 2>&1

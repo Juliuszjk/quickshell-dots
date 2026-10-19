@@ -16,7 +16,7 @@ Item {
             echo "$CARD"
             pactl list cards | grep -A 50 "$CARD" | grep "Active Profile" | head -1 | cut -d: -f2 | xargs
         `,
-        btToggle: "bt-toggle"
+        btToggle: Quickshell.shellDir + "/scripts/bt-toggle"
     })
 
     readonly property string fallbackAppIcon: "󰎆"

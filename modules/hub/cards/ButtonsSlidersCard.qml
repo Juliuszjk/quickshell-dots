@@ -25,11 +25,12 @@ Lib.Card {
     property bool autoMode: true
 
 
-    // Shell commands — one-shot actions
+    // Quick actions — helper scripts from the repo's scripts/
+    readonly property string scriptDir: Quickshell.shellDir + "/scripts/"
     readonly property var cmds: ({
-        actShare:  "share-to-phone",
-        actOcr:    "ocr-grab",
-        actPicker: "picker"
+        actShare:  [root.scriptDir + "share-to-phone"],
+        actOcr:    [root.scriptDir + "ocr-grab"],
+        actPicker: [root.scriptDir + "picker"]
     })
 
     readonly property var limits: ({
@@ -186,10 +187,10 @@ Lib.Card {
             spacing:          12
             Layout.fillWidth: true
 
-            QuickBtn { iconText: "";  onTapped: { root.closeRequested(); det(root.cmds.actShare)  } }
+            QuickBtn { iconText: "";  onTapped: { root.closeRequested(); Quickshell.execDetached(root.cmds.actShare)  } }
             QuickBtn { iconText: "";  isActive: Svc.GameMode.active; onTapped: Svc.GameMode.toggle() }
-            QuickBtn { iconText: "󰍹"; onTapped: { root.closeRequested(); det(root.cmds.actOcr)   } }
-            QuickBtn { iconText: "";  onTapped: { root.closeRequested(); det(root.cmds.actPicker) } }
+            QuickBtn { iconText: "󰍹"; onTapped: { root.closeRequested(); Quickshell.execDetached(root.cmds.actOcr)   } }
+            QuickBtn { iconText: "";  onTapped: { root.closeRequested(); Quickshell.execDetached(root.cmds.actPicker) } }
         }
 
         // Row 3 — brightness + volume sliders

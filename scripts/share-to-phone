@@ -1,0 +1,20 @@
+#!/bin/bash
+# share-to-phone — pick a file and send it to the first connected KDE Connect
+# device. Used by the Hub quick actions.
+SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+iDIR="$SHELL_DIR/assets/icons/notifications"
+TAG="-h string:x-canonical-private-synchronous:kdeconnect-notify"
+
+FILE=$(zenity --file-selection --title="Select file to share")
+[ -z "$FILE" ] && exit 0
+
+notify-send $TAG -t 2000 -i "$iDIR/search.png" "KDE Connect" "Searching for device..."
+
+DEVICE_ID=$(kdeconnect-cli -a --id-only | head -n 1)
+if [ -z "$DEVICE_ID" ]; then
+    notify-send $TAG -u critical -i "$iDIR/error.png" "KDE Connect" "No connected devices found!"
+    exit 1
+fi
+
+kdeconnect-cli -d "$DEVICE_ID" --share "$FILE" &
+notify-send $TAG -t 5000 -i "$iDIR/send.png" "KDE Connect" "Sent: $(basename "$FILE")"

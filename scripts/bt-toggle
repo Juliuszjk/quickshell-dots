@@ -1,0 +1,52 @@
+#!/bin/bash
+# bt-toggle — switch the Bluetooth headset between A2DP (music) and HFP/HSP
+# (call mode with microphone). Used by Settings → Audio.
+TAG="-h string:x-canonical-private-synchronous:bt-notify"
+SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+iDIR="$SHELL_DIR/assets/icons/notifications"
+ICON_MUSIC="$iDIR/music"
+ICON_TALK="$iDIR/music"
+ICON_ERR="$iDIR/error"
+
+# Full "pactl list cards" block of one card (grep -A 50 cut off the profile list)
+card_info() {
+    pactl list cards | awk -v c="Name: $1" '$0 ~ c {f=1} f && /^Card #/ && seen {exit} f {seen=1; print}'
+}
+
+# Headphones = any bluez card with an audio sink; A2DP may be missing when only HFP connected
+TARGET_CARD=$(pactl list cards short | awk '/bluez_card/ {print $2; exit}')
+
+if [ -z "$TARGET_CARD" ]; then
+    notify-send $TAG -u critical -i "$ICON_ERR" "Bluetooth Error" "Headphones not found!"
+    exit 1
+fi
+
+CURRENT_PROFILE=$(card_info "$TARGET_CARD" | grep "Active Profile" | head -n 1 | cut -d: -f2 | xargs)
+
+if [[ "$CURRENT_PROFILE" == *"a2dp"* ]]; then
+    if pactl set-card-profile "$TARGET_CARD" headset-head-unit 2>/dev/null; then
+        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (mSBC)"
+    elif pactl set-card-profile "$TARGET_CARD" headset-head-unit-cvsd 2>/dev/null; then
+        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (CVSD)"
+    elif pactl set-card-profile "$TARGET_CARD" handsfree-head-unit 2>/dev/null; then
+        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (HFP)"
+    else
+        notify-send $TAG -u critical -i "$ICON_ERR" "Bluetooth Error" "Failed to enable microphone"
+    fi
+else
+    # A2DP profiles vanish if the headset reconnected with HFP only — reconnect to restore them
+    if ! card_info "$TARGET_CARD" | grep -q "a2dp-sink"; then
+        MAC=$(echo "$TARGET_CARD" | sed 's/^bluez_card\.//; s/_/:/g')
+        bluetoothctl disconnect "$MAC" >/dev/null 2>&1
+        sleep 2
+        bluetoothctl connect "$MAC" >/dev/null 2>&1
+        sleep 3
+    fi
+    if pactl set-card-profile "$TARGET_CARD" a2dp-sink 2>/dev/null; then
+        CODEC=$(card_info "$TARGET_CARD" | grep "Active Profile" | head -n 1 | grep -o 'codec [^)]*' | cut -d ' ' -f 2)
+        [ -z "$CODEC" ] && CODEC="Default"
+        notify-send $TAG -u low -i "$ICON_MUSIC" "Music Mode" "High Fidelity ($CODEC)"
+    else
+        notify-send $TAG -u critical -i "$ICON_ERR" "Bluetooth Error" "Failed to switch to A2DP"
+    fi
+fi

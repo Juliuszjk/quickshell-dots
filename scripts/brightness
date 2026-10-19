@@ -1,0 +1,63 @@
+#!/bin/bash
+# brightness — step the backlight by 5% (--inc/--dec) and write the level to
+# ~/.cache/quickshell/brightness, which pops up the OSD. Bound to the brightness keys.
+
+# ── TUNABLES ──────────────────────────────────────────────────────────────
+readonly DEVICE="intel_backlight"
+readonly STEP=5
+readonly MIN_BRI=5
+readonly CACHE_BRI="$HOME/.cache/quickshell/brightness"
+
+mkdir -p "$(dirname "$CACHE_BRI")"
+
+# ── HELPERS ───────────────────────────────────────────────────────────────
+get_backlight() {
+    # Read % directly from brightnessctl to avoid integer division rounding errors
+    brightnessctl -d "$DEVICE" info | grep -oP '(?<=\()[\d]+(?=%\))'
+}
+
+_write_cache() {
+    echo "$1" > "$CACHE_BRI"
+}
+
+# Snap to the nearest multiple of STEP in the direction of travel.
+# If already on a multiple, move by STEP.
+_snap() {
+    local current=$1 dir=$2
+    local remainder=$(( current % STEP ))
+
+    if (( remainder == 0 )); then
+        # Already aligned — move a full step
+        [[ "$dir" == "inc" ]] && echo $(( current + STEP )) || echo $(( current - STEP ))
+    else
+        # Snap toward the direction of travel
+        if [[ "$dir" == "inc" ]]; then
+            echo $(( current + STEP - remainder ))
+        else
+            echo $(( current - remainder ))
+        fi
+    fi
+}
+
+# ── MAIN ──────────────────────────────────────────────────────────────────
+change_backlight() {
+    local current new_brightness
+    current=$(get_backlight)
+
+    new_brightness=$(_snap "$current" "$1")
+
+    # Clamp MIN_BRI–100
+    (( new_brightness > 100 )) && new_brightness=100
+    (( new_brightness < MIN_BRI )) && new_brightness=$MIN_BRI
+
+    # Let brightnessctl handle the raw conversion — avoids integer division drift
+    brightnessctl -d "$DEVICE" set "${new_brightness}%"
+    _write_cache "$new_brightness"
+}
+
+case "$1" in
+    --get) get_backlight ;;
+    --inc) change_backlight inc ;;
+    --dec) change_backlight dec ;;
+    *)     get_backlight ;;
+esac

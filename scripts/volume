@@ -1,0 +1,134 @@
+#!/bin/bash
+# volume — step the output/mic volume by 5% (--inc/--dec/--toggle, --mic-*) and
+# write ~/.cache/quickshell/{volume,mic}, which pops up the OSD. Bound to the media keys.
+
+# ── TUNABLES ──────────────────────────────────────────────────────────────
+SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+readonly iDIR="$SHELL_DIR/assets/icons/notifications"
+readonly CACHE_VOL="$HOME/.cache/quickshell/volume"
+readonly CACHE_MIC="$HOME/.cache/quickshell/mic"
+readonly STEP=5
+readonly MAX_VOL=150
+
+mkdir -p "$(dirname "$CACHE_VOL")"
+
+# A held key fires ~40x/s: drop events while a change is still in progress
+# instead of queueing them (a queue keeps changing volume after key release)
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/volume.lock"
+flock -n 9 || exit 0
+
+# ── HELPERS ───────────────────────────────────────────────────────────────
+get_volume() {
+    local vol
+    vol=$(pamixer --get-volume)
+    [[ "$vol" -eq 0 ]] && echo "Muted" || echo "$vol %"
+}
+
+_write_vol_cache() {
+    local vol muted
+    vol=$(pamixer --get-volume)
+    muted=$(pamixer --get-mute)
+    echo "${vol}:${muted}" > "$CACHE_VOL"
+}
+
+_write_mic_cache() {
+    pamixer --default-source --get-mute > "$CACHE_MIC"
+}
+
+# Snap to the nearest multiple of STEP in the direction of travel.
+# If already on a multiple, move by STEP.
+_snap() {
+    local current=$1 dir=$2
+    local remainder=$(( current % STEP ))
+
+    if (( remainder == 0 )); then
+        [[ "$dir" == "inc" ]] && echo $(( current + STEP )) || echo $(( current - STEP ))
+    else
+        if [[ "$dir" == "inc" ]]; then
+            echo $(( current + STEP - remainder ))
+        else
+            echo $(( current - remainder ))
+        fi
+    fi
+}
+
+# ── MAIN ──────────────────────────────────────────────────────────────────
+toggle_mute() {
+    if [ "$(pamixer --get-mute)" == "false" ]; then
+        pamixer -m
+    else
+        pamixer -u
+    fi
+    _write_vol_cache
+}
+
+toggle_mic() {
+    if [ "$(pamixer --default-source --get-mute)" == "false" ]; then
+        pamixer --default-source -m
+    else
+        pamixer --default-source -u
+    fi
+    _write_mic_cache
+}
+
+inc_volume() {
+    [ "$(pamixer --get-mute)" == "true" ] && pamixer -u
+
+    local current target
+    current=$(pamixer --get-volume)
+    target=$(_snap "$current" inc)
+    (( target > MAX_VOL )) && target=$MAX_VOL
+
+    pamixer --allow-boost --set-limit "$MAX_VOL" --set-volume "$target"
+    _write_vol_cache
+    # fd 9 closed so the chime doesn't hold the volume lock while it plays
+    "$SHELL_DIR/scripts/Sounds" --volume 9>&- 2>/dev/null &
+}
+
+dec_volume() {
+    [ "$(pamixer --get-mute)" == "true" ] && pamixer -u
+
+    local current target
+    current=$(pamixer --get-volume)
+    target=$(_snap "$current" dec)
+    (( target < 0 )) && target=0
+
+    pamixer --allow-boost --set-volume "$target"
+    _write_vol_cache
+    "$SHELL_DIR/scripts/Sounds" --volume 9>&- 2>/dev/null &
+}
+
+inc_mic_volume() {
+    [ "$(pamixer --default-source --get-mute)" == "true" ] && pamixer --default-source -u
+
+    local current target
+    current=$(pamixer --default-source --get-volume)
+    target=$(_snap "$current" inc)
+    (( target > 100 )) && target=100
+
+    pamixer --default-source --set-volume "$target"
+    _write_mic_cache
+}
+
+dec_mic_volume() {
+    [ "$(pamixer --default-source --get-mute)" == "true" ] && pamixer --default-source -u
+
+    local current target
+    current=$(pamixer --default-source --get-volume)
+    target=$(_snap "$current" dec)
+    (( target < 0 )) && target=0
+
+    pamixer --default-source --set-volume "$target"
+    _write_mic_cache
+}
+
+case "$1" in
+    --inc)          inc_volume ;;
+    --dec)          dec_volume ;;
+    --toggle)       toggle_mute ;;
+    --toggle-mic)   toggle_mic ;;
+    --mic-inc)      inc_mic_volume ;;
+    --mic-dec)      dec_mic_volume ;;
+    --get)          get_volume ;;
+    *)              get_volume ;;
+esac

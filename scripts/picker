@@ -1,0 +1,13 @@
+#!/bin/bash
+# picker — pick a colour from the screen (hyprpicker) and copy it. Used by the
+# Hub quick actions.
+SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+iDIR="$SHELL_DIR/assets/icons/notifications"
+sleep 0.3
+
+COLOR=$(hyprpicker -a)
+
+if [ -n "$COLOR" ]; then
+    echo -n "$COLOR" | wl-copy
+    notify-send -u low -i "$iDIR/eyedropper.png" "Color Picked" "$COLOR"
+fi

@@ -40,8 +40,8 @@ private data out of git so the repo can be published on GitHub.
 ## Verifying changes
 
 - Allowed: restarting the shell and reading its logs.
-  - Restart: `qs-theme-reload` (`~/.local/bin`; kills quickshell, clears `.qmlc` caches,
-    starts it again), or `pkill -x quickshell; quickshell >/dev/null 2>&1 & disown`.
+  - Restart: `qs-theme-reload` (`scripts/`, linked into `~/.local/bin`; kills quickshell,
+    clears `.qmlc` caches, starts it again), or `pkill -x quickshell; quickshell >/dev/null 2>&1 & disown`.
   - Logs: `qs log` (or run `quickshell` in the foreground briefly) and look for QML
     errors/warnings from the files I touched.
 - Not allowed without asking: screenshots of the user's screen.
@@ -84,6 +84,12 @@ modules/
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, swww) + matugen color selection
 assets/              Icons, emoji data, profile picture
+scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
+                     bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
+                     qs-theme-reload. They find the repo through `SHELL_DIR` (resolved via
+                     `readlink -f`, so it works through the symlinks)
+setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces
+                     differing files). The shell itself calls scripts by repo path.
 ```
 
 - Modules are QML directories with a `qmldir`. Singletons are declared there as
@@ -170,11 +176,11 @@ there with the `noted` MCP tools (`set_task_done`). Decisions the user made:
   `UPower`, `Mpris`, `Quickshell.Bluetooth`, `Quickshell.Hyprland`, `DesktopEntries`
   instead of `pactl`/`upower`/`rfkill`/`hyprctl` loops. One singleton per domain in
   `services/`; views never spawn their own pollers.
-- **Helper scripts move into the repo.** Scripts that today live only in `~/.local/bin`
-  (cycle-night, bt-toggle, set-monitor-mode, share-to-phone, GameMode, ocr-grab, picker,
-  volume, brightness, qs-theme-reload) go to a `scripts/` folder. A `setup.sh` symlinks
-  them into `~/.local/bin`, so the repo stays the single source of truth. Read each
-  script for private data before committing it.
+- **Helper scripts live in the repo** (`scripts/`, linked by `setup.sh`), so the repo is
+  the single source of truth. A new script goes there too; read it for private data
+  before committing. `cycle-night` and `GameMode` were deleted (replaced by the
+  NightLight and GameMode services). Other `~/.local/bin` scripts (ScreenShot,
+  screenrecording, AirplaneMode…) belong to the Hyprland setup, not this repo.
 - **MediaCard is Spotify-only on purpose**, because other players (Vivaldi) were
   detected badly. Supporting more players is an open TODO, not a bug.
 - **Fonts:** Inter for text (see *Theming*).
@@ -196,8 +202,9 @@ Display settings keep values in `DisplayRoot.qml`, the monitor picker in `Monito
 and config writing in the HyprConfig service; MediaCard uses `hub/components/media/`
 (ArtPalette, SeekBar, PlayButton).
 
-Next update: phase 4 (scripts from `~/.local/bin` into `scripts/` + `setup.sh`, logic out
-of views, one import/singleton style, README). Remaining big files to consider:
+Phase 4: helper scripts are in `scripts/` (done). Next: logic out of views
+(ethernet→Wi-Fi in ConnectivityPill, `sudo cpupower` in the Hub, RAM via awk in the Hub
+header, the OSD's `wpctl` headphone poll), one import/singleton style, README. Remaining big files to consider:
 `bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes

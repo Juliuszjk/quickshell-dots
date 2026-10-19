@@ -1,0 +1,65 @@
+#!/bin/bash
+# Sounds — play a short freedesktop sound: --volume, --screenshot or --error.
+# Used by volume, ScreenShot and screenrecording.
+theme="freedesktop"
+mute=false
+muteScreenshots=false
+muteVolume=false
+
+if [[ "$mute" = true ]]; then exit 0; fi
+
+if [[ "$1" == "--screenshot" ]]; then
+    [[ "$muteScreenshots" = true ]] && exit 0
+    soundoption="screen-capture.*"
+elif [[ "$1" == "--volume" ]]; then
+    [[ "$muteVolume" = true ]] && exit 0
+    soundoption="audio-volume-change.*"
+elif [[ "$1" == "--error" ]]; then
+    [[ "$muteScreenshots" = true ]] && exit 0
+    soundoption="dialog-error.*"
+else
+    echo "Available sounds: --screenshot, --volume, --error"
+    exit 0
+fi
+
+if [ -d "/run/current-system/sw/share/sounds" ]; then
+    systemDIR="/run/current-system/sw/share/sounds"
+else
+    systemDIR="/usr/share/sounds"
+fi
+userDIR="$HOME/.local/share/sounds"
+defaultTheme="freedesktop"
+
+sDIR="$systemDIR/$defaultTheme"
+if [ -d "$userDIR/$theme" ]; then
+    sDIR="$userDIR/$theme"
+elif [ -d "$systemDIR/$theme" ]; then
+    sDIR="$systemDIR/$theme"
+fi
+
+iTheme=$(grep -i "^inherits" "$sDIR/index.theme" | cut -d "=" -f 2)
+iDIR="$sDIR/../$iTheme"
+
+sound_file=$(find -L "$sDIR/stereo" -name "$soundoption" -print -quit 2>/dev/null)
+if ! test -f "$sound_file"; then
+    sound_file=$(find -L "$iDIR/stereo" -name "$soundoption" -print -quit 2>/dev/null)
+    if ! test -f "$sound_file"; then
+        sound_file=$(find -L "$userDIR/$defaultTheme/stereo" -name "$soundoption" -print -quit 2>/dev/null)
+        if ! test -f "$sound_file"; then
+            sound_file=$(find -L "$systemDIR/$defaultTheme/stereo" -name "$soundoption" -print -quit 2>/dev/null)
+            [ -f "$sound_file" ] || exit 1
+        fi
+    fi
+fi
+
+# One sound per type at a time: a held volume key would otherwise stack dozens
+# of overlapping copies, which clips and stutters (especially over Bluetooth).
+# paplay inherits fd 8, so the lock is held until the sound finishes.
+exec 8>"${XDG_RUNTIME_DIR:-/tmp}/sounds${1//-/_}.lock"
+flock -n 8 || exit 0
+
+# paplay reuses the existing pipewire-pulse daemon connection — instant start
+# pw-play creates a new session each time — slow (3-6s when PipeWire is cold)
+paplay --volume=65536 "$sound_file" 2>/dev/null \
+    || pw-play "$sound_file" 2>/dev/null \
+    || true

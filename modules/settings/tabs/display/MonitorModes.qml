@@ -5,7 +5,7 @@ import Quickshell.Io
 // MonitorModes — the monitor list and the two-step resolution / refresh-rate picker
 // for Settings → Display → Monitor. Picking a resolution narrows the rates (and the
 // other way round); once both are staged the mode is applied live and saved to
-// hyprland.lua through the `set-monitor-mode` script. Refreshes while `active`.
+// hyprland.lua through scripts/set-monitor-mode. Refreshes while `active`.
 
 Item {
     id: root
@@ -137,7 +137,7 @@ Item {
             const mode = root.stagedRes + "@" + root.stagedHz
             Quickshell.execDetached(["hyprctl", "eval",
                 "hl.monitor({ output = '" + root.monitorName + "', mode = '" + mode + "', position = 'auto', scale = '1' })"])
-            Quickshell.execDetached(["bash", "set-monitor-mode", root.monitorName, mode])
+            Quickshell.execDetached([Quickshell.shellDir + "/scripts/set-monitor-mode", root.monitorName, mode])
 
             root.monitorRes = root.stagedRes
             root.monitorHz  = root.stagedHz

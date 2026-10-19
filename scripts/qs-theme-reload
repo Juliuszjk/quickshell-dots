@@ -1,0 +1,15 @@
+#!/bin/bash
+# qs-theme-reload — restart Quickshell with a clean QML cache (after a theme
+# change or when hot reload isn't enough).
+SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+
+# Kill current Quickshell process
+pkill -x quickshell
+
+# Clear QML cache so new theme colors are picked up
+find "$SHELL_DIR" -type d -name ".qmlc" -exec rm -rf {} + 2>/dev/null
+find "$SHELL_DIR" -type f -name "*.qmlc" -delete 2>/dev/null
+
+# Give Wayland a moment to release sockets, then restart
+sleep 0.5
+quickshell > /dev/null 2>&1 & disown
