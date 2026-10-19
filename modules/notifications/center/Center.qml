@@ -34,7 +34,7 @@ Item {
     ColumnLayout {
         id: outerCol
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        spacing: root.centerExpanded ? 8 : 0
+        spacing: 0
 
         Header {
             Layout.fillWidth: true
@@ -45,23 +45,27 @@ Item {
             }
         }
 
-        Separator {
-            visible: root.centerExpanded
-        }
-
+        // The separator and list slide out together inside one clipped area
         Item {
             id: expandedArea
+            readonly property int headGap: 17   // 8 + separator + 8
+
             Layout.fillWidth: true
             implicitHeight:   root.centerExpanded
-                              ? Math.min(contentCol.implicitHeight, 420)
+                              ? headGap + Math.min(contentCol.implicitHeight, 420)
                               : 0
             clip: true
             Behavior on implicitHeight {
-                NumberAnimation { duration: 320; easing.type: Easing.OutExpo }
+                NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+            }
+
+            Separator {
+                y:     8
+                width: parent.width
             }
 
             Flickable {
-                anchors.fill:   parent
+                anchors { fill: parent; topMargin: expandedArea.headGap }
                 contentHeight:  contentCol.implicitHeight
                 contentWidth:   width
                 clip:           true

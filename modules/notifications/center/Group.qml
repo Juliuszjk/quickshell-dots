@@ -30,7 +30,7 @@ ColumnLayout {
         implicitHeight:   root.expanded ? groupCol.implicitHeight : 0
         clip: true
         Behavior on implicitHeight {
-            NumberAnimation { duration: 240; easing.type: Easing.OutExpo }
+            NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
 
         ColumnLayout {

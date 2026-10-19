@@ -26,8 +26,7 @@ Item {
 
     readonly property var intervals: ({
         cpu:    4000,   // /proc/stat diff poll interval (ms)
-        ram:    5000,   // /proc/meminfo poll interval (ms)
-        resync: 180     // power menu height resync delay after Loader becomes ready (ms)
+        ram:    5000    // /proc/meminfo poll interval (ms)
     })
 
 
@@ -38,14 +37,10 @@ Item {
     signal powerAction(string action, string label)
 
     // ── GEOMETRY ──────────────────────────────────────────────────────────────
-    property real powerContainerHeight: 0
+    // Follows the power menu's real height; the menu stays loaded while it collapses
+    property real powerContainerHeight: expanded && powerLoader.item ? powerLoader.item.implicitHeight : 0
     implicitHeight: 52 + powerContainerHeight
     Behavior on powerContainerHeight { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-
-    // ── POWER MENU HELPERS ────────────────────────────────────────────────────
-    function _openPowerMenu()  { expanded = true;  powerContainerHeight = 240 }
-    function _closePowerMenu() { expanded = false; powerContainerHeight = 0 }
-    onExpandedChanged: expanded ? _openPowerMenu() : _closePowerMenu()
 
     // ── LAYOUT ────────────────────────────────────────────────────────────────
     ColumnLayout {
@@ -144,7 +139,7 @@ Item {
                         }
 
                         HoverHandler { id: pwrHover }
-                        TapHandler   { id: pwrTap; onTapped: root.expanded ? root._closePowerMenu() : root._openPowerMenu() }
+                        TapHandler   { id: pwrTap; onTapped: root.expanded = !root.expanded }
                     }
                 }
 
@@ -167,26 +162,14 @@ Item {
 
             Loader {
                 id:     powerLoader
-                active: root.expanded
+                active: root.expanded || root.powerContainerHeight > 0
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 sourceComponent: Component {
                     PowerMenuGrid {
-                        onCloseRequested:  root._closePowerMenu()
+                        onCloseRequested:  root.expanded = false
                         onActionRequested: function(act, lbl) { root.powerAction(act, lbl) }
                     }
                 }
-                // Sync container height once the PowerMenuGrid knows its implicitHeight
-                onStatusChanged: {
-                    if (status === Loader.Ready && item) root.powerContainerHeight = item.implicitHeight
-                }
-            }
-
-            // Safety resync in case implicitHeight resolves after status change
-            Timer {
-                id:       resyncTimer
-                interval: root.intervals.resync
-                repeat:   false
-                onTriggered: { if (root.expanded && powerLoader.item) root.powerContainerHeight = powerLoader.item.implicitHeight }
             }
         }
     }
