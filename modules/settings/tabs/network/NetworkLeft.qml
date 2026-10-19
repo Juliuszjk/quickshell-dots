@@ -7,13 +7,19 @@ import "../../../../services" as Services
 import "../../../../components/widgets"
 
 ColumnLayout {
+    id: leftRoot
     required property var rootTab
 
     spacing: 25
     Layout.alignment: Qt.AlignTop
 
-    property var savedNetworks: Array.from(Services.Network.networks).filter(n => Services.Network.hasSavedProfile(n.ssid))
-    property var availableNetworks: Array.from(Services.Network.networks).filter(n => !Services.Network.hasSavedProfile(n.ssid))
+    property var savedNetworks: Services.Network.networks.filter(n => n.known)
+    property var availableNetworks: Services.Network.networks.filter(n => !n.known)
+
+    // Keep NetworkManager scanning while the tab is shown
+    onVisibleChanged: visible ? Services.Network.holdScan(leftRoot) : Services.Network.releaseScan(leftRoot)
+    Component.onCompleted: if (visible) Services.Network.holdScan(leftRoot)
+    Component.onDestruction: Services.Network.releaseScan(leftRoot)
 
     function getWifiIcon(strength) {
         if (strength >= 80) return "󰤨"
@@ -240,8 +246,8 @@ ColumnLayout {
             Layout.fillWidth: true
             height: 60; radius: 10
             
-            readonly property bool isSelected: rootTab.activeNetwork && rootTab.activeNetwork.ssid === modelData.ssid
-            readonly property bool isConnecting: Services.Network.pendingConnection !== null && Services.Network.pendingConnection.ssid === modelData.ssid
+            readonly property bool isSelected: rootTab.activeNetwork === modelData
+            readonly property bool isConnecting: Services.Network.isConnecting(modelData)
             
             color: isSelected ? Theme.bgItem : (netMouse.containsMouse ? Theme.bgItemHover : "transparent")
             border.width: isSelected ? 1 : 0
@@ -254,8 +260,8 @@ ColumnLayout {
                 spacing: 15
 
                 Text {
-                    text: getWifiIcon(modelData.strength)
-                    color: modelData.active ? Theme.accent : Theme.fgMuted
+                    text: getWifiIcon(Services.Network.strengthOf(modelData))
+                    color: modelData.connected ? Theme.accent : Theme.fgMuted
                     font.family: Theme.iconFont
                     font.pixelSize: 24
                 }
@@ -266,7 +272,7 @@ ColumnLayout {
                     
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.ssid !== "" ? modelData.ssid : "Hidden Network"
+                        text: modelData.name
                         color: Theme.fgMain
                         font.family: Theme.textFont
                         font.pixelSize: 16
@@ -277,9 +283,9 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: {
                             if (isConnecting) return "Connecting..."
-                            if (modelData.active) return "Connected"
-                            if (Services.Network.hasSavedProfile(modelData.ssid)) return "Saved"
-                            return modelData.security
+                            if (modelData.connected) return "Connected"
+                            if (modelData.known) return "Saved"
+                            return Services.Network.securityText(modelData)
                         }
                         color: isConnecting ? Theme.accent : Theme.fgMuted
                         font.family: Theme.textFont
@@ -304,7 +310,7 @@ ColumnLayout {
 
                 // Lock Icon
                 Text {
-                    visible: modelData.isSecure && !Services.Network.hasSavedProfile(modelData.ssid) && !isConnecting
+                    visible: Services.Network.isSecure(modelData) && !modelData.known && !isConnecting
                     text: "󰌾"
                     color: Theme.fgMuted
                     font.family: Theme.iconFont

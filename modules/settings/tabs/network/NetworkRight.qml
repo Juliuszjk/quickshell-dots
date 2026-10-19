@@ -120,10 +120,10 @@ Item {
             
             Text {
                 anchors.centerIn: parent
-                text: rootTab.activeNetwork ? getWifiIcon(rootTab.activeNetwork.strength) : "󰤯"
+                text: rootTab.activeNetwork ? getWifiIcon(Services.Network.strengthOf(rootTab.activeNetwork)) : "󰤯"
                 font.family: Theme.iconFont
                 font.pixelSize: 48
-                color: (rootTab.activeNetwork && rootTab.activeNetwork.active) ? Theme.accent : Theme.fgMain
+                color: (rootTab.activeNetwork && rootTab.activeNetwork.connected) ? Theme.accent : Theme.fgMain
             }
         }
 
@@ -133,7 +133,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: rootTab.activeNetwork ? rootTab.activeNetwork.ssid : ""
+                text: rootTab.activeNetwork ? rootTab.activeNetwork.name : ""
                 color: Theme.fgMain
                 font.family: Theme.textFont
                 font.pixelSize: 22
@@ -146,11 +146,11 @@ Item {
                 Layout.fillWidth: true
                 text: {
                     if (!rootTab.activeNetwork) return ""
-                    if (rootTab.activeNetwork.active) return "Connected"
-                    if (Services.Network.hasSavedProfile(rootTab.activeNetwork.ssid)) return "Saved Network"
-                    return rootTab.activeNetwork.security
+                    if (rootTab.activeNetwork.connected) return "Connected"
+                    if (rootTab.activeNetwork.known) return "Saved Network"
+                    return Services.Network.securityText(rootTab.activeNetwork)
                 }
-                color: (rootTab.activeNetwork && rootTab.activeNetwork.active) ? Theme.accent : Theme.fgMuted
+                color: (rootTab.activeNetwork && rootTab.activeNetwork.connected) ? Theme.accent : Theme.fgMuted
                 font.family: Theme.textFont
                 font.pixelSize: 14
                 elide: Text.ElideRight

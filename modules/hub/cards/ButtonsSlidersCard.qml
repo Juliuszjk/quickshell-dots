@@ -82,7 +82,7 @@ Lib.Card {
 
     // ── WI-FI / BLUETOOTH ─────────────────────────────────────────────────────
     readonly property bool   wifiOn:    Svc.Network.wifiEnabled
-    readonly property string wifiLabel: Svc.Network.active ? root.cut(Svc.Network.active.ssid) : "WiFi"
+    readonly property string wifiLabel: Svc.Network.active ? root.cut(Svc.Network.active.name) : "WiFi"
 
     readonly property bool   btOn:      Svc.BluetoothService.enabled
     readonly property var    btDevice:  Svc.BluetoothService.connected[0] ?? null

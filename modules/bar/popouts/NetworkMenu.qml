@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import Quickshell
 import ".."
 import "../../../theme.js" as Theme
 import "../../../components/controls"
@@ -20,23 +21,24 @@ BarDropdownMenu {
 
     canClose: !activeNetworkItem
 
+    // Keep NetworkManager scanning while the menu is open
     onTriggerItemChanged: {
         if (triggerItem) {
             cancelClose()
-            refreshNetworks()
+            Network.holdScan(root)
+        } else {
+            Network.releaseScan(root)
         }
     }
 
-    function refreshNetworks() {
-        Network.getWifiStatus()
-        Nmcli.rescanWifi(false)
-        Nmcli.getNetworks(() => Network.syncNetworksFromNmcli())
-    }
+    readonly property bool listVisible: Network.wifiEnabled && !Network.hotspotActive
+    readonly property var  savedNetworks: listVisible ? Network.networks.filter(n => n.known) : []
+    readonly property var  otherNetworks: listVisible ? Network.networks.filter(n => !n.known) : []
 
     // ── Wired / Ethernet ──────────────────────────────────────────────────────
     ColumnLayout {
         // Show block only if Ethernet is physically connected
-        visible: Network.activeEthernet !== null && Network.activeEthernet.connected
+        visible: Network.hasEthernet
         Layout.fillWidth: true
         spacing: 4
 
@@ -70,8 +72,7 @@ BarDropdownMenu {
                 }
 
                 Text {
-                    // Extract connection profile name retrieved by Nmcli or fallback to "Ethernet"
-                    text: Network.activeEthernet ? (Network.activeEthernet.connection || "Ethernet") : "Ethernet"
+                    text: Network.ethernetName
                     color: Theme.accent
                     font.family: Theme.textFont
                     font.pixelSize: 13
@@ -151,8 +152,7 @@ BarDropdownMenu {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     root.cancelClose()
-                    Network.getWifiStatus()
-                    Nmcli.rescanWifi(true)
+                    Network.rescanWifi()
                 }
             }
         }
@@ -244,17 +244,9 @@ BarDropdownMenu {
     }
 
     // ── Saved Networks ────────────────────────────────────────────────────────
+    // ScriptModel keeps delegates (and a half-typed password) while signal levels change
     Repeater {
-        model: {
-            if (!Network.wifiEnabled || Network.hotspotActive) return [];
-            var res = [];
-            for (var i = 0; i < Network.networks.length; i++) {
-                if (Network.hasSavedProfile(Network.networks[i].ssid)) {
-                    res.push(Network.networks[i]);
-                }
-            }
-            return res;
-        }
+        model: ScriptModel { values: root.savedNetworks }
         delegate: networkDelegateComp
     }
 
@@ -263,30 +255,12 @@ BarDropdownMenu {
         Layout.topMargin: 4
         Layout.bottomMargin: 4
         // Show only if both saved and unsaved networks exist simultaneously
-        visible: {
-            if (!Network.wifiEnabled || Network.hotspotActive) return false;
-            var hasSaved = false;
-            var hasUnsaved = false;
-            for (var i = 0; i < Network.networks.length; i++) {
-                if (Network.hasSavedProfile(Network.networks[i].ssid)) hasSaved = true;
-                else hasUnsaved = true;
-            }
-            return hasSaved && hasUnsaved;
-        }
+        visible: root.savedNetworks.length > 0 && root.otherNetworks.length > 0
     }
 
     // ── Other Networks ────────────────────────────────────────────────────────
     Repeater {
-        model: {
-            if (!Network.wifiEnabled || Network.hotspotActive) return [];
-            var res = [];
-            for (var i = 0; i < Network.networks.length; i++) {
-                if (!Network.hasSavedProfile(Network.networks[i].ssid)) {
-                    res.push(Network.networks[i]);
-                }
-            }
-            return res;
-        }
+        model: ScriptModel { values: root.otherNetworks }
         delegate: networkDelegateComp
     }
 
@@ -314,7 +288,8 @@ BarDropdownMenu {
             required property var modelData
             property var network: modelData
             property bool requiresPassword: false
-            property bool isConnecting: Nmcli.connectingSsid() === network.ssid
+            readonly property bool isConnecting: Network.isConnecting(network)
+            readonly property int  strength:     Network.strengthOf(network)
 
             Layout.fillWidth: true
             Layout.preferredHeight: requiresPassword ? 80 : 36
@@ -331,23 +306,23 @@ BarDropdownMenu {
                     spacing: 8
 
                     Text {
-                        text: network.strength > 75 ? "󰤨" : (network.strength > 50 ? "󰤥" : "󰤢")
-                        color: network.active ? Theme.accent : Theme.fgMain
+                        text: networkDelegate.strength > 75 ? "󰤨" : (networkDelegate.strength > 50 ? "󰤥" : "󰤢")
+                        color: network.connected ? Theme.accent : Theme.fgMain
                         font.family: Theme.iconFont
                         font.pixelSize: 16
                     }
 
                     Text {
-                        visible: network.isSecure
+                        visible: Network.isSecure(network)
                         text: ""
-                        color: network.active ? Theme.accent : Theme.fgMuted
+                        color: network.connected ? Theme.accent : Theme.fgMuted
                         font.family: Theme.iconFont
                         font.pixelSize: 13
                     }
 
                     Text {
-                        text: network.ssid
-                        color: network.active ? Theme.accent : Theme.fgMain
+                        text: network.name
+                        color: network.connected ? Theme.accent : Theme.fgMain
                         font.family: Theme.textFont
                         font.pixelSize: 13
                         Layout.fillWidth: true
@@ -358,7 +333,7 @@ BarDropdownMenu {
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
                         radius: 13
-                        color: network.active
+                        color: network.connected
                             ? (linkMouse.containsMouse ? Theme.bgItem : Theme.accent)
                             : (linkMouse.containsMouse ? Theme.bgItemHover : "transparent")
 
@@ -371,8 +346,8 @@ BarDropdownMenu {
                         Text {
                             anchors.centerIn: parent
                             visible: !networkDelegate.isConnecting
-                            text: network.active ? "󰌺" : "󰌹"
-                            color: network.active ? Theme.textOnAccent : Theme.fgMuted
+                            text: network.connected ? "󰌺" : "󰌹"
+                            color: network.connected ? Theme.textOnAccent : Theme.fgMuted
                             font.family: Theme.iconFont
                             font.pixelSize: 14
                         }
@@ -432,7 +407,7 @@ BarDropdownMenu {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                NetworkConnection.connectWithPassword(network, passwordInput.text, null)
+                                Network.connectWithPassword(network, passwordInput.text)
                                 networkDelegate.requiresPassword = false
                                 root.activeNetworkItem = null
                             }
@@ -441,16 +416,20 @@ BarDropdownMenu {
                 }
             }
 
+            // Saved or open networks connect directly; a new WPA network asks for
+            // its password here; a new enterprise one (EAP) needs Settings → Advanced
             function toggleConnection() {
                 root.cancelClose()
-                if (network.active) {
-                    Network.disconnectFromNetwork()
+                if (network.connected) {
+                    Network.disconnect(network)
+                } else if (network.known || !Network.isSecure(network)) {
+                    Network.connect(network)
+                } else if (Network.isEnterprise(network)) {
+                    root.requestSettingsOpen()
                 } else {
-                    NetworkConnection.handleConnect(network, () => {
-                        networkDelegate.requiresPassword = true
-                        root.activeNetworkItem = networkDelegate
-                        passwordInput.forceActiveFocus()
-                    })
+                    networkDelegate.requiresPassword = true
+                    root.activeNetworkItem = networkDelegate
+                    passwordInput.forceActiveFocus()
                 }
             }
 

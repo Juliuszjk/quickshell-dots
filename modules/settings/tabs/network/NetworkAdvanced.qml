@@ -35,7 +35,7 @@ Item {
         
         eapPassInput.text = "";
         
-        Services.Nmcli.getAdvancedProfile(activeNetwork.ssid, details => {
+        Services.Network.getAdvancedProfile(activeNetwork.name, details => {
             bssidInput.text = details ? (details.bssid || "") : "";
             ipv4DnsInput.text = details ? (details.ipv4Dns || "") : "";
             eapUserInput.text = details ? (details.eapUser || "") : "";
@@ -43,13 +43,10 @@ Item {
             let secType = "WPA/WPA2 Personal";
             if (details && details.securityType) {
                 secType = details.securityType;
-            } else if (activeNetwork.security) {
-                let secLower = activeNetwork.security.toLowerCase();
-                if (secLower.includes("802.1x") || secLower.includes("enterprise")) {
-                    secType = "WPA/WPA2 Enterprise";
-                } else if (secLower === "none" || secLower === "") {
-                    secType = "None";
-                }
+            } else if (Services.Network.isEnterprise(activeNetwork)) {
+                secType = "WPA/WPA2 Enterprise";
+            } else if (!Services.Network.isSecure(activeNetwork)) {
+                secType = "None";
             }
             
             let secIdx = securityCombo.model.indexOf(secType);
@@ -87,16 +84,15 @@ Item {
             ipv6Method: ipv6MethodCombo.currentText
         };
         
-        Services.Nmcli.applyAdvancedProfile(activeNetwork.ssid, config, res => {
+        Services.Network.applyAdvancedProfile(activeNetwork.name, config, res => {
             if (res && !res.success) {
-                console.warn("Failed to apply advanced network profile:", res.error);
-                // W przyszłości można tu dodać wywołanie powiadomienia o błędzie
+                console.warn("Failed to apply advanced network profile:", res.output);
             }
             advancedRoot.closeRequested();
         });
     }
 
-    // Niestandardowy ComboBox zintegrowany z Theme
+    // ComboBox styled with Theme tokens
     component StyledComboBox : ComboBox {
         id: control
         font.family: Theme.textFont
@@ -181,7 +177,7 @@ Item {
                         Text { text: "SSID:"; color: Theme.fgMuted; font.family: Theme.textFont; font.pixelSize: 14; Layout.preferredWidth: 80 }
                         TextField { 
                             Layout.fillWidth: true; 
-                            text: activeNetwork ? activeNetwork.ssid : ""; 
+                            text: activeNetwork ? activeNetwork.name : ""; 
                             readOnly: true;
                             font.family: Theme.textFont; font.pixelSize: 14; color: Theme.fgMain; padding: 10; 
                             background: Rectangle { color: Theme.bgItem; radius: 6; border.width: 1; border.color: Theme.outline } 

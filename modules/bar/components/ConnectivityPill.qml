@@ -19,8 +19,7 @@ Item {
     readonly property bool btEnabled:   BluetoothService.enabled
     readonly property bool btConnected: BluetoothService.anyConnected
 
-    // Option A: Monitor activeEthernet to trigger Hard Switch
-    readonly property bool hasEthernet: Network.activeEthernet !== null && Network.activeEthernet.connected
+    readonly property bool hasEthernet: Network.hasEthernet
 
     readonly property string networkIcon: {
         if (Network.hotspotActive) return "󰀂"
@@ -28,7 +27,7 @@ Item {
         if (!Network.wifiEnabled) return "󰤭"
         const active = Network.active
         if (!active) return "󰤨"
-        const s = active.strength
+        const s = Network.strengthOf(active)
         if (s > 75) return "󰤨"
         if (s > 50) return "󰤥"
         return "󰤢"
@@ -56,7 +55,7 @@ Item {
     // (skipped while the hotspot runs, since it shares Ethernet over Wi-Fi)
     Connections {
         target: Network
-        function onActiveEthernetChanged() {
+        function onHasEthernetChanged() {
             if (Network.hotspotActive || Network.hotspotBusy) return
             if (root.hasEthernet && Network.wifiEnabled) {
                 Network.enableWifi(false)

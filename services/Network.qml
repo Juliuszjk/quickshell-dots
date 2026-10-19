@@ -3,361 +3,242 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
+
+// Network — single source of truth for Wi-Fi and Ethernet, backed by native
+// Quickshell.Networking (NetworkManager over D-Bus). `networks` holds the native
+// WifiNetwork objects (name, signalStrength 0–1, security, known, connected, state);
+// use the helpers below instead of reading the enums in views.
+// Things the native API doesn't cover stay on nmcli: the hotspot, editing saved
+// profiles (Settings → Advanced) and adding a new profile with options.
+// Views that show the network list call holdScan()/releaseScan(): NetworkManager
+// only reports nearby networks while its scanner is on.
 
 Singleton {
     id: root
 
-    readonly property list<AccessPoint> networks: []
-    readonly property AccessPoint active: networks.find(n => n.active) ?? null
-    property bool wifiEnabled: true
-    readonly property bool scanning: Nmcli.scanning
-    property list<var> ethernetDevices: []
-    readonly property var activeEthernet: ethernetDevices.find(d => d.connected) ?? null
-    property int ethernetDeviceCount: 0
-    property bool ethernetProcessRunning: false
-    property var ethernetDeviceDetails: null
-    property var wirelessDeviceDetails: null
-    property var pendingConnection: null
-    property list<string> savedConnections: []
-    property list<string> savedConnectionSsids: []
+    // ── DEVICES ───────────────────────────────────────────────────────────────
+    readonly property var devices:     Networking.devices.values
+    readonly property var wifiDevice:  devices.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wiredDevice: devices.find(d => d.type === DeviceType.Wired) ?? null
 
-    // Hotspot uses the saved NetworkManager profile "Hotspot" (shared IPv4, ufw rules for the Wi-Fi interface already in place)
+    readonly property bool   wifiEnabled:  Networking.wifiEnabled
+    readonly property bool   hasEthernet:  wiredDevice?.connected ?? false
+    readonly property string ethernetName: wiredDevice?.network?.name || "Ethernet"
+
+    // ── WI-FI NETWORKS ────────────────────────────────────────────────────────
+    readonly property var networks: wifiDevice ? wifiDevice.networks.values.filter(n => n.name.length > 0) : []
+    readonly property var active:   networks.find(n => n.connected) ?? null
+
+    function strengthOf(n)   { return n ? Math.round(n.signalStrength * 100) : 0 }
+    function isConnecting(n) { return n ? n.state === ConnectionState.Connecting : false }
+    function isSecure(n)     { return n ? n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe : false }
+    function isEnterprise(n) {
+        return n ? [WifiSecurityType.Wpa2Eap, WifiSecurityType.WpaEap, WifiSecurityType.Wpa3SuiteB192,
+                    WifiSecurityType.DynamicWep, WifiSecurityType.Leap].includes(n.security) : false
+    }
+    function securityText(n) {
+        if (!n) return ""
+        if (!root.isSecure(n)) return "Open"
+        return WifiSecurityType.toString(n.security)
+    }
+
+    // ── SCANNING ──────────────────────────────────────────────────────────────
+    property var _scanHolders: []
+    // nmcli only requests the scan and returns at once; NetworkManager scans for a few
+    // seconds in the background, so `scanning` stays on for that long
+    readonly property bool scanning: rescanProc.running || scanWindow.running
+
+    function holdScan(holder) {
+        if (!root._scanHolders.includes(holder)) root._scanHolders = [...root._scanHolders, holder]
+    }
+    function releaseScan(holder) { root._scanHolders = root._scanHolders.filter(h => h !== holder) }
+    function rescanWifi() {
+        if (root.scanning) return
+        rescanProc.running = true
+        scanWindow.restart()
+    }
+
+    Timer { id: scanWindow; interval: 4000 }
+
+    Binding {
+        when:     root.wifiDevice !== null
+        target:   root.wifiDevice
+        property: "scannerEnabled"
+        value:    root._scanHolders.length > 0
+    }
+
+    Process {
+        id: rescanProc
+        command: ["nmcli", "device", "wifi", "rescan"]
+    }
+
+    // ── ACTIONS ───────────────────────────────────────────────────────────────
+    function enableWifi(on)            { Networking.wifiEnabled = on }
+    function toggleWifi()              { Networking.wifiEnabled = !Networking.wifiEnabled }
+    function connect(n)                { if (n) n.connect() }
+    function connectWithPassword(n, p) { if (n) n.connectWithPsk(p) }
+    function disconnect(n)             { const t = n ?? root.active; if (t) t.disconnect() }
+    function forget(n)                 { if (n) n.forget() }
+
+    // ── SAVED PROFILES (nmcli) ────────────────────────────────────────────────
+    // Profiles are looked up by SSID, since a profile's name can differ from it.
+    // Answers once both the exit code and the full stdout are in
+    component NmcliCall: Process {
+        id: call
+        property var    callback: null
+        property int    _code:    -1
+        property string _output:  ""
+        property bool   _read:    false
+
+        function _finish() {
+            if (call._code < 0 || !call._read) return
+            if (call.callback) call.callback({ success: call._code === 0, output: call._output })
+            call.destroy()
+        }
+
+        stdout: StdioCollector { onStreamFinished: { call._output = text; call._read = true; call._finish() } }
+        onExited: code => { call._code = code; call._finish() }
+    }
+    Component { id: nmcliCall; NmcliCall {} }
+
+    function run(args, callback) {
+        const proc = nmcliCall.createObject(root, { command: args, callback: callback })
+        proc.running = true
+    }
+
+    // callback(uuid) — "" when no Wi-Fi profile has this SSID
+    function findProfile(ssid, callback) {
+        root.run(["sh", "-c", `nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
+            [ "$type" = 802-11-wireless ] || continue
+            [ "$(nmcli -g 802-11-wireless.ssid connection show "$uuid")" = "$1" ] && echo "$uuid" && break
+        done`, "sh", ssid], r => callback(r.output.trim()))
+    }
+
+    // callback(details or null): bssid, securityType, eapAuth, eapInner, eapUser,
+    // ipv4Method, ipv4Dns, ipv6Method, autoconnect
+    function getAdvancedProfile(ssid, callback) {
+        root.findProfile(ssid, uuid => {
+            if (!uuid) { callback(null); return }
+            root.run(["nmcli", "-t", "connection", "show", uuid], r => {
+                callback(r.success ? root._parseProfile(r.output) : null)
+            })
+        })
+    }
+
+    function _parseProfile(output) {
+        const d = {
+            bssid: "", securityType: "None", eapAuth: "", eapInner: "", eapUser: "",
+            ipv4Method: "auto", ipv4Dns: "", ipv6Method: "auto", autoconnect: true
+        }
+        for (const line of output.trim().split("\n")) {
+            const i = line.indexOf(":")
+            if (i < 0) continue
+            const key   = line.slice(0, i).trim()
+            const value = line.slice(i + 1).trim()
+            if      (key === "802-11-wireless.bssid" && value !== "--") d.bssid = value
+            else if (key === "802-11-wireless-security.key-mgmt") {
+                if (value.includes("wpa-psk"))                             d.securityType = "WPA/WPA2 Personal"
+                else if (value.includes("8021x") || value.includes("wpa-eap")) d.securityType = "WPA/WPA2 Enterprise"
+            }
+            else if (key === "802-1x.eap")                       d.eapAuth    = value
+            else if (key === "802-1x.phase2-auth")               d.eapInner   = value
+            else if (key === "802-1x.identity")                  d.eapUser    = value
+            else if (key === "ipv4.method")                      d.ipv4Method = value
+            else if (key === "ipv4.dns" && value !== "--")       d.ipv4Dns    = value
+            else if (key === "ipv6.method")                      d.ipv6Method = value
+            else if (key === "connection.autoconnect")           d.autoconnect = value === "yes"
+        }
+        return d
+    }
+
+    // Edits the saved profile for `ssid` (or creates one), then brings it up
+    function applyAdvancedProfile(ssid, config, callback) {
+        root.findProfile(ssid, uuid => {
+            const args = uuid
+                ? ["nmcli", "connection", "modify", uuid]
+                : ["nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ifname", Hardware.wifiIface, "ssid", ssid]
+
+            if (config.securityType === "None") {
+                args.push("802-11-wireless-security.key-mgmt", "none")
+            } else if (config.securityType === "WPA/WPA2 Personal") {
+                args.push("802-11-wireless-security.key-mgmt", "wpa-psk")
+                if (config.eapPassword) args.push("802-11-wireless-security.psk", config.eapPassword)
+            } else if (config.securityType === "WPA/WPA2 Enterprise") {
+                args.push("802-11-wireless-security.key-mgmt", "wpa-eap")
+                if (config.eapAuth)     args.push("802-1x.eap", config.eapAuth)
+                if (config.eapInner)    args.push("802-1x.phase2-auth", config.eapInner)
+                if (config.eapUser)     args.push("802-1x.identity", config.eapUser)
+                if (config.eapPassword) args.push("802-1x.password", config.eapPassword)
+            }
+
+            // BSSID lock: an empty value clears it on an existing profile
+            if (config.bssid)  args.push("802-11-wireless.bssid", config.bssid)
+            else if (uuid)     args.push("802-11-wireless.bssid", "")
+
+            args.push("ipv4.method", config.ipv4Method === "Manual" ? "manual" : "auto")
+            if (config.ipv4Dns) args.push("ipv4.dns", config.ipv4Dns)
+            args.push("ipv6.method", config.ipv6Method === "Disabled" ? "ignore" : "auto")
+
+            root.run(args, r => {
+                if (!r.success) { if (callback) callback(r); return }
+                root.run(["nmcli", "connection", "up", uuid || ssid], up => { if (callback) callback(up) })
+            })
+        })
+    }
+
+    // Saved network: only touches autoconnect when it differs, then connects natively
+    function connectSaved(n, autoconnect) {
+        root.getAdvancedProfile(n.name, d => {
+            if (d && d.autoconnect !== autoconnect) {
+                root.findProfile(n.name, uuid => {
+                    root.run(["nmcli", "connection", "modify", uuid, "connection.autoconnect", autoconnect ? "yes" : "no"],
+                             () => n.connect())
+                })
+            } else {
+                n.connect()
+            }
+        })
+    }
+
+    // New network with options: creates the profile, then brings it up
+    function connectNew(n, password, autoconnect) {
+        const args = ["nmcli", "connection", "add", "type", "wifi", "con-name", n.name, "ifname", Hardware.wifiIface,
+                      "ssid", n.name, "connection.autoconnect", autoconnect ? "yes" : "no"]
+        if (password) args.push("wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", password)
+        root.run(args, r => { if (r.success) root.run(["nmcli", "connection", "up", n.name], () => {}) })
+    }
+
+    // ── HOTSPOT ───────────────────────────────────────────────────────────────
+    // Uses the saved NetworkManager profile "Hotspot" (shared IPv4, ufw rules for the
+    // Wi-Fi interface already in place). Active = the Wi-Fi device runs in AP mode.
     readonly property string hotspotConnection: "Hotspot"
-    property bool hotspotActive: false
-    property bool hotspotBusy: false
+    readonly property bool   hotspotActive:     wifiDevice?.mode === WifiDeviceMode.AccessPoint
+    readonly property bool   hotspotBusy:       hotspotToggleProc.running
     property string hotspotSsid: ""
-    readonly property bool hotspotAvailable: hotspotSsid.length > 0
+    readonly property bool   hotspotAvailable:  hotspotSsid.length > 0
     // [{ mac, ip, hostname, signal, connectedTime, rxBytes, txBytes, rxRate, txRate }]
     property var hotspotClients: []
     property var _hotspotPrevSample: ({})
 
-    signal connectionFailed(string ssid)
+    onHotspotActiveChanged: if (!hotspotActive) hotspotClients = []
 
-    function enableWifi(enabled: bool): void {
-        Nmcli.enableWifi(enabled, result => {
-            if (result.success) {
-                root.getWifiStatus();
-                Nmcli.getNetworks(() => {
-                    syncNetworksFromNmcli();
-                });
-            }
-        });
-    }
-
-    function toggleWifi(): void {
-        Nmcli.toggleWifi(result => {
-            if (result.success) {
-                root.getWifiStatus();
-                Nmcli.getNetworks(() => {
-                    syncNetworksFromNmcli();
-                });
-            }
-        });
-    }
-
-    function rescanWifi(): void {
-        Nmcli.rescanWifi();
-    }
-
-    function connectToNetwork(ssid: string, password: string, bssid: string, callback: var): void {
-        if (callback) {
-            const hasBssid = bssid !== undefined && bssid !== null && bssid.length > 0;
-            root.pendingConnection = {
-                ssid: ssid,
-                bssid: hasBssid ? bssid : "",
-                callback: callback
-            };
-        }
-
-        Nmcli.connectToNetwork(ssid, password, bssid, result => {
-            if (result && result.success) {
-                if (callback) callback(result);
-                root.pendingConnection = null;
-            } else if (result && result.needsPassword) {
-                if (callback) callback(result);
-            } else {
-                if (result && result.error) {
-                    root.connectionFailed(ssid);
-                }
-                if (callback) callback(result);
-                root.pendingConnection = null;
-            }
-        });
-    }
-
-    function connectToNetworkWithPasswordCheck(ssid: string, isSecure: bool, callback: var, bssid: string): void {
-        const hasBssid = bssid !== undefined && bssid !== null && bssid.length > 0;
-        root.pendingConnection = {
-            ssid: ssid,
-            bssid: hasBssid ? bssid : "",
-            callback: callback
-        };
-        Nmcli.connectToNetworkWithPasswordCheck(ssid, isSecure, result => {
-            if (result && result.success) {
-                if (callback) callback(result);
-                root.pendingConnection = null;
-            } else if (result && result.needsPassword) {
-                if (callback) callback(result);
-            } else {
-                if (result && result.error) {
-                    root.connectionFailed(ssid);
-                }
-                if (callback) callback(result);
-                root.pendingConnection = null;
-            }
-        }, bssid);
-    }
-
-    function disconnectFromNetwork(): void {
-        Nmcli.disconnectFromNetwork();
-        Qt.callLater(() => {
-            Nmcli.getNetworks(() => {
-                syncNetworksFromNmcli();
-            });
-        }, 500);
-    }
-
-    function forgetNetwork(ssid: string): void {
-        Nmcli.forgetNetwork(ssid, result => {
-            if (result.success) {
-                Qt.callLater(() => {
-                    Nmcli.getNetworks(() => {
-                        syncNetworksFromNmcli();
-                    });
-                }, 500);
-            }
-        });
-    }
-
-    function syncNetworksFromNmcli(): void {
-        const rNetworks = root.networks;
-        const nNetworks = Nmcli.networks;
-
-        const existingMap = new Map();
-        for (const rn of rNetworks) {
-            const key = `${rn.frequency}:${rn.ssid}:${rn.bssid}`;
-            existingMap.set(key, rn);
-        }
-
-        const newMap = new Map();
-        for (const nn of nNetworks) {
-            const key = `${nn.frequency}:${nn.ssid}:${nn.bssid}`;
-            newMap.set(key, nn);
-        }
-
-        for (const [key, network] of existingMap) {
-            if (!newMap.has(key)) {
-                const index = rNetworks.indexOf(network);
-                if (index >= 0) {
-                    rNetworks.splice(index, 1);
-                    network.destroy();
-                }
-            }
-        }
-
-        for (const [key, nNetwork] of newMap) {
-            const existing = existingMap.get(key);
-            if (existing) {
-                existing.lastIpcObject = nNetwork.lastIpcObject;
-            } else {
-                rNetworks.push(apComp.createObject(root, {
-                    lastIpcObject: nNetwork.lastIpcObject
-                }));
-            }
-        }
-    }
-
-    function hasSavedProfile(ssid: string): bool {
-        return Nmcli.hasSavedProfile(ssid);
-    }
-
-    function getWifiStatus(): void {
-        Nmcli.getWifiStatus(enabled => {
-            root.wifiEnabled = enabled;
-        });
-    }
-
-    function getHotspotStatus(): void {
-        hotspotStatusProc.running = true;
-    }
-
-    function setHotspot(enabled: bool): void {
-        if (root.hotspotBusy) return;
-        root.hotspotBusy = true;
+    function setHotspot(enabled) {
+        if (root.hotspotBusy) return
         hotspotToggleProc.command = enabled
             ? ["sh", "-c", `nmcli radio wifi on && sleep 2 && nmcli connection up '${root.hotspotConnection}'`]
-            : ["nmcli", "connection", "down", root.hotspotConnection];
-        hotspotToggleProc.running = true;
+            : ["nmcli", "connection", "down", root.hotspotConnection]
+        hotspotToggleProc.running = true
     }
 
-    function toggleHotspot(): void {
-        setHotspot(!root.hotspotActive);
-    }
+    function toggleHotspot() { setHotspot(!root.hotspotActive) }
 
-    function parseHotspotClients(text: string): var {
-        const [stationText, neighText, leaseText] = text.split("---SEP---");
-        const ips = {};
-        for (const line of (neighText || "").split("\n")) {
-            const m = line.match(/^(\S+) lladdr (\S+)/);
-            if (m) ips[m[2].toLowerCase()] = m[1];
-        }
-        // Latest DHCPACK per MAC wins: "DHCPACK(wlan0) <ip> <mac> [hostname]"
-        const names = {};
-        for (const line of (leaseText || "").split("\n")) {
-            const m = line.match(/DHCPACK\(\S+\) (\S+) (\S+)(?: (\S+))?/);
-            if (m) {
-                names[m[2].toLowerCase()] = m[3] || "";
-                if (!ips[m[2].toLowerCase()]) ips[m[2].toLowerCase()] = m[1];
-            }
-        }
-        const clients = [];
-        let cur = null;
-        for (const line of (stationText || "").split("\n")) {
-            const st = line.match(/^Station (\S+)/);
-            if (st) {
-                cur = { mac: st[1].toLowerCase(), signal: 0, connectedTime: 0, rxBytes: 0, txBytes: 0 };
-                clients.push(cur);
-                continue;
-            }
-            if (!cur) continue;
-            const kv = line.trim().match(/^([a-z ]+):\s+(-?\d+)/);
-            if (!kv) continue;
-            if (kv[1] === "signal") cur.signal = parseInt(kv[2]);
-            else if (kv[1] === "connected time") cur.connectedTime = parseInt(kv[2]);
-            else if (kv[1] === "rx bytes") cur.rxBytes = parseInt(kv[2]);
-            else if (kv[1] === "tx bytes") cur.txBytes = parseInt(kv[2]);
-        }
-        for (const c of clients) {
-            c.ip = ips[c.mac] || "";
-            c.hostname = names[c.mac] || "";
-        }
-        return clients.sort((a, b) => a.connectedTime - b.connectedTime);
-    }
-
-    function formatBytes(bytes: real): string {
-        const units = ["B", "KB", "MB", "GB", "TB"];
-        let i = 0;
-        while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
-        return `${bytes.toFixed(i > 1 ? 1 : 0)} ${units[i]}`;
-    }
-
-    function formatDuration(seconds: int): string {
-        const h = Math.floor(seconds / 3600);
-        const m = Math.floor((seconds % 3600) / 60);
-        if (h > 0) return `${h}h ${m}m`;
-        if (m > 0) return `${m}m`;
-        return `${seconds}s`;
-    }
-
-    function getEthernetDevices(): void {
-        root.ethernetProcessRunning = true;
-        Nmcli.getEthernetInterfaces(interfaces => {
-            root.ethernetDevices = Nmcli.ethernetDevices;
-            root.ethernetDeviceCount = Nmcli.ethernetDevices.length;
-            root.ethernetProcessRunning = false;
-        });
-    }
-
-    function connectEthernet(connectionName: string, interfaceName: string): void {
-        Nmcli.connectEthernet(connectionName, interfaceName, result => {
-            if (result.success) {
-                getEthernetDevices();
-                Qt.callLater(() => {
-                    const activeDevice = root.ethernetDevices.find(function (d) {
-                        return d.connected;
-                    });
-                    if (activeDevice && activeDevice.interface) {
-                        updateEthernetDeviceDetails(activeDevice.interface);
-                    }
-                }, 1000);
-            }
-        });
-    }
-
-    function disconnectEthernet(connectionName: string): void {
-        Nmcli.disconnectEthernet(connectionName, result => {
-            if (result.success) {
-                getEthernetDevices();
-                Qt.callLater(() => {
-                    root.ethernetDeviceDetails = null;
-                });
-            }
-        });
-    }
-
-    function updateEthernetDeviceDetails(interfaceName: string): void {
-        Nmcli.getEthernetDeviceDetails(interfaceName, details => {
-            root.ethernetDeviceDetails = details;
-        });
-    }
-
-    function updateWirelessDeviceDetails(): void {
-        Nmcli.getWirelessDeviceDetails("", details => {
-            root.wirelessDeviceDetails = details;
-        });
-    }
-
-    function cidrToSubnetMask(cidr: string): string {
-        const cidrNum = parseInt(cidr);
-        if (isNaN(cidrNum) || cidrNum < 0 || cidrNum > 32) return "";
-        const mask = (0xffffffff << (32 - cidrNum)) >>> 0;
-        const octets = [(mask >>> 24) & 0xff, (mask >>> 16) & 0xff, (mask >>> 8) & 0xff, mask & 0xff];
-        return octets.join(".");
-    }
-
-    Component.onCompleted: {
-        Qt.callLater(() => {
-            getEthernetDevices();
-        });
-        Nmcli.loadSavedConnections(() => {
-            root.savedConnections = Nmcli.savedConnections;
-            root.savedConnectionSsids = Nmcli.savedConnectionSsids;
-        });
-        Nmcli.getWifiStatus(enabled => {
-            root.wifiEnabled = enabled;
-        });
-        getHotspotStatus();
-        Qt.callLater(() => {
-            syncNetworksFromNmcli();
-        }, 100);
-    }
-
-    Connections {
-        function onSavedConnectionsChanged() {
-            root.savedConnections = Nmcli.savedConnections;
-        }
-        function onSavedConnectionSsidsChanged() {
-            root.savedConnectionSsids = Nmcli.savedConnectionSsids;
-        }
-        target: Nmcli
-    }
-
-    Timer {
-        id: monitorDebounce
-        interval: 200
-        onTriggered: {
-            Nmcli.getNetworks(() => {
-                syncNetworksFromNmcli();
-            });
-            getEthernetDevices();
-            getHotspotStatus();
-            getWifiStatus();
-        }
-    }
+    Process { id: hotspotToggleProc }
 
     Process {
-        id: hotspotStatusProc
-        // First line: hotspot SSID (empty if profile missing), then active connection names
-        command: ["sh", "-c", `nmcli -g 802-11-wireless.ssid connection show '${root.hotspotConnection}' 2>/dev/null | head -1; echo; nmcli -t -f NAME connection show --active`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.split("\n");
-                root.hotspotSsid = lines[0].trim();
-                if (!hotspotToggleProc.running) root.hotspotBusy = false;
-                root.hotspotActive = lines.slice(1).includes(root.hotspotConnection);
-                if (!root.hotspotActive) root.hotspotClients = [];
-            }
-        }
+        running: true
+        command: ["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", root.hotspotConnection]
+        stdout: StdioCollector { onStreamFinished: root.hotspotSsid = text.split("\n")[0].trim() }
     }
 
     Timer {
@@ -375,55 +256,79 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!root.hotspotActive) {
-                    root.hotspotClients = [];
-                    return;
+                    root.hotspotClients = []
+                    return
                 }
                 // Bytes/s from the delta against the previous poll
-                const now = Date.now();
-                const clients = root.parseHotspotClients(text);
-                const sample = {};
+                const now = Date.now()
+                const clients = root.parseHotspotClients(text)
+                const sample = {}
                 for (const c of clients) {
-                    const prev = root._hotspotPrevSample[c.mac];
-                    const dt = prev ? (now - prev.time) / 1000 : 0;
-                    c.rxRate = dt > 0 ? Math.max(0, (c.rxBytes - prev.rxBytes) / dt) : 0;
-                    c.txRate = dt > 0 ? Math.max(0, (c.txBytes - prev.txBytes) / dt) : 0;
-                    sample[c.mac] = { time: now, rxBytes: c.rxBytes, txBytes: c.txBytes };
+                    const prev = root._hotspotPrevSample[c.mac]
+                    const dt = prev ? (now - prev.time) / 1000 : 0
+                    c.rxRate = dt > 0 ? Math.max(0, (c.rxBytes - prev.rxBytes) / dt) : 0
+                    c.txRate = dt > 0 ? Math.max(0, (c.txBytes - prev.txBytes) / dt) : 0
+                    sample[c.mac] = { time: now, rxBytes: c.rxBytes, txBytes: c.txBytes }
                 }
-                root._hotspotPrevSample = sample;
-                root.hotspotClients = clients;
+                root._hotspotPrevSample = sample
+                root.hotspotClients = clients
             }
         }
     }
 
-    Process {
-        id: hotspotToggleProc
-        onExited: {
-            root.getWifiStatus();
-            root.getHotspotStatus();
+    function parseHotspotClients(text) {
+        const [stationText, neighText, leaseText] = text.split("---SEP---")
+        const ips = {}
+        for (const line of (neighText || "").split("\n")) {
+            const m = line.match(/^(\S+) lladdr (\S+)/)
+            if (m) ips[m[2].toLowerCase()] = m[1]
         }
-    }
-
-    Process {
-        running: true
-        command: ["nmcli", "m"]
-        stdout: SplitParser {
-            onRead: monitorDebounce.start()
+        // Latest DHCPACK per MAC wins: "DHCPACK(<iface>) <ip> <mac> [hostname]"
+        const names = {}
+        for (const line of (leaseText || "").split("\n")) {
+            const m = line.match(/DHCPACK\(\S+\) (\S+) (\S+)(?: (\S+))?/)
+            if (m) {
+                names[m[2].toLowerCase()] = m[3] || ""
+                if (!ips[m[2].toLowerCase()]) ips[m[2].toLowerCase()] = m[1]
+            }
         }
+        const clients = []
+        let cur = null
+        for (const line of (stationText || "").split("\n")) {
+            const st = line.match(/^Station (\S+)/)
+            if (st) {
+                cur = { mac: st[1].toLowerCase(), signal: 0, connectedTime: 0, rxBytes: 0, txBytes: 0 }
+                clients.push(cur)
+                continue
+            }
+            if (!cur) continue
+            const kv = line.trim().match(/^([a-z ]+):\s+(-?\d+)/)
+            if (!kv) continue
+            if (kv[1] === "signal") cur.signal = parseInt(kv[2])
+            else if (kv[1] === "connected time") cur.connectedTime = parseInt(kv[2])
+            else if (kv[1] === "rx bytes") cur.rxBytes = parseInt(kv[2])
+            else if (kv[1] === "tx bytes") cur.txBytes = parseInt(kv[2])
+        }
+        for (const c of clients) {
+            c.ip = ips[c.mac] || ""
+            c.hostname = names[c.mac] || ""
+        }
+        return clients.sort((a, b) => a.connectedTime - b.connectedTime)
     }
 
-    Component {
-        id: apComp
-        AccessPoint {}
+    // ── FORMATTING ────────────────────────────────────────────────────────────
+    function formatBytes(bytes) {
+        const units = ["B", "KB", "MB", "GB", "TB"]
+        let i = 0
+        while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++ }
+        return `${bytes.toFixed(i > 1 ? 1 : 0)} ${units[i]}`
     }
 
-    component AccessPoint: QtObject {
-        required property var lastIpcObject
-        readonly property string ssid: lastIpcObject.ssid
-        readonly property string bssid: lastIpcObject.bssid
-        readonly property int strength: lastIpcObject.strength
-        readonly property int frequency: lastIpcObject.frequency
-        readonly property bool active: lastIpcObject.active
-        readonly property string security: lastIpcObject.security
-        readonly property bool isSecure: security.length > 0
+    function formatDuration(seconds) {
+        const h = Math.floor(seconds / 3600)
+        const m = Math.floor((seconds % 3600) / 60)
+        if (h > 0) return `${h}h ${m}m`
+        if (m > 0) return `${m}m`
+        return `${seconds}s`
     }
 }

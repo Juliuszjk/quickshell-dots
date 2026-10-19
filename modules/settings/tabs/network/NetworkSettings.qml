@@ -12,12 +12,19 @@ Item {
     property string netPassword: ""
     property bool optAutoConnect: true
 
+    // A saved network shows its real autoconnect setting, a new one defaults to on
     Connections {
         target: basicSettingsRoot
         function onActiveNetworkChanged() {
             netPassword = ""
             basicPassInput.text = ""
-            optAutoConnect = true 
+            optAutoConnect = true
+            const net = activeNetwork
+            if (net && net.known) {
+                Services.Network.getAdvancedProfile(net.name, d => {
+                    if (d && activeNetwork === net) optAutoConnect = d.autoconnect
+                })
+            }
         }
     }
 
@@ -28,7 +35,7 @@ Item {
         // PASSWORD FIELD
         TextField {
             id: basicPassInput
-            visible: activeNetwork && activeNetwork.security !== "" && !Services.Network.hasSavedProfile(activeNetwork.ssid)
+            visible: activeNetwork && Services.Network.isSecure(activeNetwork) && !Services.Network.isEnterprise(activeNetwork) && !activeNetwork.known
             Layout.fillWidth: true
             placeholderText: "Password"
             echoMode: TextInput.Password
@@ -96,12 +103,12 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             height: 45; radius: 8
-            color: activeNetwork && activeNetwork.active ? Theme.bgItem : Theme.accent
+            color: activeNetwork && activeNetwork.connected ? Theme.bgItem : Theme.accent
             
             Text {
                 anchors.centerIn: parent
-                text: (activeNetwork && activeNetwork.active) ? "Disconnect" : "Connect"
-                color: activeNetwork && activeNetwork.active ? Theme.fgMain : Theme.fgOnAccent
+                text: (activeNetwork && activeNetwork.connected) ? "Disconnect" : "Connect"
+                color: activeNetwork && activeNetwork.connected ? Theme.fgMain : Theme.fgOnAccent
                 font.family: Theme.textFont; font.pixelSize: 16; font.bold: true
                 elide: Text.ElideRight
             }
@@ -115,7 +122,7 @@ Item {
 
         // FORGET BUTTON
         Rectangle {
-            visible: activeNetwork && Services.Network.hasSavedProfile(activeNetwork.ssid)
+            visible: activeNetwork && activeNetwork.known
             Layout.fillWidth: true
             height: 45; radius: 8
             color: removeMouse.containsMouse ? Theme.accentRed : "transparent"
@@ -150,7 +157,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: if (activeNetwork) Services.Network.forgetNetwork(activeNetwork.ssid)
+                onClicked: if (activeNetwork) Services.Network.forget(activeNetwork)
             }
         }
 
@@ -159,43 +166,18 @@ Item {
 
     function connectAction() {
         if (!activeNetwork) return
-        if (activeNetwork.active) {
-            Services.Network.disconnectFromNetwork()
+        if (activeNetwork.connected) {
+            Services.Network.disconnect(activeNetwork)
             return
         }
 
-        let isEnterprise = activeNetwork.security && (activeNetwork.security.toLowerCase().includes("802.1x") || activeNetwork.security.toLowerCase().includes("enterprise"))
-        if (isEnterprise && !Services.Network.hasSavedProfile(activeNetwork.ssid)) {
+        // A new enterprise (EAP) network needs identity settings first
+        if (Services.Network.isEnterprise(activeNetwork) && !activeNetwork.known) {
             basicSettingsRoot.openAdvancedRequested()
             return
         }
 
-        if (typeof Services.Network.pendingConnection !== "undefined") {
-            Services.Network.pendingConnection = activeNetwork
-        }
-
-        let action = Services.Network.hasSavedProfile(activeNetwork.ssid) ? "modify" : "add"
-        let args = [
-            "connection", action, 
-            (action === "modify" ? activeNetwork.ssid : "type"), (action === "modify" ? "connection.autoconnect" : "wifi"),
-            (action === "modify" ? (optAutoConnect ? "yes" : "no") : "con-name")
-        ]
-        
-        if (action === "add") {
-            args.push(activeNetwork.ssid, "ifname", Services.Hardware.wifiIface, "ssid", activeNetwork.ssid, "connection.autoconnect", optAutoConnect ? "yes" : "no")
-        }
-
-        if (netPassword !== "") {
-            args.push("wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", netPassword)
-        }
-        
-        Services.Nmcli.executeCommand(args, res => {
-            Services.Nmcli.executeCommand(["connection", "up", activeNetwork.ssid], r => {
-                if (typeof Services.Network.pendingConnection !== "undefined") {
-                    Services.Network.pendingConnection = null
-                }
-                Services.Network.rescanWifi()
-            })
-        })
+        if (activeNetwork.known) Services.Network.connectSaved(activeNetwork, optAutoConnect)
+        else                     Services.Network.connectNew(activeNetwork, netPassword, optAutoConnect)
     }
 }
