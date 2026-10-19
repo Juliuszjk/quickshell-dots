@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // Item — single notification row inside the notification center.
 
@@ -10,8 +11,8 @@ Rectangle {
 
     property int notifIndex: 0
 
-    property var d: NotificationService.historyModel.count > notifIndex
-        ? NotificationService.historyModel.get(notifIndex)
+    property var d: Svc.NotificationService.historyModel.count > notifIndex
+        ? Svc.NotificationService.historyModel.get(notifIndex)
         : null
 
     signal dismissRequested()
@@ -66,7 +67,7 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 visible:        !img.visible
-                text:           root.d ? NotificationService.appIconGlyph(root.d.app) : "󰋽"
+                text:           root.d ? Svc.NotificationService.appIconGlyph(root.d.app) : "󰋽"
                 font.family:    Theme.iconFont
                 font.pixelSize: 16
                 color:          (root.d && root.d.urgency === 2) ? Theme.accentRed : Theme.accent
@@ -80,8 +81,8 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: root.d ? NotificationService.timeAgo(root.d.timeMs) : ""
-                    property int _r: NotificationService.timeRefresh
+                    text: root.d ? Svc.NotificationService.timeAgo(root.d.timeMs) : ""
+                    property int _r: Svc.NotificationService.timeRefresh
                     font.family:    Theme.textFont
                     font.pixelSize: 9
                     color:          Theme.fgMuted
@@ -204,6 +205,6 @@ Rectangle {
         interval:  1200
         repeat:    false
         running:   root.visible && root.d && !root.d.read
-        onTriggered: if (root.d) NotificationService.markRead(root.d.notifId)
+        onTriggered: if (root.d) Svc.NotificationService.markRead(root.d.notifId)
     }
 }

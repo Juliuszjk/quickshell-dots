@@ -1,5 +1,6 @@
 import QtQuick
 import ".."
+import "../../../services" as Svc
 
 // Content — popup stack list bound to NotificationService.popupModel.
 
@@ -17,7 +18,7 @@ Item {
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 8 }
 
         height:                  contentHeight
-        model:                   NotificationService.popupModel
+        model:                   Svc.NotificationService.popupModel
         spacing:                 6
         verticalLayoutDirection: ListView.TopToBottom
         interactive:             false

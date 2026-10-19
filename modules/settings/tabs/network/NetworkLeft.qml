@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/controls"
-import "../../../../services" as Services
+import "../../../../services" as Svc
 import "../../../../components/widgets"
 
 ColumnLayout {
@@ -13,13 +13,13 @@ ColumnLayout {
     spacing: 25
     Layout.alignment: Qt.AlignTop
 
-    property var savedNetworks: Services.Network.networks.filter(n => n.known)
-    property var availableNetworks: Services.Network.networks.filter(n => !n.known)
+    property var savedNetworks: Svc.Network.networks.filter(n => n.known)
+    property var availableNetworks: Svc.Network.networks.filter(n => !n.known)
 
     // Keep NetworkManager scanning while the tab is shown
-    onVisibleChanged: visible ? Services.Network.holdScan(leftRoot) : Services.Network.releaseScan(leftRoot)
-    Component.onCompleted: if (visible) Services.Network.holdScan(leftRoot)
-    Component.onDestruction: Services.Network.releaseScan(leftRoot)
+    onVisibleChanged: visible ? Svc.Network.holdScan(leftRoot) : Svc.Network.releaseScan(leftRoot)
+    Component.onCompleted: if (visible) Svc.Network.holdScan(leftRoot)
+    Component.onDestruction: Svc.Network.releaseScan(leftRoot)
 
     function getWifiIcon(strength) {
         if (strength >= 80) return "󰤨"
@@ -46,8 +46,8 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: Services.Network.hotspotActive ? `Hotspot active · ${Services.Network.hotspotSsid}`
-                    : (Services.Network.wifiEnabled ? "Scanning for networks..." : "Wi-Fi is disabled")
+                text: Svc.Network.hotspotActive ? `Hotspot active · ${Svc.Network.hotspotSsid}`
+                    : (Svc.Network.wifiEnabled ? "Scanning for networks..." : "Wi-Fi is disabled")
                 color: Theme.fgMuted
                 font.family: Theme.textFont
                 font.pixelSize: 14
@@ -57,18 +57,18 @@ ColumnLayout {
         Rectangle {
             width: 40; height: 40; radius: 8
             color: scanMouse.containsMouse ? Theme.bgItemHover : "transparent"
-            visible: Services.Network.wifiEnabled
+            visible: Svc.Network.wifiEnabled
             
             Text {
                 anchors.centerIn: parent
                 text: "󰑖"
                 font.family: Theme.iconFont
                 font.pixelSize: 20
-                color: Services.Network.scanning ? Theme.accent : Theme.fgMain
+                color: Svc.Network.scanning ? Theme.accent : Theme.fgMain
                 RotationAnimation on rotation {
                     loops: Animation.Infinite
                     from: 0; to: 360; duration: 1000
-                    running: Services.Network.scanning
+                    running: Svc.Network.scanning
                 }
             }
             MouseArea {
@@ -76,13 +76,13 @@ ColumnLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Services.Network.rescanWifi()
+                onClicked: Svc.Network.rescanWifi()
             }
         }
 
         Toggle {
-            checked: Services.Network.wifiEnabled
-            onToggled: Services.Network.toggleWifi()
+            checked: Svc.Network.wifiEnabled
+            onToggled: Svc.Network.toggleWifi()
         }
     }
 
@@ -104,7 +104,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                visible: savedNetworks.length > 0 && Services.Network.wifiEnabled
+                visible: savedNetworks.length > 0 && Svc.Network.wifiEnabled
 
                 SectionHeader {
                     text: "Known Networks"
@@ -119,7 +119,7 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                visible: availableNetworks.length > 0 && Services.Network.wifiEnabled
+                visible: availableNetworks.length > 0 && Svc.Network.wifiEnabled
 
                 SectionHeader {
                     text: "Available Networks"
@@ -138,7 +138,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.rightMargin: 10
         spacing: 10
-        visible: Services.Network.hotspotActive
+        visible: Svc.Network.hotspotActive
 
         Separator {}
 
@@ -152,7 +152,7 @@ ColumnLayout {
             }
 
             Text {
-                text: Services.Network.hotspotClients.length
+                text: Svc.Network.hotspotClients.length
                 color: Theme.accent
                 font.family: Theme.textFont
                 font.pixelSize: 18
@@ -161,7 +161,7 @@ ColumnLayout {
         }
 
         Text {
-            visible: Services.Network.hotspotClients.length === 0
+            visible: Svc.Network.hotspotClients.length === 0
             text: "No devices connected"
             color: Theme.fgMuted
             font.family: Theme.textFont
@@ -169,7 +169,7 @@ ColumnLayout {
         }
 
         Repeater {
-            model: Services.Network.hotspotClients
+            model: Svc.Network.hotspotClients
 
             delegate: Rectangle {
                 required property var modelData
@@ -207,7 +207,7 @@ ColumnLayout {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: `${modelData.ip || modelData.mac} · ${Services.Network.formatDuration(modelData.connectedTime)} · ${modelData.signal} dBm`
+                            text: `${modelData.ip || modelData.mac} · ${Svc.Network.formatDuration(modelData.connectedTime)} · ${modelData.signal} dBm`
                             color: Theme.fgMuted
                             font.family: Theme.textFont
                             font.pixelSize: 12
@@ -217,8 +217,8 @@ ColumnLayout {
 
                     // From the AP's view: tx = sent to the device (its download), rx = its upload
                     Text {
-                        text: `↓ ${Services.Network.formatBytes(modelData.txBytes)} · ${Services.Network.formatBytes(modelData.txRate)}/s`
-                            + `\n↑ ${Services.Network.formatBytes(modelData.rxBytes)} · ${Services.Network.formatBytes(modelData.rxRate)}/s`
+                        text: `↓ ${Svc.Network.formatBytes(modelData.txBytes)} · ${Svc.Network.formatBytes(modelData.txRate)}/s`
+                            + `\n↑ ${Svc.Network.formatBytes(modelData.rxBytes)} · ${Svc.Network.formatBytes(modelData.rxRate)}/s`
                         color: Theme.fgMuted
                         font.family: Theme.textFont
                         font.pixelSize: 12
@@ -247,7 +247,7 @@ ColumnLayout {
             height: 60; radius: 10
             
             readonly property bool isSelected: rootTab.activeNetwork === modelData
-            readonly property bool isConnecting: Services.Network.isConnecting(modelData)
+            readonly property bool isConnecting: Svc.Network.isConnecting(modelData)
             
             color: isSelected ? Theme.bgItem : (netMouse.containsMouse ? Theme.bgItemHover : "transparent")
             border.width: isSelected ? 1 : 0
@@ -260,7 +260,7 @@ ColumnLayout {
                 spacing: 15
 
                 Text {
-                    text: getWifiIcon(Services.Network.strengthOf(modelData))
+                    text: getWifiIcon(Svc.Network.strengthOf(modelData))
                     color: modelData.connected ? Theme.accent : Theme.fgMuted
                     font.family: Theme.iconFont
                     font.pixelSize: 24
@@ -285,7 +285,7 @@ ColumnLayout {
                             if (isConnecting) return "Connecting..."
                             if (modelData.connected) return "Connected"
                             if (modelData.known) return "Saved"
-                            return Services.Network.securityText(modelData)
+                            return Svc.Network.securityText(modelData)
                         }
                         color: isConnecting ? Theme.accent : Theme.fgMuted
                         font.family: Theme.textFont
@@ -310,7 +310,7 @@ ColumnLayout {
 
                 // Lock Icon
                 Text {
-                    visible: Services.Network.isSecure(modelData) && !modelData.known && !isConnecting
+                    visible: Svc.Network.isSecure(modelData) && !modelData.known && !isConnecting
                     text: "󰌾"
                     color: Theme.fgMuted
                     font.family: Theme.iconFont

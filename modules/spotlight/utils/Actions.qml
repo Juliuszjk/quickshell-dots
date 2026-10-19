@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import "../../../services" as Services
+import "../../../services" as Svc
 
 // Actions — runs the selected Spotlight result: copy, restore from clipboard
 // history, focus a window, launch an app, kill a process, power actions…
@@ -60,7 +60,7 @@ Item {
             break
 
         case "power":
-            Services.PowerActions.run(item.action)
+            Svc.PowerActions.run(item.action)
             spotlight._hide()
             break
 

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
-import "../../../../services" as Services
+import "../../../../services" as Svc
 
 Item {
     id: advancedRoot
@@ -35,7 +35,7 @@ Item {
         
         eapPassInput.text = "";
         
-        Services.Network.getAdvancedProfile(activeNetwork.name, details => {
+        Svc.Network.getAdvancedProfile(activeNetwork.name, details => {
             bssidInput.text = details ? (details.bssid || "") : "";
             ipv4DnsInput.text = details ? (details.ipv4Dns || "") : "";
             eapUserInput.text = details ? (details.eapUser || "") : "";
@@ -43,9 +43,9 @@ Item {
             let secType = "WPA/WPA2 Personal";
             if (details && details.securityType) {
                 secType = details.securityType;
-            } else if (Services.Network.isEnterprise(activeNetwork)) {
+            } else if (Svc.Network.isEnterprise(activeNetwork)) {
                 secType = "WPA/WPA2 Enterprise";
-            } else if (!Services.Network.isSecure(activeNetwork)) {
+            } else if (!Svc.Network.isSecure(activeNetwork)) {
                 secType = "None";
             }
             
@@ -84,7 +84,7 @@ Item {
             ipv6Method: ipv6MethodCombo.currentText
         };
         
-        Services.Network.applyAdvancedProfile(activeNetwork.name, config, res => {
+        Svc.Network.applyAdvancedProfile(activeNetwork.name, config, res => {
             if (res && !res.success) {
                 console.warn("Failed to apply advanced network profile:", res.output);
             }

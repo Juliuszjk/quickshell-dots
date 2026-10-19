@@ -5,7 +5,7 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import "../../../../theme.js" as Theme
-import "../../../../services"
+import "../../../../services" as Svc
 
 GridLayout {
     id: profileRoot
@@ -18,12 +18,12 @@ GridLayout {
     rowSpacing: 24
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property string avatarPath: AvatarState.avatarPath
+    readonly property string avatarPath: Svc.AvatarState.avatarPath
     readonly property int    avatarSize: 240
     readonly property real   scrollStep: 0.08
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property string tempSource: AvatarState.avatarUrl
+    property string tempSource: Svc.AvatarState.avatarUrl
     property real   zoomFactor: 1.0
     property bool   editing:    false
 
@@ -81,7 +81,7 @@ GridLayout {
 
                 Image {
                     id: imgSource
-                    source: profileRoot.editing ? profileRoot.tempSource : AvatarState.avatarUrl
+                    source: profileRoot.editing ? profileRoot.tempSource : Svc.AvatarState.avatarUrl
 
                     property real imgRatio: (sourceSize.width > 0 && sourceSize.height > 0)
                                             ? sourceSize.width / sourceSize.height : 1
@@ -190,7 +190,7 @@ GridLayout {
                 onClicked: {
                     grabTarget.grabToImage(function(result) {
                         result.saveToFile(profileRoot.avatarPath)
-                        AvatarState.refreshAvatar()
+                        Svc.AvatarState.refreshAvatar()
                         profileRoot.editing = false
                         profileRoot.zoomFactor = 1.0
                     })
@@ -204,7 +204,7 @@ GridLayout {
             Layout.alignment: profileRoot.isCompact ? Qt.AlignHCenter : Qt.AlignLeft
             width: 140; height: 40
             radius: Theme.radiusInner
-            color: TitleState.useAccentColor ? Theme.accent : "transparent"
+            color: Svc.TitleState.useAccentColor ? Theme.accent : "transparent"
             border.color: Theme.accent
             border.width: 2
 
@@ -218,13 +218,13 @@ GridLayout {
                     text: "󰆊"
                     font.family: Theme.iconFont
                     font.pixelSize: 16
-                    color: TitleState.useAccentColor ? Theme.fgOnAccent : Theme.accent
+                    color: Svc.TitleState.useAccentColor ? Theme.fgOnAccent : Theme.accent
                     Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
                 Text {
-                    text: TitleState.useAccentColor ? "Accent" : "BG Color"
-                    color: TitleState.useAccentColor ? Theme.fgOnAccent : Theme.accent
+                    text: Svc.TitleState.useAccentColor ? "Accent" : "BG Color"
+                    color: Svc.TitleState.useAccentColor ? Theme.fgOnAccent : Theme.accent
                     font.family: Theme.textFont
                     font.pixelSize: 14
                     font.bold: true
@@ -235,7 +235,7 @@ GridLayout {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: TitleState.toggle()
+                onClicked: Svc.TitleState.toggle()
             }
         }
     }

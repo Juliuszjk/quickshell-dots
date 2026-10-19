@@ -1,14 +1,20 @@
 module Components
 Card 1.0 containers/Card.qml
+ButtonBase 1.0 controls/ButtonBase.qml
 Chip 1.0 controls/Chip.qml
-ClickRipple 1.0 effects/ClickRipple.qml
 ExpressiveButton 1.0 controls/ExpressiveButton.qml
 ExpressiveSlider 1.0 controls/ExpressiveSlider.qml
+IconTextButton 1.0 controls/IconTextButton.qml
 MediaButton 1.0 controls/MediaButton.qml
-Toggle 1.0 controls/Toggle.qml
 PillButton 1.0 controls/PillButton.qml
+Toggle 1.0 controls/Toggle.qml
 TrackSlider 1.0 controls/TrackSlider.qml
-WavyProgress 1.0 widgets/WavyProgress.qml
-Separator 1.0 widgets/Separator.qml
-SectionHeader 1.0 widgets/SectionHeader.qml
+ClickRipple 1.0 effects/ClickRipple.qml
+Shimmer 1.0 effects/Shimmer.qml
+FlagRow 1.0 popouts/FlagRow.qml
+PillSelector 1.0 popouts/PillSelector.qml
+ValueSlider 1.0 popouts/ValueSlider.qml
 DayGrid 1.0 widgets/DayGrid.qml
+SectionHeader 1.0 widgets/SectionHeader.qml
+Separator 1.0 widgets/Separator.qml
+WavyProgress 1.0 widgets/WavyProgress.qml

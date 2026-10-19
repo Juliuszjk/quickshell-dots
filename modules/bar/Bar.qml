@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../services" as Svc
-import "../../utils" as Utl
+import "../../utils"
 import "../../theme.js" as Theme
 
 PanelWindow {
@@ -25,22 +25,22 @@ PanelWindow {
     readonly property string clockDateFmt:  "ddd, MMM d"
     readonly property string clockTimeFmt:  "hh:mm"
 
-    function det(cmd) { Utl.Helpers.det(cmd) }
+    function det(cmd) { Helpers.det(cmd) }
 
     property int activeWsId: Svc.Hypr.activeWsId
     function getIcon(cls, title) { return Svc.Hypr.getIcon(cls, title) }
 
     QtObject {
         id: barPalette
-        property color bg:             Utl.Colors.bg
-        property color textPrimary:    Utl.Colors.textPrimary
-        property color textSecondary:  Utl.Colors.textSecondary
-        property color accent:         Utl.Colors.accent
-        property color activePill:     Utl.Colors.activePill
-        property color hoverSpotlight: Utl.Colors.hoverSpotlight
-        property color hoverPillG0:    Utl.Colors.hoverPillG0
-        property color hoverPillG1:    Utl.Colors.hoverPillG1
-        property color hoverPillG2:    Utl.Colors.hoverPillG2
+        property color bg:             Colors.bg
+        property color textPrimary:    Colors.textPrimary
+        property color textSecondary:  Colors.textSecondary
+        property color accent:         Colors.accent
+        property color activePill:     Colors.activePill
+        property color hoverSpotlight: Colors.hoverSpotlight
+        property color hoverPillG0:    Colors.hoverPillG0
+        property color hoverPillG1:    Colors.hoverPillG1
+        property color hoverPillG2:    Colors.hoverPillG2
     }
 
     Item {

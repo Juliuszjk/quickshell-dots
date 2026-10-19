@@ -97,8 +97,14 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
 - Modules are QML directories with a `qmldir`. Singletons are declared there as
   `singleton Name 1.0 File.qml`. **A new file must be registered in its `qmldir`**,
   otherwise imports fail.
-- Imports are relative (`import "../../../theme.js" as Theme`, `import "../../services"`).
-  Copy the depth and alias style of neighbouring files (`Theme`, `Config`, `Svc`, `Lib`).
+- Imports are relative, with one alias per target:
+  `theme.js` → `as Theme`, root `services` → `as Svc` (always, so singletons read as
+  `Svc.Audio`), root `components` → `as Lib`, root `utils` → no alias (`Dates`, `Icons`…).
+  Module-local folders are imported without an alias or with a short descriptive one
+  (Spotlight engines `as Engines`, hub media parts `as MediaUi`).
+- Every singleton has `pragma Singleton` and a `Singleton { }` root (from `Quickshell`),
+  and is registered once, in its own folder's qmldir; never re-export it from another
+  module's qmldir (that creates a second instance).
 - External tools that are called: hyprctl, nmcli, bluetoothctl, pactl/wpctl, brightnessctl,
   cliphist, matugen, swww, grimblast, trans, gcalcli/khal, vdirsyncer, jq, curl, python3.
 
@@ -206,8 +212,8 @@ and config writing in the HyprConfig service; MediaCard uses `hub/components/med
 
 Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
 rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
-headphone detection in `Audio.headphones`). Next: one import/singleton style and tidy
-qmldirs, then the README. Remaining big files to consider:
+headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs.
+Next: the README. Remaining big files to consider:
 `bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes

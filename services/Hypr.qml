@@ -1,9 +1,10 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
 import "../utils"
 
-Item {
+Singleton {
     id: root
 
     property alias wsMap: hyCache.wsMap

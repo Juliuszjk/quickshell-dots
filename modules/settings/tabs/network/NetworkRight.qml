@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
-import "../../../../services" as Services
+import "../../../../services" as Svc
 import "../../../../components/widgets"
 
 Item {
@@ -120,7 +120,7 @@ Item {
             
             Text {
                 anchors.centerIn: parent
-                text: rootTab.activeNetwork ? getWifiIcon(Services.Network.strengthOf(rootTab.activeNetwork)) : "󰤯"
+                text: rootTab.activeNetwork ? getWifiIcon(Svc.Network.strengthOf(rootTab.activeNetwork)) : "󰤯"
                 font.family: Theme.iconFont
                 font.pixelSize: 48
                 color: (rootTab.activeNetwork && rootTab.activeNetwork.connected) ? Theme.accent : Theme.fgMain
@@ -148,7 +148,7 @@ Item {
                     if (!rootTab.activeNetwork) return ""
                     if (rootTab.activeNetwork.connected) return "Connected"
                     if (rootTab.activeNetwork.known) return "Saved Network"
-                    return Services.Network.securityText(rootTab.activeNetwork)
+                    return Svc.Network.securityText(rootTab.activeNetwork)
                 }
                 color: (rootTab.activeNetwork && rootTab.activeNetwork.connected) ? Theme.accent : Theme.fgMuted
                 font.family: Theme.textFont

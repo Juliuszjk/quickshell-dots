@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import ".."
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
+import "../../../services" as Svc
 
 // Center — collapsible notification panel embedded in the Hub.
 // Groups notifications by app via NotificationService.getGroups().
@@ -14,16 +15,16 @@ Item {
     property var  groups:         []
 
     function rebuildGroups() {
-        root.groups = NotificationService.getGroups()
+        root.groups = Svc.NotificationService.getGroups()
     }
 
     Connections {
-        target: NotificationService.historyModel
+        target: Svc.NotificationService.historyModel
         function onCountChanged() { root.rebuildGroups() }
     }
 
     Connections {
-        target: NotificationService
+        target: Svc.NotificationService
         function on_GroupExpandedChanged() { root.rebuildGroups() }
     }
 
@@ -41,7 +42,7 @@ Item {
             expanded: root.centerExpanded
             onExpandToggled: {
                 root.centerExpanded = !root.centerExpanded
-                if (root.centerExpanded) NotificationService.markAllRead()
+                if (root.centerExpanded) Svc.NotificationService.markAllRead()
             }
         }
 
@@ -78,7 +79,7 @@ Item {
 
                     EmptyState {
                         Layout.fillWidth: true
-                        visible: NotificationService.historyModel.count === 0
+                        visible: Svc.NotificationService.historyModel.count === 0
                     }
 
                     Repeater {

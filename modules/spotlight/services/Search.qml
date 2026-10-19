@@ -1,5 +1,5 @@
 import QtQuick
-import "../../../services" as Services
+import "../../../services" as Svc
 
 // Search — Spotlight's query router. Owns every engine, turns the query (plus the
 // active prefix mode) into result buckets and flattens them into `model`, with a
@@ -185,7 +185,7 @@ Item {
         root.currentPower     = []; root.currentProcesses = []; root.currentSsh        = []; root.currentHelp    = []
         root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
 
-        if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Services.Weather.refresh(); return }
+        if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Svc.Weather.refresh(); return }
         root.isWeatherMode = false
 
         if (mode === "") {

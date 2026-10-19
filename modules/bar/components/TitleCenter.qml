@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Hyprland
 import "../../../theme.js" as Theme
-import "../../../services"
+import "../../../services" as Svc
 
 Item {
     id: centerGroup
@@ -12,7 +12,7 @@ Item {
     anchors.centerIn: parent
 
     // Whatever MPRIS player is playing right now
-    property var    player:      Media.playing
+    property var    player:      Svc.Media.playing
     property bool   isPlaying:   player !== null
     property string trackTitle:  player ? player.trackTitle  : ""
     property string trackArtist: player ? player.trackArtist : ""
@@ -28,7 +28,7 @@ Item {
         font.family:    Theme.textFont
         font.weight:    Font.DemiBold
         font.pixelSize: 15
-        color:          TitleState.useAccentColor ? Theme.accent : barPalette.bg
+        color:          Svc.TitleState.useAccentColor ? Theme.accent : barPalette.bg
         width:          Math.min(implicitWidth, 500)
         elide:          Text.ElideRight
     }
@@ -44,7 +44,7 @@ Item {
             text:           "󰎇"
             font.family:    Theme.iconFont
             font.pixelSize: 16
-            color:          TitleState.useAccentColor ? Theme.accent : barPalette.bg
+            color:          Svc.TitleState.useAccentColor ? Theme.accent : barPalette.bg
         }
 
         Text {
@@ -53,7 +53,7 @@ Item {
             font.family:    Theme.textFont
             font.weight:    Font.DemiBold
             font.pixelSize: 15
-            color:          TitleState.useAccentColor ? Theme.accent : barPalette.bg
+            color:          Svc.TitleState.useAccentColor ? Theme.accent : barPalette.bg
             Layout.maximumWidth: 350
             elide:          Text.ElideRight
         }

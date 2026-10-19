@@ -6,7 +6,7 @@ import ".."
 import "../../../theme.js" as Theme
 import "../../../components/controls"
 import "../../../utils"
-import "../../../services"
+import "../../../services" as Svc
 import "../../../components/widgets"
 
 BarDropdownMenu {
@@ -25,20 +25,20 @@ BarDropdownMenu {
     onTriggerItemChanged: {
         if (triggerItem) {
             cancelClose()
-            Network.holdScan(root)
+            Svc.Network.holdScan(root)
         } else {
-            Network.releaseScan(root)
+            Svc.Network.releaseScan(root)
         }
     }
 
-    readonly property bool listVisible: Network.wifiEnabled && !Network.hotspotActive
-    readonly property var  savedNetworks: listVisible ? Network.networks.filter(n => n.known) : []
-    readonly property var  otherNetworks: listVisible ? Network.networks.filter(n => !n.known) : []
+    readonly property bool listVisible: Svc.Network.wifiEnabled && !Svc.Network.hotspotActive
+    readonly property var  savedNetworks: listVisible ? Svc.Network.networks.filter(n => n.known) : []
+    readonly property var  otherNetworks: listVisible ? Svc.Network.networks.filter(n => !n.known) : []
 
     // ── Wired / Ethernet ──────────────────────────────────────────────────────
     ColumnLayout {
         // Show block only if Ethernet is physically connected
-        visible: Network.hasEthernet
+        visible: Svc.Network.hasEthernet
         Layout.fillWidth: true
         spacing: 4
 
@@ -72,7 +72,7 @@ BarDropdownMenu {
                 }
 
                 Text {
-                    text: Network.ethernetName
+                    text: Svc.Network.ethernetName
                     color: Theme.accent
                     font.family: Theme.textFont
                     font.pixelSize: 13
@@ -125,7 +125,7 @@ BarDropdownMenu {
 
         // Rescan button
         Rectangle {
-            visible: Network.wifiEnabled
+            visible: Svc.Network.wifiEnabled
             width: 28
             height: 20
             radius: 6
@@ -141,7 +141,7 @@ BarDropdownMenu {
                 RotationAnimation on rotation {
                     loops: Animation.Infinite
                     from: 0; to: 360; duration: 900
-                    running: Network.scanning
+                    running: Svc.Network.scanning
                 }
             }
 
@@ -152,36 +152,36 @@ BarDropdownMenu {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     root.cancelClose()
-                    Network.rescanWifi()
+                    Svc.Network.rescanWifi()
                 }
             }
         }
 
         Toggle {
             compact: true
-            checked: Network.wifiEnabled
-            onToggled: Network.toggleWifi()
+            checked: Svc.Network.wifiEnabled
+            onToggled: Svc.Network.toggleWifi()
         }
     }
 
     // ── Hotspot toggle ────────────────────────────────────────────────────────
     RowLayout {
-        visible: Network.hotspotAvailable
+        visible: Svc.Network.hotspotAvailable
         Layout.fillWidth: true
         Layout.preferredHeight: 30
         spacing: 8
 
         Text {
             text: "󰀂"
-            color: Network.hotspotActive ? Theme.accent : Theme.fgMain
+            color: Svc.Network.hotspotActive ? Theme.accent : Theme.fgMain
             font.family: Theme.iconFont
             font.pixelSize: 15
             Layout.leftMargin: 2
         }
 
         Text {
-            text: Network.hotspotActive ? qsTr("Hotspot · %1").arg(Network.hotspotSsid) : qsTr("Hotspot")
-            color: Network.hotspotActive ? Theme.accent : Theme.fgMain
+            text: Svc.Network.hotspotActive ? qsTr("Hotspot · %1").arg(Svc.Network.hotspotSsid) : qsTr("Hotspot")
+            color: Svc.Network.hotspotActive ? Theme.accent : Theme.fgMain
             font.family: Theme.textFont
             font.pixelSize: 13
             Layout.fillWidth: true
@@ -190,17 +190,17 @@ BarDropdownMenu {
 
         // Connected devices count
         Rectangle {
-            visible: Network.hotspotActive && !Network.hotspotBusy
+            visible: Svc.Network.hotspotActive && !Svc.Network.hotspotBusy
             Layout.preferredWidth: Math.max(20, clientCountText.implicitWidth + 10)
             Layout.preferredHeight: 20
             radius: 10
-            color: Network.hotspotClients.length > 0 ? Theme.accent : Theme.bgItem
+            color: Svc.Network.hotspotClients.length > 0 ? Theme.accent : Theme.bgItem
 
             Text {
                 id: clientCountText
                 anchors.centerIn: parent
-                text: Network.hotspotClients.length
-                color: Network.hotspotClients.length > 0 ? Theme.textOnAccent : Theme.fgMuted
+                text: Svc.Network.hotspotClients.length
+                color: Svc.Network.hotspotClients.length > 0 ? Theme.textOnAccent : Theme.fgMuted
                 font.family: Theme.textFont
                 font.pixelSize: 12
                 font.bold: true
@@ -208,29 +208,29 @@ BarDropdownMenu {
         }
 
         BusyIndicator {
-            visible: Network.hotspotBusy
-            running: Network.hotspotBusy
+            visible: Svc.Network.hotspotBusy
+            running: Svc.Network.hotspotBusy
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
         }
 
         Toggle {
             compact: true
-            enabled: !Network.hotspotBusy
-            checked: Network.hotspotActive
+            enabled: !Svc.Network.hotspotBusy
+            checked: Svc.Network.hotspotActive
             onToggled: {
                 root.cancelClose()
-                Network.toggleHotspot()
+                Svc.Network.toggleHotspot()
             }
         }
     }
 
     // ── Network count ─────────────────────────────────────────────────────────
     Text {
-        visible: Network.wifiEnabled && !Network.hotspotActive
-        text: Network.networks.length === 1
+        visible: Svc.Network.wifiEnabled && !Svc.Network.hotspotActive
+        text: Svc.Network.networks.length === 1
             ? qsTr("1 network available")
-            : qsTr("%1 networks available").arg(Network.networks.length)
+            : qsTr("%1 networks available").arg(Svc.Network.networks.length)
         color: Theme.fgMuted
         font.family: Theme.textFont
         font.pixelSize: 12
@@ -288,8 +288,8 @@ BarDropdownMenu {
             required property var modelData
             property var network: modelData
             property bool requiresPassword: false
-            readonly property bool isConnecting: Network.isConnecting(network)
-            readonly property int  strength:     Network.strengthOf(network)
+            readonly property bool isConnecting: Svc.Network.isConnecting(network)
+            readonly property int  strength:     Svc.Network.strengthOf(network)
 
             Layout.fillWidth: true
             Layout.preferredHeight: requiresPassword ? 80 : 36
@@ -313,7 +313,7 @@ BarDropdownMenu {
                     }
 
                     Text {
-                        visible: Network.isSecure(network)
+                        visible: Svc.Network.isSecure(network)
                         text: ""
                         color: network.connected ? Theme.accent : Theme.fgMuted
                         font.family: Theme.iconFont
@@ -407,7 +407,7 @@ BarDropdownMenu {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                Network.connectWithPassword(network, passwordInput.text)
+                                Svc.Network.connectWithPassword(network, passwordInput.text)
                                 networkDelegate.requiresPassword = false
                                 root.activeNetworkItem = null
                             }
@@ -421,10 +421,10 @@ BarDropdownMenu {
             function toggleConnection() {
                 root.cancelClose()
                 if (network.connected) {
-                    Network.disconnect(network)
-                } else if (network.known || !Network.isSecure(network)) {
-                    Network.connect(network)
-                } else if (Network.isEnterprise(network)) {
+                    Svc.Network.disconnect(network)
+                } else if (network.known || !Svc.Network.isSecure(network)) {
+                    Svc.Network.connect(network)
+                } else if (Svc.Network.isEnterprise(network)) {
                     root.requestSettingsOpen()
                 } else {
                     networkDelegate.requiresPassword = true

@@ -3,7 +3,7 @@ import Quickshell
 
 pragma Singleton
 
-QtObject {
+Singleton {
     id: sharedState
 
     readonly property string avatarPath: Quickshell.shellDir + "/assets/profile.jpg"

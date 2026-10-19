@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // Notification — single popup toast card.
 // Auto-dismisses after hideNormal/hideCritical ms; timer pauses on hover.
@@ -38,7 +39,7 @@ Item {
         interval: root.snapUrgency === 2 ? root.dismissCritical : root.dismissNormal
         running:  root.notifId > 0
         repeat:   false
-        onTriggered: NotificationService.dismissPopup(root.notifId)
+        onTriggered: Svc.NotificationService.dismissPopup(root.notifId)
     }
 
     HoverHandler {
@@ -110,7 +111,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible:          root.snapImage === "" || notifImg.status !== Image.Ready
-                        text:             NotificationService.appIconGlyph(root.snapApp)
+                        text:             Svc.NotificationService.appIconGlyph(root.snapApp)
                         font.family:      Theme.iconFont
                         font.pixelSize:   22
                         color:            root.snapUrgency === 2 ? Theme.accentRed : Theme.accent
@@ -177,7 +178,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape:  Qt.PointingHandCursor
-                        onClicked:    NotificationService.dismissPopup(root.notifId)
+                        onClicked:    Svc.NotificationService.dismissPopup(root.notifId)
                     }
                 }
             }
@@ -229,8 +230,8 @@ Item {
                             hoverEnabled: true
                             cursorShape:  Qt.PointingHandCursor
                             onClicked: {
-                                NotificationService.invokeAction(parent.actionNotifId, parent.actionId)
-                                NotificationService.dismissPopup(parent.actionNotifId)
+                                Svc.NotificationService.invokeAction(parent.actionNotifId, parent.actionId)
+                                Svc.NotificationService.dismissPopup(parent.actionNotifId)
                             }
                         }
                     }

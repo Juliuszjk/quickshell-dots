@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import ".."
+import "../../../services" as Svc
 
 // Group — one app-group block in the notification center list.
 
@@ -14,7 +15,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 3
 
-    property bool expanded: NotificationService.isGroupExpanded(appKey)
+    property bool expanded: Svc.NotificationService.isGroupExpanded(appKey)
 
     GroupHeader {
         Layout.fillWidth: true
@@ -22,7 +23,7 @@ ColumnLayout {
         appName:  root.appName
         count:    root.indices.length
         expanded: root.expanded
-        onToggleRequested: NotificationService.toggleGroup(root.appKey)
+        onToggleRequested: Svc.NotificationService.toggleGroup(root.appKey)
     }
 
     Item {
@@ -46,11 +47,11 @@ ColumnLayout {
                     notifIndex: modelData
 
                     onDismissRequested: {
-                        const nid = NotificationService.historyModel.get(modelData).notifId
-                        NotificationService.removeFromHistory(nid)
+                        const nid = Svc.NotificationService.historyModel.get(modelData).notifId
+                        Svc.NotificationService.removeFromHistory(nid)
                     }
                     onActionInvoked: function(nId, aId) {
-                        NotificationService.invokeAction(nId, aId)
+                        Svc.NotificationService.invokeAction(nId, aId)
                     }
                 }
             }

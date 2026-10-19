@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // Header — notification center title bar with badge, clear-all, and DND toggle.
 
@@ -48,7 +49,7 @@ Item {
         }
 
         Rectangle {
-            visible:        NotificationService.unreadCount > 0
+            visible:        Svc.NotificationService.unreadCount > 0
             radius:         999
             color:          Theme.accent
             implicitHeight: 20
@@ -58,7 +59,7 @@ Item {
             Text {
                 id:             badgeLbl
                 anchors.centerIn: parent
-                text:           String(NotificationService.unreadCount)
+                text:           String(Svc.NotificationService.unreadCount)
                 font.family:    Theme.textFont
                 font.pixelSize: 11
                 font.weight:    700
@@ -67,7 +68,7 @@ Item {
         }
 
         Rectangle {
-            visible:        NotificationService.historyModel.count > 0 && root.expanded
+            visible:        Svc.NotificationService.historyModel.count > 0 && root.expanded
             radius:         10
             implicitHeight: 26
             implicitWidth:  52
@@ -106,7 +107,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape:  Qt.PointingHandCursor
-                onClicked:    NotificationService.clearHistory()
+                onClicked:    Svc.NotificationService.clearHistory()
             }
         }
 
@@ -114,7 +115,7 @@ Item {
             radius:         10
             implicitHeight: 26
             implicitWidth:  dndRow.implicitWidth + 14
-            color:          NotificationService.dnd
+            color:          Svc.NotificationService.dnd
                             ? Qt.alpha(Theme.accentRed, 0.18)
                             : Qt.alpha(Theme.subtleFill, 0.5)
             Layout.alignment: Qt.AlignVCenter
@@ -134,10 +135,10 @@ Item {
                 spacing:          4
 
                 Text {
-                    text:           NotificationService.dnd ? "󰂛" : "󰂚"
+                    text:           Svc.NotificationService.dnd ? "󰂛" : "󰂚"
                     font.family:    Theme.iconFont
                     font.pixelSize: 13
-                    color:          NotificationService.dnd ? Theme.accentRed : Theme.fgMuted
+                    color:          Svc.NotificationService.dnd ? Theme.accentRed : Theme.fgMuted
                     Behavior on color { ColorAnimation { duration: 160 } }
                 }
                 Text {
@@ -145,7 +146,7 @@ Item {
                     font.family:    Theme.textFont
                     font.pixelSize: 11
                     font.weight:    700
-                    color:          NotificationService.dnd ? Theme.accentRed : Theme.fgMuted
+                    color:          Svc.NotificationService.dnd ? Theme.accentRed : Theme.fgMuted
                     Behavior on color { ColorAnimation { duration: 160 } }
                 }
             }
@@ -165,7 +166,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape:  Qt.PointingHandCursor
-                onClicked:    NotificationService.dnd = !NotificationService.dnd
+                onClicked:    Svc.NotificationService.dnd = !Svc.NotificationService.dnd
             }
         }
     }

@@ -1,8 +1,9 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import "../theme.js" as Theme
 
-Item {
+Singleton {
     id: root
 
     readonly property color bg: Qt.rgba(Qt.color(Theme.bgPanel).r, Qt.color(Theme.bgPanel).g, Qt.color(Theme.bgPanel).b, 0.80)

@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import "services"
+import "services" as Svc
 import "modules/bar" as BarModule
 import "modules/spotlight" as SpotlightModule
 import "modules/osd" as OsdModule
@@ -27,7 +27,7 @@ ShellRoot {
     NotificationsModule.NotificationPopup { id: notificationPopup }
     HubModule.HubWindow                 { id: hub; visible: false }
     CalendarModule.CalendarMenu         { id: calendarMenu; visible: false }
-    BarModule.Bar                       { id: mainBar; visible: !FocusMode.active }
+    BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     SettingsWindow                      { id: settingsWindow }
 
     GlobalShortcut {
@@ -63,7 +63,7 @@ ShellRoot {
     GlobalShortcut {
         name: "focusModeToggle"
         description: "Toggle focus mode (hide bar, flat decorations)"
-        onPressed: FocusMode.toggle()
+        onPressed: Svc.FocusMode.toggle()
     }
 
     Connections {

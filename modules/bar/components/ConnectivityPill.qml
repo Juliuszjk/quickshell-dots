@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import ".."
-import "../../../services"
+import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
 Item {
@@ -16,18 +16,18 @@ Item {
     property string activeMenu: ""
 
     readonly property bool menuOpen:    activeMenu !== "" || networkMenu.open || bluetoothMenu.open
-    readonly property bool btEnabled:   BluetoothService.enabled
-    readonly property bool btConnected: BluetoothService.anyConnected
+    readonly property bool btEnabled:   Svc.BluetoothService.enabled
+    readonly property bool btConnected: Svc.BluetoothService.anyConnected
 
-    readonly property bool hasEthernet: Network.hasEthernet
+    readonly property bool hasEthernet: Svc.Network.hasEthernet
 
     readonly property string networkIcon: {
-        if (Network.hotspotActive) return "󰀂"
+        if (Svc.Network.hotspotActive) return "󰀂"
         if (hasEthernet) return "󰈀"
-        if (!Network.wifiEnabled) return "󰤭"
-        const active = Network.active
+        if (!Svc.Network.wifiEnabled) return "󰤭"
+        const active = Svc.Network.active
         if (!active) return "󰤨"
-        const s = Network.strengthOf(active)
+        const s = Svc.Network.strengthOf(active)
         if (s > 75) return "󰤨"
         if (s > 50) return "󰤥"
         return "󰤢"
@@ -40,9 +40,9 @@ Item {
     }
 
     readonly property color networkColor: {
-        if (Network.hotspotActive || hasEthernet) return barPalette.accent
-        if (!Network.wifiEnabled) return Theme.fgMuted
-        return Network.active ? barPalette.accent : barPalette.textPrimary
+        if (Svc.Network.hotspotActive || hasEthernet) return barPalette.accent
+        if (!Svc.Network.wifiEnabled) return Theme.fgMuted
+        return Svc.Network.active ? barPalette.accent : barPalette.textPrimary
     }
 
     readonly property color btColor: !btEnabled ? Theme.fgMuted

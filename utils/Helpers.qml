@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-Item {
+Singleton {
     id: root
 
     function sh(cmd) { return ["bash", "-c", cmd]; }

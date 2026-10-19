@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell
 import "../../theme.js" as Theme
-import "./services" as Svc
+import "./services" as Engines
 import "./utils" as SpotlightUtil
 
 // Main Spotlight UI — the card with the search field, language bar, weather view
@@ -22,7 +22,7 @@ Item {
     SpotlightUtil.Icons    { id: icons; commands: commands }
     SpotlightUtil.Actions  { id: actions; spotlight: root.spotlight; search: search }
 
-    Svc.Search {
+    Engines.Search {
         id:       search
         commands: commands
         mode:     root.activeMode

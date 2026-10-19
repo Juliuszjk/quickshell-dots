@@ -1,11 +1,12 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 
 // Icons — the one app → Nerd Font glyph map. Keys are matched as lowercase
 // substrings of a window class, window title, notification app name or audio
 // stream name; the first matching entry wins, so specific keys come first.
 
-QtObject {
+Singleton {
     id: root
 
     // Keys from iconMap that name terminal programs; matched against a terminal

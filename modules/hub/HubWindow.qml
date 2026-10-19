@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import "../../services"
+import "../../services" as Svc
 
 // HubWindow — full-screen overlay that hosts the Hub panel.
 // The panel itself is a fixed-width card anchored to the top-right corner.
@@ -32,7 +32,7 @@ PanelWindow {
     readonly property int loadStaggerMs:  16
 
     // ── CONFIG ────────────────────────────────────────────────────────────────
-    readonly property string profileName:  Private.profileName
+    readonly property string profileName:  Svc.Private.profileName
 
     signal settingsRequested()
 
@@ -52,7 +52,7 @@ PanelWindow {
 
     function executeAction(action) {
         closeAll()
-        PowerActions.run(action)
+        Svc.PowerActions.run(action)
     }
 
     function _resetLazyLoad() {

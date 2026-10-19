@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // GroupHeader — collapsible app-group row in the notification center.
 
@@ -38,7 +39,7 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                text:           NotificationService.appIconGlyph(root.appName)
+                text:           Svc.NotificationService.appIconGlyph(root.appName)
                 font.family:    Theme.iconFont
                 font.pixelSize: 16
                 color:          Theme.accent

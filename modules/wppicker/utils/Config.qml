@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-QtObject {
+Singleton {
     readonly property string symlinkPath:    Quickshell.env("HOME") + "/.config/hypr/current_wallpaper"
     readonly property string colorsScript:   Quickshell.env("HOME") + "/.config/quickshell/utils/scripts/wp-source-colors.sh"
     readonly property string swwwTransition: "--transition-fps 60 --transition-step 90 --transition-type grow --transition-pos 0.5,0.5"

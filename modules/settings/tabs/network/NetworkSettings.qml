@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
-import "../../../../services" as Services
+import "../../../../services" as Svc
 
 Item {
     id: basicSettingsRoot
@@ -21,7 +21,7 @@ Item {
             optAutoConnect = true
             const net = activeNetwork
             if (net && net.known) {
-                Services.Network.getAdvancedProfile(net.name, d => {
+                Svc.Network.getAdvancedProfile(net.name, d => {
                     if (d && activeNetwork === net) optAutoConnect = d.autoconnect
                 })
             }
@@ -35,7 +35,7 @@ Item {
         // PASSWORD FIELD
         TextField {
             id: basicPassInput
-            visible: activeNetwork && Services.Network.isSecure(activeNetwork) && !Services.Network.isEnterprise(activeNetwork) && !activeNetwork.known
+            visible: activeNetwork && Svc.Network.isSecure(activeNetwork) && !Svc.Network.isEnterprise(activeNetwork) && !activeNetwork.known
             Layout.fillWidth: true
             placeholderText: "Password"
             echoMode: TextInput.Password
@@ -157,7 +157,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: if (activeNetwork) Services.Network.forget(activeNetwork)
+                onClicked: if (activeNetwork) Svc.Network.forget(activeNetwork)
             }
         }
 
@@ -167,17 +167,17 @@ Item {
     function connectAction() {
         if (!activeNetwork) return
         if (activeNetwork.connected) {
-            Services.Network.disconnect(activeNetwork)
+            Svc.Network.disconnect(activeNetwork)
             return
         }
 
         // A new enterprise (EAP) network needs identity settings first
-        if (Services.Network.isEnterprise(activeNetwork) && !activeNetwork.known) {
+        if (Svc.Network.isEnterprise(activeNetwork) && !activeNetwork.known) {
             basicSettingsRoot.openAdvancedRequested()
             return
         }
 
-        if (activeNetwork.known) Services.Network.connectSaved(activeNetwork, optAutoConnect)
-        else                     Services.Network.connectNew(activeNetwork, netPassword, optAutoConnect)
+        if (activeNetwork.known) Svc.Network.connectSaved(activeNetwork, optAutoConnect)
+        else                     Svc.Network.connectNew(activeNetwork, netPassword, optAutoConnect)
     }
 }

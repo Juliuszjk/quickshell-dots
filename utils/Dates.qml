@@ -1,8 +1,9 @@
 pragma Singleton
 
 import QtQuick
+import Quickshell
 
-QtObject {
+Singleton {
     function todayStr() {
         const d = new Date()
         return d.getFullYear() + "-"
