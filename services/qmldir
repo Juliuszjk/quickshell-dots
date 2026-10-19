@@ -20,3 +20,5 @@ singleton HyprConfig 1.0 HyprConfig.qml
 singleton Weather 1.0 Weather.qml
 singleton CalendarService 1.0 CalendarService.qml
 singleton GameMode 1.0 GameMode.qml
+singleton PowerProfileService 1.0 PowerProfileService.qml
+singleton SystemStats 1.0 SystemStats.qml

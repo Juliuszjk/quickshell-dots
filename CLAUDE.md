@@ -59,7 +59,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      Hardware (device names: backlight, Wi-Fi interface, battery),
                      CalendarService (gcalcli), Weather (weather.sh), NightLight
                      (hyprsunset), HyprConfig (Hyprland config paths + `getn` reader),
-                     GameMode (no animations/blur/gaps; off = `hyprctl reload`);
+                     GameMode (no animations/blur/gaps; off = `hyprctl reload`),
+                     PowerProfileService (profile + ACPI + CPU governor), SystemStats
+                     (CPU/RAM from /proc, polls only while `running`);
                      CommandPoll helper
 utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
@@ -202,9 +204,10 @@ Display settings keep values in `DisplayRoot.qml`, the monitor picker in `Monito
 and config writing in the HyprConfig service; MediaCard uses `hub/components/media/`
 (ArtPalette, SeekBar, PlayButton).
 
-Phase 4: helper scripts are in `scripts/` (done). Next: logic out of views
-(ethernet→Wi-Fi in ConnectivityPill, `sudo cpupower` in the Hub, RAM via awk in the Hub
-header, the OSD's `wpctl` headphone poll), one import/singleton style, README. Remaining big files to consider:
+Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
+rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
+headphone detection in `Audio.headphones`). Next: one import/singleton style and tidy
+qmldirs, then the README. Remaining big files to consider:
 `bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes

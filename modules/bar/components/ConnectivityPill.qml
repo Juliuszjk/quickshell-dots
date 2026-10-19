@@ -51,24 +51,6 @@ Item {
     implicitWidth:  pillContainer.width
     implicitHeight: pillContainer.height
 
-    // Hard switch logic: Disable Wi-Fi if Ethernet is connected, enable when disconnected
-    // (skipped while the hotspot runs, since it shares Ethernet over Wi-Fi)
-    Connections {
-        target: Network
-        function onHasEthernetChanged() {
-            if (Network.hotspotActive || Network.hotspotBusy) return
-            if (root.hasEthernet && Network.wifiEnabled) {
-                Network.enableWifi(false)
-            } else if (!root.hasEthernet && !Network.wifiEnabled) {
-                Network.enableWifi(true)
-            }
-        }
-        function onHotspotActiveChanged() {
-            if (!Network.hotspotActive && !Network.hotspotBusy && root.hasEthernet && Network.wifiEnabled)
-                Network.enableWifi(false)
-        }
-    }
-
     NetworkMenu {
         id: networkMenu
         barPalette:  root.barPalette

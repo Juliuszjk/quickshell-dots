@@ -10,7 +10,7 @@ import "../../../../theme.js" as Theme
 // Header — top section of the Hub panel.
 // Shows: circular profile picture, username, CPU/RAM chips, and a power button.
 // Power button expands a PowerMenuGrid below the header row (animated).
-// CPU usage is calculated from /proc/stat diffs between consecutive polls.
+// CPU and RAM usage come from the SystemStats service.
 
 Item {
     id: root
@@ -18,17 +18,6 @@ Item {
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     property bool   active:       true
     property string profileName:  Svc.Private.profileName
-
-    readonly property var cmds: ({
-        cpu: ["bash", "-lc", "grep 'cpu ' /proc/stat"],
-        ram: ["bash", "-lc", "awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END{ if(t>0) print int((t-a)/t*100)\"%\" }' /proc/meminfo"]
-    })
-
-    readonly property var intervals: ({
-        cpu:    4000,   // /proc/stat diff poll interval (ms)
-        ram:    5000    // /proc/meminfo poll interval (ms)
-    })
-
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool expanded: false
@@ -146,8 +135,8 @@ Item {
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
                     spacing: 6
-                    Lib.Chip { icon: "󰻠"; text: cpu.value ?? "0%" }
-                    Lib.Chip { icon: "󰍛"; text: ram.value ?? "0%" }
+                    Lib.Chip { icon: "󰻠"; text: Svc.SystemStats.cpu + "%" }
+                    Lib.Chip { icon: "󰍛"; text: Svc.SystemStats.ram + "%" }
                 }
             }
         }
@@ -174,33 +163,11 @@ Item {
         }
     }
 
-    // ── CPU POLLER ────────────────────────────────────────────────────────────
-    // Computes usage from the delta between two consecutive /proc/stat reads.
-    Svc.CommandPoll {
-        id:       cpu
-        running:  root.active && root.visible
-        interval: root.intervals.cpu
-        command:  root.cmds.cpu
-        property var prevIdle:  0
-        property var prevTotal: 0
-        parse: function(out) {
-            const parts     = String(out).split(/\s+/)
-            const idle      = Number(parts[4]) + Number(parts[5])   // idle + iowait
-            const total     = parts.slice(1).reduce((s, v) => s + Number(v), 0)
-            const diffTotal = total - prevTotal
-            const usage     = diffTotal > 0 ? (1 - (idle - prevIdle) / diffTotal) * 100 : 0
-            prevIdle  = idle
-            prevTotal = total
-            return Math.round(usage) + "%"
-        }
-    }
-
-    // ── RAM POLLER ────────────────────────────────────────────────────────────
-    Svc.CommandPoll {
-        id:       ram
-        running:  root.active && root.visible
-        interval: root.intervals.ram
-        command:  root.cmds.ram
-        parse:    function(out) { return String(out).trim() }
+    // ── STATS ─────────────────────────────────────────────────────────────────
+    // CPU / RAM come from SystemStats, which polls only while the header is shown
+    Binding {
+        target:   Svc.SystemStats
+        property: "running"
+        value:    root.active && root.visible
     }
 }

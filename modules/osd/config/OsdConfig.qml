@@ -3,14 +3,9 @@ import QtQuick
 QtObject {
     id: root
 
-    readonly property var cmds: ({
-        sinkPoll: ["bash", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
-    })
-
     readonly property var timing: ({
         osdHide:    2600,
-        windowHide: 350,
-        sinkPoll:   6000
+        windowHide: 350
     })
 
     readonly property var limits: ({

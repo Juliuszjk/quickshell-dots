@@ -81,6 +81,16 @@ Singleton {
     function disconnect(n)             { const t = n ?? root.active; if (t) t.disconnect() }
     function forget(n)                 { if (n) n.forget() }
 
+    // ── ETHERNET ↔ WI-FI ──────────────────────────────────────────────────────
+    // The user's chosen rule (the only automatic radio change): plugging in
+    // Ethernet turns Wi-Fi off, unplugging turns it back on. Skipped while the
+    // hotspot runs, since it shares Ethernet over Wi-Fi.
+    onHasEthernetChanged: {
+        if (root.hotspotActive || root.hotspotBusy) return
+        if (root.hasEthernet && root.wifiEnabled)        root.enableWifi(false)
+        else if (!root.hasEthernet && !root.wifiEnabled) root.enableWifi(true)
+    }
+
     // ── SAVED PROFILES (nmcli) ────────────────────────────────────────────────
     // Profiles are looked up by SSID, since a profile's name can differ from it.
     // Answers once both the exit code and the full stdout are in
@@ -221,7 +231,12 @@ Singleton {
     property var hotspotClients: []
     property var _hotspotPrevSample: ({})
 
-    onHotspotActiveChanged: if (!hotspotActive) hotspotClients = []
+    // Hotspot off: clear its clients and, back on Ethernet, apply the rule above
+    onHotspotActiveChanged: {
+        if (root.hotspotActive) return
+        root.hotspotClients = []
+        if (!root.hotspotBusy && root.hasEthernet && root.wifiEnabled) root.enableWifi(false)
+    }
 
     function setHotspot(enabled) {
         if (root.hotspotBusy) return

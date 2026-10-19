@@ -35,6 +35,15 @@ Singleton {
     readonly property bool muted:    sink?.audio?.muted ?? false
     readonly property bool micMuted: source?.audio?.muted ?? false
 
+    // Output is headphones: a Bluetooth sink or one Pipewire describes as a headset
+    readonly property bool headphones: {
+        const s = root.sink
+        if (!s) return false
+        const p = s.properties ?? {}
+        const t = [s.name, s.description, p["device.form-factor"], p["device.icon-name"]].join(" ").toLowerCase()
+        return t.includes("bluez") || t.includes("headphone") || t.includes("headset")
+    }
+
     // ── ACTIONS ───────────────────────────────────────────────────────────────
     function volumeOf(node) {
         return node?.audio ? Math.round(node.audio.volume * 100) : 0

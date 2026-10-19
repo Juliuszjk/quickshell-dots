@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.UPower
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
@@ -11,7 +10,7 @@ import "../../../theme.js" as Theme
 //   2. Middle row: Quick action pills (share / game mode / OCR / colour picker)
 //   3. Bottom:     Brightness and volume sliders (ExpressiveSlider)
 // Wi-Fi, Bluetooth, volume, brightness and the power profile come from the shared
-// services (Network, BluetoothService, Audio, Brightness, UPower PowerProfiles).
+// services (Network, BluetoothService, Audio, Brightness, PowerProfileService, GameMode).
 
 Lib.Card {
     id: root
@@ -52,25 +51,16 @@ Lib.Card {
         ]
     })
 
-    // CPU governor cycle: balanced → performance → power-saver → balanced
+    // Look of each power profile (the cycle itself lives in PowerProfileService)
     readonly property var perfMap: ({
-        "balanced":    { next: "performance", icon: "󰾅", label: "Auto",      color: Theme.accent    },
-        "performance": { next: "power-saver", icon: "󰓅", label: "Max",       color: Theme.accentRed },
-        "power-saver": { next: "balanced",    icon: "󰾆", label: "Powersave", color: Theme.fgMain    }
+        "balanced":    { icon: "󰾅", label: "Auto",      color: Theme.accent    },
+        "performance": { icon: "󰓅", label: "Max",       color: Theme.accentRed },
+        "power-saver": { icon: "󰾆", label: "Powersave", color: Theme.fgMain    }
     })
-    readonly property var perfFallback: ({ next: "balanced", icon: "󰓅", label: "Auto", color: Theme.accent })
+    readonly property var perfFallback: ({ icon: "󰓅", label: "Auto", color: Theme.accent })
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
-    function sh(cmd)  { return ["bash", "-lc", cmd] }
-    function det(cmd) { Quickshell.execDetached(sh(cmd)) }
-
     function cut(str) { return str.length > root.limits.strLenMax ? str.slice(0, root.limits.strLenMax) : str }
-
-    function cmdPerf(nextGov) {
-        let cpuGov = (nextGov === "performance") ? "performance" : "powersave";
-        let acpiGov = (nextGov === "power-saver") ? "low-power" : nextGov;
-        return "powerprofilesctl set " + nextGov + " ; echo " + acpiGov + " | sudo tee /sys/firmware/acpi/platform_profile ; sudo cpupower frequency-set -g " + cpuGov;
-    }
 
     function getBriIcon(val) { return root.sliderIcons.brightness.find(i => val >= i.threshold)?.icon ?? "󰃠" }
     function getVolIcon(val) {
@@ -87,24 +77,10 @@ Lib.Card {
     readonly property string btLabel:   root.btDevice ? root.cut(root.btDevice.name) : (root.btOn ? "On" : "Off")
 
     // ── POWER PROFILE ─────────────────────────────────────────────────────────
-    // Read natively; setting it also changes the ACPI profile and CPU governor (sudo).
-    // power-profiles-daemon reports some switches (e.g. to power-saver) ~3 s late, so
-    // the clicked profile is shown right away until the daemon catches up.
-    readonly property string sysGov: PowerProfiles.profile === PowerProfile.Performance ? "performance"
-                                   : PowerProfiles.profile === PowerProfile.PowerSaver  ? "power-saver"
-                                   : "balanced"
-    property string _pendingGov: ""
-    readonly property string cpuGov: _pendingGov || sysGov
-
-    onSysGovChanged: if (sysGov === _pendingGov) _pendingGov = ""
-    Timer { id: perfPending; interval: 5000; onTriggered: root._pendingGov = "" }
+    readonly property string cpuGov: Svc.PowerProfileService.profile
 
     function getPerfState() { return root.perfMap[root.cpuGov] || root.perfFallback }
-    function togglePerf() {
-        root._pendingGov = root.getPerfState().next
-        perfPending.restart()
-        det(root.cmdPerf(root._pendingGov))
-    }
+    function togglePerf()   { Svc.PowerProfileService.cycle() }
 
     // ── GAME MODE ─────────────────────────────────────────────────────────────
     // Re-read the real state when the Hub opens (a config reload ends game mode)

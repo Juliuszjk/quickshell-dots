@@ -34,8 +34,8 @@ PanelWindow {
     readonly property bool muted:      Svc.Audio.muted
     readonly property bool micMuted:   Svc.Audio.micMuted
 
-    readonly property int nightMode: Svc.NightLight.mode
-    property bool isHeadphones: false
+    readonly property int  nightMode:    Svc.NightLight.mode
+    readonly property bool isHeadphones: Svc.Audio.headphones
 
     readonly property color volSliderColor: {
         const t  = Math.max(0, Math.min(1, (root.volume - 75) / 75.0))
@@ -83,18 +83,6 @@ PanelWindow {
     }
 
     // ── VOLUME ────────────────────────────────────────────────────────────────
-    Svc.CommandPoll {
-        id: sinkPoll
-        interval: cfg.timing.sinkPoll
-        running:  true
-        command:  cfg.cmds.sinkPoll
-        parse: function(o) {
-            const s = String(o).trim().toLowerCase()
-            return s.indexOf("bluez") !== -1 || s.indexOf("headphone") !== -1 || s.indexOf("headset") !== -1
-        }
-        onUpdated: root.isHeadphones = Boolean(value)
-    }
-
     // Keybind script changed volume or mic mute → pop up
     Connections {
         target: Svc.Audio
