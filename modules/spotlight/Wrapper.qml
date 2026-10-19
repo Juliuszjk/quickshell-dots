@@ -10,7 +10,6 @@ PanelWindow {
 
     readonly property int    cardW:         640
     readonly property int    cardVOffset:  -100
-    readonly property string sshWindowRule: "[float; size 900 600; center]"
 
     anchors { top: true; bottom: true; left: true; right: true }
     color:   "transparent"
@@ -27,7 +26,6 @@ PanelWindow {
         spotlight:            root
         cardWidth:            root.cardW
         cardVerticalOffset:   root.cardVOffset
-        sshWindowRule:        root.sshWindowRule
     }
 
     function _show(mode) { content.show(mode) }

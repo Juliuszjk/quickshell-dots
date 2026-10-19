@@ -9,7 +9,6 @@ import "../../../theme.js" as Theme
 //   1. Top row:    Wi-Fi / Bluetooth / CPU governor toggles (ExpressiveButton)
 //   2. Middle row: Quick action pills (share / game mode / OCR / colour picker)
 //   3. Bottom:     Brightness and volume sliders (ExpressiveSlider)
-// Right-click on Wi-Fi / BT / sliders opens the corresponding menu overlay.
 
 Lib.Card {
     id: root
@@ -21,7 +20,6 @@ Lib.Card {
     property bool active:   true
     property bool autoMode: true
 
-    readonly property string _qsRoot: Qt.resolvedUrl("../../").toString().replace("file://", "")
 
     // Shell commands — polling and one-shot actions
     readonly property var cmds: ({
@@ -301,9 +299,6 @@ Lib.Card {
                 Layout.fillWidth: true
                 accentColor:      Theme.accent
                 onUserChanged:    det(root.cmdBri(Math.round(value)))
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                }
             }
 
             Lib.ExpressiveSlider {
@@ -313,9 +308,6 @@ Lib.Card {
                 Layout.fillWidth: true
                 accentColor:      Theme.accent
                 onUserChanged:    det(root.cmdVol(Math.round(value)))
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                }
             }
         }
     }

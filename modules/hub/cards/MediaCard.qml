@@ -12,7 +12,7 @@ import "../../../theme.js" as Theme
 // MediaCard — MPRIS now-playing card for the Hub panel.
 //
 // Shows album art, title, artist, progress and playback controls.
-// Clicking the card opens the standalone now_playing overlay.
+// Clicking the card focuses the Spotify window.
 // Auto-hides when nothing has been playing for > 60 seconds.
 
 Rectangle {
@@ -32,7 +32,6 @@ Rectangle {
         gap:        6
     })
 
-    readonly property string _qsRoot: Qt.resolvedUrl("../../").toString().replace("file://", "")
 
     // ── DEFAULT PALETTE (overridden by colour extraction from album art) ───────
     property color accentColor: Qt.rgba(0.85, 0.85, 0.85, 1)

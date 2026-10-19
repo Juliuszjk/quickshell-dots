@@ -1,7 +1,5 @@
 module audio
 AudioTab 1.0 AudioTab.qml
-AudioContent 1.0 AudioContent.qml
-AudioFooter 1.0 AudioFooter.qml
 AudioItemDelegate 1.0 AudioItemDelegate.qml
 AudioRoot 1.0 AudioRoot.qml
 InputTab 1.0 InputTab.qml

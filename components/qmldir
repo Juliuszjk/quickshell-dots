@@ -6,5 +6,4 @@ ExpressiveButton 1.0 controls/ExpressiveButton.qml
 ExpressiveSlider 1.0 controls/ExpressiveSlider.qml
 MediaButton 1.0 controls/MediaButton.qml
 Ripple 1.0 effects/Ripple.qml
-WavyLine 1.0 widgets/WavyLine.qml
 WavyProgress 1.0 widgets/WavyProgress.qml

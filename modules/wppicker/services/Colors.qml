@@ -14,9 +14,6 @@ Item {
     property var  palettes:     []
     property bool loadingColors: false
 
-    // Legacy alias so existing code using previewColors still works
-    property var previewColors: sources
-
     Process {
         id:      colorProc
         running: false

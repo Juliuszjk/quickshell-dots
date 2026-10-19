@@ -8,8 +8,7 @@ Item {
     required property var shell
 
     readonly property var cfg: ({
-        refreshRate: 1500,
-        settingsCmd: "pavucontrol"
+        refreshRate: 1500
     })
 
     readonly property var cmds: ({
@@ -204,11 +203,6 @@ Item {
     function runCmdRefresh(cmd) {
         Quickshell.execDetached(["bash", "-c", cmd])
         refreshTimer.restart()
-    }
-
-    function openPavucontrol() {
-        Quickshell.execDetached([ctx.cfg.settingsCmd])
-        Qt.quit()
     }
 
     function toggleBtProfile() {

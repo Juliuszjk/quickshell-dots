@@ -1,7 +1,6 @@
 module network
 NetworkLeft 1.0 NetworkLeft.qml
 NetworkRight 1.0 NetworkRight.qml
-NetworkRoot 1.0 NetworkRoot.qml
 NetworkTab 1.0 NetworkTab.qml
 NetworkSettings 1.0 NetworkSettings.qml
 NetworkAdvanced 1.0 NetworkAdvanced.qml

@@ -48,18 +48,4 @@ IconTextButton {
         NumberAnimation { target: batteryItem; property: "opacity"; to: 0.3; duration: 500 }
         NumberAnimation { target: batteryItem; property: "opacity"; to: 1.0; duration: 500 }
     }
-
-    Rectangle {
-        id:      powerSurge
-        anchors.centerIn: parent
-        width:   batteryItem.width; height: batteryItem.height; radius: batteryItem.height / 2
-        color:   "transparent"; border.width: 0; border.color: "transparent"
-        opacity: 0; scale: 1.0
-    }
-    onPluggedChanged: if (plugged) surgeAnim.restart()
-    ParallelAnimation {
-        id: surgeAnim
-        NumberAnimation { target: powerSurge; property: "scale";   from: 1.0; to: 1.45; duration: 520; easing.type: Easing.OutCubic }
-        NumberAnimation { target: powerSurge; property: "opacity"; from: 1.0; to: 0.0;  duration: 520; easing.type: Easing.OutCubic }
-    }
 }

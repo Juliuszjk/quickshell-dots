@@ -18,7 +18,6 @@ ShellRoot {
         active: false
         source: "modules/wppicker/Picker.qml"
         onLoaded: {
-            item.embedded = true
             item.closed.connect(() => { wpPickerLoader.active = false })
         }
     }

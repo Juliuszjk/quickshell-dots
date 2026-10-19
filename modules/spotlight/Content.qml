@@ -14,7 +14,6 @@ Item {
     required property var spotlight
     required property int cardWidth
     required property int cardVerticalOffset
-    required property string sshWindowRule
 
     anchors.fill: parent
 

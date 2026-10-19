@@ -1,8 +1,5 @@
 module popouts
-PopoutWindow 1.0 PopoutWindow.qml
-ActionButton 1.0 ActionButton.qml
 FlagRow 1.0 FlagRow.qml
-MenuTab 1.0 MenuTab.qml
 PillSelector 1.0 PillSelector.qml
 SectionLabel 1.0 SectionLabel.qml
 SliderTrack 1.0 SliderTrack.qml

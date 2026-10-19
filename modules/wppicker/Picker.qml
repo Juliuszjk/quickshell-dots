@@ -34,15 +34,11 @@ PanelWindow {
     property real sleepY:              -1
     property string pendingPath:       ""
     property int    selectedColorIndex: 0
-    property bool   embedded:          false
 
     signal closed()
 
     function dismiss() {
-        if (embedded)
-            closed()
-        else
-            Qt.quit()
+        closed()
     }
 
     function resetMouseTracking() {
@@ -133,7 +129,7 @@ PanelWindow {
         anchors.centerIn: parent
         visible_:           root.overlayVisible
         wallpaperName:      carousel.selectedName()
-        previewColors:      colors.previewColors
+        previewColors:      colors.sources
         loadingColors:      colors.loadingColors
         selectedColorIndex: root.selectedColorIndex
     }
