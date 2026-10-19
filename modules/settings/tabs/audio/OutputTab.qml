@@ -7,6 +7,7 @@ import "../../../../services" as Svc
 // OutputTab — list of audio output devices.
 
 ListView {
+    id: list
     required property var ctx
 
     Layout.fillWidth: true
@@ -15,5 +16,5 @@ ListView {
     spacing: 8
     ScrollBar.vertical: ScrollBar { active: true; width: 4 }
 
-    delegate: AudioItemDelegate { ctx: ListView.view.ctx; type: "sink" }
+    delegate: AudioItemDelegate { ctx: list.ctx; type: "sink" }
 }

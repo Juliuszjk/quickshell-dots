@@ -15,11 +15,13 @@ Rectangle {
     required property var modelData   // PwNode
     property string type: "sink"
 
+    // The node goes null for a moment while a stream disappears, before the
+    // delegate is destroyed, so every read is null-safe
     readonly property var    node:      modelData
-    readonly property string name:      node.name
+    readonly property string name:      node?.name ?? ""
     readonly property string desc:      Svc.Audio.labelOf(node)
     readonly property bool   isDefault: node === Svc.Audio.sink || node === Svc.Audio.source
-    readonly property bool   muted:     node.audio?.muted ?? false
+    readonly property bool   muted:     node?.audio?.muted ?? false
     readonly property int    vol:       Svc.Audio.volumeOf(node)
 
     width: ListView.view ? ListView.view.width : 0

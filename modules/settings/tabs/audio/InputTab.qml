@@ -7,6 +7,7 @@ import "../../../../services" as Svc
 // InputTab — list of audio input devices (microphones).
 
 ListView {
+    id: list
     required property var ctx
 
     Layout.fillWidth: true
@@ -16,5 +17,5 @@ ListView {
     spacing: 8
     ScrollBar.vertical: ScrollBar { active: true; width: 4 }
 
-    delegate: AudioItemDelegate { ctx: ListView.view.ctx; type: "source" }
+    delegate: AudioItemDelegate { ctx: list.ctx; type: "source" }
 }
