@@ -65,8 +65,8 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      CommandPoll helper
 utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Calendars, Dates; scripts/ (weather.sh, calendar-sync.sh,
-                     wp-source-colors.sh, gcal-event.py: delete one event by id
+                     Calendars, Dates; scripts/ (weather.sh, wp-source-colors.sh,
+                     gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
 components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButton,
                      ExpressiveButton, ExpressiveSlider, Chip…), containers/Card,
@@ -84,7 +84,7 @@ modules/
   notifications/     Popups + notification center
   calendar/          Calendar menu + event editor (data from services/CalendarService)
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
-  wppicker/          Wallpaper picker (~/Pictures/Wallpapers, swww) + matugen color selection
+  wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
 assets/              Icons, emoji data, profile picture
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
                      bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
@@ -106,7 +106,7 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
   and is registered once, in its own folder's qmldir; never re-export it from another
   module's qmldir (that creates a second instance).
 - External tools that are called: hyprctl, nmcli, bluetoothctl, pactl/wpctl, brightnessctl,
-  cliphist, matugen, swww, grimblast, trans, gcalcli/khal, vdirsyncer, jq, curl, python3.
+  cliphist, matugen, awww, grim/slurp, trans, gcalcli, jq, curl, python3 (README lists all packages).
 
 ## Theming & visual consistency (Material 3 Expressive)
 
@@ -212,8 +212,8 @@ and config writing in the HyprConfig service; MediaCard uses `hub/components/med
 
 Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
 rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
-headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs.
-Next: the README. Remaining big files to consider:
+headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs;
+README.md (features, packages, install). Screenshots still to be added by the user. Remaining big files to consider:
 `bar/popouts/NetworkMenu.qml` (~450), `spotlight/components/WeatherView.qml` (~385).
 - **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
   The shell must never change a connection on its own; only explicit clicks do. Changes
@@ -236,10 +236,9 @@ Next: the README. Remaining big files to consider:
 - Much of the layout was adapted from other people's Quickshell repos plus AI-written code,
   and the sources aren't tracked. Before the repo goes public, review licensing: no
   `LICENSE` should be added without the user's decision, and README credits should be
-  added where sources are known.
+  added where sources are known. The user leans towards **AGPL-3.0** (same as their
+  Noted app); decide before publishing.
 
 ## Open TODO
 
-The full list is in the Noted note "TODO quickshell". Small items not tracked there:
-
-- [ ] `utils/scripts/calendar-sync.sh` has a stale "Place at" path in its header.
+The full list is in the Noted note "TODO quickshell".
