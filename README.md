@@ -4,7 +4,13 @@ A personal desktop shell for [Hyprland](https://hyprland.org), built with
 [Quickshell](https://quickshell.org) in a Material 3 Expressive style. All colours come
 from the wallpaper through [matugen](https://github.com/InioX/matugen).
 
-<!-- Screenshots: add images to docs/screenshots/ and reference them here. -->
+![Spotlight with the command list](docs/screenshots/spotlight.webp)
+
+![Bar](docs/screenshots/bar.webp)
+
+| Settings | OSD and notification |
+|---|---|
+| ![Settings → Display](docs/screenshots/settings.webp) | ![Brightness OSD](docs/screenshots/osd.webp)<br>![Notification](docs/screenshots/notification.webp) |
 
 ## Features
 
