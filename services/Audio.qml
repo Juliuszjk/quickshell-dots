@@ -1,0 +1,83 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+
+// Audio — single source of truth for volume and mute, backed by native Pipewire.
+// Every view (OSD, settings, hub) binds to these nodes, so a change made in one
+// place shows up everywhere at once. Volumes are percentages (0–maxVolume).
+// The `volume` keybind script writes the cache files below after each change;
+// that is reported as stepped() so the OSD can pop up.
+
+Singleton {
+    id: root
+
+    readonly property int    maxVolume: 150
+    readonly property string cacheDir:  Quickshell.env("HOME") + "/.cache/quickshell"
+
+    signal stepped()
+
+    // ── NODES ─────────────────────────────────────────────────────────────────
+    readonly property PwNode sink:   Pipewire.defaultAudioSink
+    readonly property PwNode source: Pipewire.defaultAudioSource
+
+    readonly property var audioNodes: Pipewire.nodes.values.filter(n => n.audio !== null)
+    readonly property var sinks:   audioNodes.filter(n => n.isSink && !n.isStream)
+    readonly property var sources: audioNodes.filter(n => !n.isSink && !n.isStream)
+    readonly property var streams: audioNodes.filter(n => n.isSink && n.isStream)
+
+    // Node properties and volumes are only live while the node is tracked
+    PwObjectTracker { objects: root.audioNodes }
+
+    // ── DEFAULT SINK / SOURCE ─────────────────────────────────────────────────
+    readonly property int  volume:   volumeOf(sink)
+    readonly property bool muted:    sink?.audio?.muted ?? false
+    readonly property bool micMuted: source?.audio?.muted ?? false
+
+    // ── ACTIONS ───────────────────────────────────────────────────────────────
+    function volumeOf(node) {
+        return node?.audio ? Math.round(node.audio.volume * 100) : 0
+    }
+
+    function setVolume(node, percent) {
+        if (!node?.audio) return
+        node.audio.volume = Math.max(0, Math.min(root.maxVolume, percent)) / 100
+    }
+
+    function toggleMute(node) {
+        if (node?.audio) node.audio.muted = !node.audio.muted
+    }
+
+    function setDefault(node) {
+        if (node.isSink) Pipewire.preferredDefaultAudioSink = node
+        else             Pipewire.preferredDefaultAudioSource = node
+    }
+
+    // Display name: streams carry it in properties, devices in description
+    function labelOf(node) {
+        if (!node) return ""
+        if (node.isStream) {
+            const p = node.properties
+            return p["application.name"] || p["media.name"] || node.name || "Unknown App"
+        }
+        return node.description || node.nickname || node.name
+    }
+
+    // ── KEYBIND TRIGGER ───────────────────────────────────────────────────────
+    // Only the fact that a file was rewritten matters, the values come from Pipewire
+    component StepWatcher: FileView {
+        property bool ready: false
+        watchChanges: true
+        preload:      true
+        printErrors:  false
+        onFileChanged: reload()
+        onLoaded: {
+            if (ready) root.stepped()
+            ready = true
+        }
+    }
+
+    StepWatcher { path: root.cacheDir + "/volume" }
+    StepWatcher { path: root.cacheDir + "/mic" }
+}

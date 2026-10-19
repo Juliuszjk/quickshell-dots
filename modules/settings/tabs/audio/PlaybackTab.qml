@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
+import "../../../../services" as Svc
 import "../../../../theme.js" as Theme
 
 Item {
@@ -12,7 +14,7 @@ Item {
         id: listView
         anchors.fill: parent
         clip: true
-        model: ctx.appsModel
+        model: ScriptModel { values: Svc.Audio.streams }
         spacing: 8
         
         ScrollBar.vertical: ScrollBar {
@@ -47,6 +49,6 @@ Item {
         font.family: Theme.textFont
         font.pixelSize: 14
         color: Theme.fgMuted
-        visible: ctx.appsModel.count === 0
+        visible: Svc.Audio.streams.length === 0
     }
 }

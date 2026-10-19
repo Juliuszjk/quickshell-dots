@@ -2,5 +2,4 @@ module popouts
 FlagRow 1.0 FlagRow.qml
 PillSelector 1.0 PillSelector.qml
 SectionLabel 1.0 SectionLabel.qml
-SliderTrack 1.0 SliderTrack.qml
 ValueSlider 1.0 ValueSlider.qml

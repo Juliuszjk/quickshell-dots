@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
+import "../../../../services" as Svc
 
 ListView {
     required property var ctx
@@ -8,7 +10,7 @@ ListView {
     Layout.fillWidth: true
     Layout.fillHeight: true
     clip: true
-    model: ctx.inputModel
+    model: ScriptModel { values: Svc.Audio.sources }
     spacing: 8
     ScrollBar.vertical: ScrollBar { active: true; width: 4 }
 

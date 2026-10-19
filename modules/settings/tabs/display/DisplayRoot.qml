@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "../../../../services" as Svc
 
 Item {
     id: ctx
@@ -16,7 +17,6 @@ Item {
 
     readonly property var cmds: ({
         monInfo: "hyprctl -j monitors 2>/dev/null | jq -r '.[] | \"\\(.name)|\\(.width)x\\(.height)|\\(.refreshRate|floor)\"'",
-        briGet: "brightnessctl -m -d intel_backlight 2>/dev/null | cut -d, -f4 | tr -d '% ' || echo 50",
         get readAll() {
             const L = ctx.themeLua, I = ctx.hyprLua, D = ctx.idleConf
             const getn =
@@ -106,8 +106,7 @@ Item {
     ]
 
     property int currentTab: 0
-    property int brightness: 50
-    property bool briDragging: false
+    readonly property int brightness: Svc.Brightness.percent
     property int nightMode: 0
 
     property var monitors: []
@@ -168,22 +167,6 @@ Item {
        const parts = path.split(":").map(p => p.trim())
        const luaVal = (typeof value === "boolean") ? (value ? "true" : "false") : value
        return "hyprctl eval \"hl.config({ " + luaNestedExpr(parts, luaVal) + " })\""
-    }
-
-    FileView {
-        id: briStateWatcher
-        path: Quickshell.env("HOME") + "/.cache/quickshell/brightness"
-        watchChanges: true
-        preload: true
-        onFileChanged: reload()
-        onTextChanged: {
-            const raw = text().trim()
-            if (ctx.briDragging || raw.indexOf("silent") !== -1) return
-            const v = parseInt(raw, 10)
-            if (!isNaN(v)) {
-                ctx.brightness = Math.max(1, Math.min(100, v))
-            }
-        }
     }
 
     FileView {
@@ -261,18 +244,6 @@ Item {
     }
 
     Process {
-        id: procBriGet
-        command: ["bash", "-c", ctx.cmds.briGet]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const n = parseInt(String(text).trim(), 10)
-                if (!isNaN(n)) ctx.brightness = n
-            }
-        }
-    }
-
-    Process {
         id: procReadAll
         running: false
         command: ["bash", "-c", ctx.cmds.readAll]
@@ -327,19 +298,7 @@ Item {
         repeat: true
         running: ctx.Window.window ? ctx.Window.window.visible : false
         onTriggered: {
-            procBriGet.running = true
             procMonInfo.running = true
-        }
-    }
-
-    Timer {
-        id: briThrottle
-        interval: 60
-        property int pending: -1
-        onTriggered: {
-            if (pending < 0) return
-            Quickshell.execDetached(cmdSetBrightness(pending))
-            pending = -1
         }
     }
 
@@ -364,13 +323,7 @@ Item {
         return ["bash", "set-monitor-mode", name, res + "@" + hz]
     }
 
-    function cmdSetBrightness(val) {
-        const briCache = Quickshell.env("HOME") + "/.cache/quickshell/brightness"
-        return ["bash", "-c", "brightnessctl -d intel_backlight set " + val + "% && echo '" + val + ":silent' > \"" + briCache + "\""]
-    }
-
     function refreshAll() {
-        procBriGet.running = true
         procMonInfo.running = true
         procReadAll.running = true
     }
@@ -399,9 +352,7 @@ Item {
     }
 
     function setBrightness(v) {
-        ctx.brightness = Math.max(1, Math.min(100, v))
-        briThrottle.pending = ctx.brightness
-        if (!briThrottle.running) briThrottle.start()
+        Svc.Brightness.set(v)
     }
 
     Timer {

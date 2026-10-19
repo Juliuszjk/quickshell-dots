@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "."
+import "../../../components/controls"
 
 Item {
     id: root
@@ -22,7 +23,6 @@ Item {
     signal setVolume(int value)
     signal dragStarted()
     signal dragEnded()
-    signal wheelDelta(int delta)
 
     RowLayout {
         anchors { fill: parent; leftMargin: root.sizing.cardMarginH; rightMargin: root.sizing.cardMarginH }
@@ -107,23 +107,24 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.sizing.sliderContainerH
 
-                OsdSlider {
+                TrackSlider {
                     anchors.fill: parent
-                    value:        root.volume
-                minimum:      0
-                maximum:      root.volMax
-                isDragging:   root.isDragging
-                sizing:       root.sizing
-                opacities:    root.opacities
-                timingAnim:   root.timingAnim
-                fillColor:    root.sliderColor
-                useGradient:  false
-                dimmedOpacity: root.muted ? 0.35 : 1.0
+                    value:     root.volume
+                    to:        root.volMax
+                    fillColor: root.sliderColor
+                    opacity:   root.muted ? 0.35 : 1.0
+                    trackColor:        Qt.alpha(Theme.bgItem, root.opacities.sliderTrack)
+                    trackHeight:       root.sizing.sliderTrackNorm
+                    trackHeightActive: root.sizing.sliderTrackDrag
+                    thumbSize:         root.sizing.sliderThumbNorm
+                    thumbSizeActive:   root.sizing.sliderThumbDrag
+                    dotSize:           root.sizing.sliderThumbDot
+                    wheelStep:         5
+                    Behavior on opacity { NumberAnimation { duration: root.timingAnim.colorMid } }
 
-                onSliderValueChanged: v => root.setVolume(v)
-                onDragStarted:  root.dragStarted()
-                onDragEnded:    root.dragEnded()
-                    onWheelDelta:   d => root.wheelDelta(d)
+                    onMoved:       v => root.setVolume(v)
+                    onDragStarted: root.dragStarted()
+                    onDragEnded:   root.dragEnded()
                 }
             }
         }

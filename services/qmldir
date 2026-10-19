@@ -10,3 +10,5 @@ singleton TitleState 1.0 TitleState.qml
 singleton AvatarState 1.0 AvatarState.qml
 singleton FocusMode 1.0 FocusMode.qml
 singleton Private 1.0 Private.qml
+singleton Audio 1.0 Audio.qml
+singleton Brightness 1.0 Brightness.qml

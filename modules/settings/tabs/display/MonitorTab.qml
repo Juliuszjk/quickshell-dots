@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
+import "../../../../components/controls"
 
 ColumnLayout {
     id: tab
@@ -51,15 +52,12 @@ ColumnLayout {
                     }
                 }
 
-                SliderTrack {
+                TrackSlider {
                     Layout.fillWidth: true
-                    val: ctx.brightness
-                    valMin: 1
-                    valMax: 100
-                    dragging: ctx.briDragging
-                    onSetVal: function(v) { ctx.setBrightness(v) }
-                    onDragStart: function() { ctx.briDragging = true }
-                    onDragEnd: function() { ctx.briDragging = false }
+                    value: ctx.brightness
+                    from:  1
+                    to:    100
+                    onMoved: v => ctx.setBrightness(v)
                 }
             }
         }

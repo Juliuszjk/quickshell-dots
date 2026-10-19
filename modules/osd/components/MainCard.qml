@@ -24,8 +24,6 @@ OsdCard {
     signal setBrightness(int value)
     signal dragStarted()
     signal dragEnded()
-    signal volumeWheelDelta(int delta)
-    signal brightnessWheelDelta(int delta)
 
     VolumePanel {
         anchors.fill: parent
@@ -47,7 +45,6 @@ OsdCard {
         onSetVolume:    v => root.setVolume(v)
         onDragStarted:  root.dragStarted()
         onDragEnded:    root.dragEnded()
-        onWheelDelta:   d => root.volumeWheelDelta(d)
     }
 
     BrightnessPanel {
@@ -66,6 +63,5 @@ OsdCard {
         onSetBrightness: v => root.setBrightness(v)
         onDragStarted:   root.dragStarted()
         onDragEnded:     root.dragEnded()
-        onWheelDelta:    d => root.brightnessWheelDelta(d)
     }
 }

@@ -18,8 +18,6 @@ Item {
         id: audioCtx
     }
 
-    Component.onCompleted: audioCtx.refreshStatus()
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 30

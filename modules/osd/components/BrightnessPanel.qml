@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "."
+import "../../../components/controls"
 
 Item {
     id: root
@@ -18,7 +19,6 @@ Item {
     signal setBrightness(int value)
     signal dragStarted()
     signal dragEnded()
-    signal wheelDelta(int delta)
 
     RowLayout {
         anchors { fill: parent; leftMargin: root.sizing.cardMarginH; rightMargin: root.sizing.cardMarginH }
@@ -74,23 +74,24 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: root.sizing.sliderContainerH
 
-                OsdSlider {
+                TrackSlider {
                     anchors.fill: parent
-                    value:         root.briPercent
-                minimum:       root.briMin
-                maximum:       root.briMax
-                isDragging:    root.isDragging
-                sizing:        root.sizing
-                opacities:     root.opacities
-                timingAnim:    root.timingAnim
-                fillColor:     Theme.accentSlider
-                useGradient:   true
-                dimmedOpacity: 1.0
+                    value:     root.briPercent
+                    from:      root.briMin
+                    to:        root.briMax
+                    fillColor: Theme.accentSlider
+                    gradient:  true
+                    trackColor:        Qt.alpha(Theme.bgItem, root.opacities.sliderTrack)
+                    trackHeight:       root.sizing.sliderTrackNorm
+                    trackHeightActive: root.sizing.sliderTrackDrag
+                    thumbSize:         root.sizing.sliderThumbNorm
+                    thumbSizeActive:   root.sizing.sliderThumbDrag
+                    dotSize:           root.sizing.sliderThumbDot
+                    wheelStep:         5
 
-                onSliderValueChanged: v => root.setBrightness(v)
-                onDragStarted:  root.dragStarted()
-                onDragEnded:    root.dragEnded()
-                    onWheelDelta:   d => root.wheelDelta(d)
+                    onMoved:       v => root.setBrightness(v)
+                    onDragStarted: root.dragStarted()
+                    onDragEnded:   root.dragEnded()
                 }
             }
         }

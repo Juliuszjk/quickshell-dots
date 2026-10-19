@@ -2,20 +2,22 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../components/controls"
+import "../../../../services" as Svc
 
 Rectangle {
     id: delRoot
 
     required property var ctx
+    required property var modelData   // PwNode
     property string type: "sink"
 
-    required property int id
-    required property string name
-    required property string desc
-    required property bool isDefault
-    required property bool muted
-    required property int vol
-    required property bool isDragging
+    readonly property var    node:      modelData
+    readonly property string name:      node.name
+    readonly property string desc:      Svc.Audio.labelOf(node)
+    readonly property bool   isDefault: node === Svc.Audio.sink || node === Svc.Audio.source
+    readonly property bool   muted:     node.audio?.muted ?? false
+    readonly property int    vol:       Svc.Audio.volumeOf(node)
 
     width: ListView.view ? ListView.view.width : 0
     height: 72
@@ -80,7 +82,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ctx.runCmdRefresh(ctx.cmdSetDefault(type, id))
+                    onClicked: Svc.Audio.setDefault(delRoot.node)
                 }
             }
         }
@@ -118,82 +120,20 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ctx.runCmdRefresh(ctx.cmdToggleMute(type, id))
+                    onClicked: Svc.Audio.toggleMute(delRoot.node)
                 }
             }
 
-            Item {
+            TrackSlider {
                 Layout.fillWidth: true
-                height: 24
-
-                Rectangle {
-                    id: track
-                    width: parent.width
-                    height: 6
-                    radius: 3
-                    color: Qt.darker(Theme.bgCard, 1.2)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Rectangle {
-                    height: 6
-                    radius: 3
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(6, track.width * (vol / 150.0))
-                    color: muted ? Theme.fgMuted : Theme.accent
-                    Behavior on width {
-                        NumberAnimation {
-                            duration: delRoot.isDragging ? 0 : 120
-                            easing.type: Easing.OutQuad
-                        }
-                    }
-                    Behavior on color { ColorAnimation { duration: 150 } }
-
-                    Rectangle {
-                        width: 12
-                        height: 12
-                        radius: 6
-                        color: "white"
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    }
-                }
-
-                MouseArea {
-                    anchors {
-                        left: parent.left
-                        right: parent.right
-                        verticalCenter: parent.verticalCenter
-                    }
-                    height: 32
-                    cursorShape: Qt.PointingHandCursor
-                    preventStealing: true
-                    propagateComposedEvents: false
-
-                    function apply(mx) {
-                        const v = Math.round(Math.max(0, Math.min(150, (mx / track.width) * 150)))
-                        delRoot.vol = v
-                        ctx.runCmd(ctx.cmdSetVol(type, id, v))
-                    }
-
-                    onPressed: function(e) {
-                        delRoot.isDragging = true
-                        ctx.isDraggingAny = true
-                        apply(e.x)
-                    }
-                    onPositionChanged: function(e) {
-                        if (!pressed) return
-                        const pt = mapToItem(track, e.x, 0)
-                        apply(pt.x)
-                    }
-                    onReleased: function(e) {
-                        delRoot.isDragging = false
-                        ctx.isDraggingAny = false
-                    }
-                    onCanceled: {
-                        delRoot.isDragging = false
-                        ctx.isDraggingAny = false
-                    }
-                }
+                value:     vol
+                to:        Svc.Audio.maxVolume
+                wheelStep: 5
+                fillColor: muted ? Theme.fgMuted : Theme.accent
+                trackColor: Qt.darker(Theme.bgCard, 1.2)
+                trackHeight:       6
+                trackHeightActive: 10
+                onMoved: v => Svc.Audio.setVolume(delRoot.node, v)
             }
 
             Label {

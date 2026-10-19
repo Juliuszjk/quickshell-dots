@@ -1,31 +1,20 @@
 import QtQuick
-import Quickshell
 
 QtObject {
     id: root
 
-    readonly property string cacheDir: Quickshell.env("HOME") + "/.cache/quickshell"
-
     readonly property var paths: ({
-        mic:   cacheDir + "/mic",
-        vol:   cacheDir + "/volume",
-        bri:   cacheDir + "/brightness",
         night: "/tmp/night_mode_state"
     })
 
     readonly property var cmds: ({
-        micToggle: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"],
-        volMute:   ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@",   "toggle"],
-        volSet: function(v) { return ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", (v / 100).toFixed(2), "--limit", "1.5"] },
-        briSet:      function(p) { return ["bash", "-c", "brightnessctl -d intel_backlight set " + p + "% && echo " + p + " > " + root.paths.bri + " &"] },
         nightToggle: ["bash", "-c", "cycle-night"],
-        sinkPoll: ["bash", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
+        sinkPoll:    ["bash", "-c", "wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null"]
     })
 
     readonly property var timing: ({
         osdHide:    2600,
         windowHide: 350,
-        throttle:   40,
         sinkPoll:   6000
     })
 
@@ -61,7 +50,6 @@ QtObject {
         sliderThumbNorm:  14,
         sliderThumbDrag:  18,
         sliderThumbDot:   7,
-        sliderThumbDotR:  3.5,
         briLabelSize:     13,
         briIconBaseSize:  28,
         briIconBoost:     6,
@@ -85,11 +73,6 @@ QtObject {
         briPulseScale:  1.18,
         colorFast:      150,
         colorMid:       200,
-        colorSlow:      400,
-        trackH:         120,
-        trackW:         120,
-        thumbSize:      120,
-        glowColor:      150,
         micScale:       150,
         micScaleDown:   0.92
     })
@@ -105,7 +88,6 @@ QtObject {
         valueText:    0.85,
         micMuteBg:    0.15,
         micHoverBg:   0.06,
-        thumbDot:     0.75
     })
 
     readonly property var icons: ({

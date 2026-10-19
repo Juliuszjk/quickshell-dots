@@ -34,8 +34,6 @@ Item {
     signal toggleNight()
     signal dragStarted()
     signal dragEnded()
-    signal volumeWheelDelta(int delta)
-    signal brightnessWheelDelta(int delta)
 
     anchors.fill: parent
 
@@ -76,8 +74,6 @@ Item {
                 onSetBrightness:        v => root.setBrightness(v)
                 onDragStarted:          root.dragStarted()
                 onDragEnded:            root.dragEnded()
-                onVolumeWheelDelta:     d => root.volumeWheelDelta(d)
-                onBrightnessWheelDelta: d => root.brightnessWheelDelta(d)
             }
 
             SideCard {
