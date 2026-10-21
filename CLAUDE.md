@@ -237,11 +237,11 @@ services (`Network.signalIcon`, `BluetoothService.typeIcon` / `batteryIcon`).
 
 - `.gitignore`: `private/*` (except the example), `.cache/`, `*.bak*`, `*.qmlc`, `.qmlc/`.
 - `modules/now_playing/` was removed on 2026-10-19 (it stays in git history, first
-  commit `5f3873c`). It was a prebuilt Flutter "now playing" overlay (~23 MB: binary +
+  commit `c7aa7e2`). It was a prebuilt Flutter "now playing" overlay (~23 MB: binary +
   `lib/*.so` + `data/`), built by the user from a project in `~/Documents/now_playing`
   (source since deleted, originally based on someone else's repo). Nothing launched it
   anymore: MediaCard focuses Spotify instead. If the user wants it back, restore it with
-  `git checkout 5f3873c -- modules/now_playing` and wire it to MediaCard's click handler.
+  `git checkout c7aa7e2 -- modules/now_playing` and wire it to MediaCard's click handler.
 - License: **AGPL-3.0-or-later** (`LICENSE`, same text and wording as the user's Noted
   app; decided 2026-10-19). Much of the layout was adapted from other people's Quickshell
   repos and then reworked with AI, and the sources weren't tracked, so README *Credits*
