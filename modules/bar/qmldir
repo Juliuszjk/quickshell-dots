@@ -7,6 +7,7 @@ TraySubMenu 1.0 popouts/TraySubMenu.qml
 TrayItem 1.0 components/TrayItem.qml
 Workspaces 1.0 components/Workspaces.qml
 TitleCenter 1.0 components/TitleCenter.qml
+ApolloIsland 1.0 components/ApolloIsland.qml
 Updates 1.0 components/Updates.qml
 Battery 1.0 components/Battery.qml
 BarDropdownMenu 1.0 components/BarDropdownMenu.qml

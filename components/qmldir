@@ -11,6 +11,7 @@ Toggle 1.0 controls/Toggle.qml
 TrackSlider 1.0 controls/TrackSlider.qml
 ClickRipple 1.0 effects/ClickRipple.qml
 Shimmer 1.0 effects/Shimmer.qml
+VoiceWave 1.0 effects/VoiceWave.qml
 FlagRow 1.0 popouts/FlagRow.qml
 PillSelector 1.0 popouts/PillSelector.qml
 ValueSlider 1.0 popouts/ValueSlider.qml

@@ -1,3 +1,4 @@
 module Effects
 Shimmer 1.0 Shimmer.qml
 ClickRipple 1.0 ClickRipple.qml
+VoiceWave 1.0 VoiceWave.qml

@@ -6,7 +6,8 @@ import "../../utils"
 import "../../theme.js" as Theme
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
-// the middle, tray, updates, connectivity, battery and clock on the right.
+// the middle (or Apollo's island while the assistant is awake), tray, updates,
+// connectivity, battery and clock on the right.
 
 PanelWindow {
     id: win
@@ -14,9 +15,17 @@ PanelWindow {
     signal requestHubToggle()
     signal requestSettingsOpen(int tabIndex)
 
+    readonly property int barH: 40
+
     anchors { top: true; left: true; right: true }
-    implicitHeight: 40
+    // Taller only while Apollo's card may drop below the bar; the mask keeps the
+    // extra area click-through except for the capsule itself
+    implicitHeight: apolloIsland.needsRoom ? barH + apolloIsland.reserveBelow : barH
     color: "transparent"
+    mask: Region {
+        x: 0; y: 0; width: win.width; height: win.barH
+        Region { item: apolloIsland.capsule }
+    }
 
     WlrLayershell.layer:         WlrLayer.Top
     WlrLayershell.exclusiveZone: 38
@@ -48,11 +57,14 @@ PanelWindow {
 
     Item {
         anchors {
-            fill:        parent
+            top:         parent.top
+            left:        parent.left
+            right:       parent.right
             margins:     4
             leftMargin:  12
             rightMargin: 12
         }
+        height: win.barH - 8
 
         Workspaces {
             win:        win
@@ -65,6 +77,15 @@ PanelWindow {
         TitleCenter {
             barPalette: barPalette
             anchors.centerIn: parent
+            opacity: apolloIsland.open ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
+        }
+
+        ApolloIsland {
+            id: apolloIsland
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top:              parent.top
+            height:                   parent.height
         }
 
         Row {
