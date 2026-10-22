@@ -16,6 +16,9 @@ Item {
     readonly property var windows: Hyprland.toplevels.values.filter(t =>
         t.address && t.workspace && t.title && t.lastIpcObject?.mapped !== false)
 
+    // Changes only when a window opens, closes or gets its class, not on title changes
+    readonly property string signature: root.windows.map(t => t.address + ":" + root.classOf(t)).join(" ")
+
     // Class from the last IPC snapshot, or the Wayland app id
     function classOf(t) { return t.lastIpcObject?.class || t.wayland?.appId || "" }
 

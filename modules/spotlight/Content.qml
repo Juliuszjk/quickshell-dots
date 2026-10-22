@@ -27,17 +27,38 @@ Item {
         commands: commands
         mode:     root.activeMode
         active:   root.spotlight.visible
-        onRendered: {
+        onRendered: (keep) => {
+            // Background updates keep the selected row (looked up by its action)
+            if (keep && root.selectedAction !== "") {
+                for (let i = 0; i < model.count; i++) {
+                    if (model.get(i).action === root.selectedAction) {
+                        root.selectedIndex = i
+                        resultsList.positionViewAtIndex(i, ListView.Contain)
+                        root.syncSelectedAction()
+                        return
+                    }
+                }
+            }
             root.selectedIndex = 0
             if (model.count > 0 && model.get(0).type === "divider") root.moveSelection(1)
+            root.syncSelectedAction()
         }
     }
 
     // ── UI STATE ──────────────────────────────────────────────────────────────
     property int    selectedIndex: 0
+    property string selectedAction: ""   // action of the selected row, kept across re-renders
     property bool   blockMouse:    false
     property string activeMode:    ""
     property string activePrefix:  ""
+
+    onSelectedIndexChanged: syncSelectedAction()
+
+    // The rebuilt model can hold a different row at the same index
+    function syncSelectedAction() {
+        const i = root.selectedIndex
+        root.selectedAction = i >= 0 && i < search.model.count ? search.model.get(i).action : ""
+    }
 
     readonly property bool isTransMode: activeMode === commands.cmdTrans || activeMode === commands.cmdDef
 

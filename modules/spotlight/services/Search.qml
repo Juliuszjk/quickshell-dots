@@ -13,7 +13,8 @@ Item {
     property string mode:   ""      // active prefix mode ("" = global search)
     property bool   active: false   // Spotlight is visible
 
-    signal rendered()               // `model` was rebuilt; the view resets its selection
+    signal rendered(bool keep)      // `model` was rebuilt; the view resets its selection,
+                                    // or keeps it (`keep`) after a background update
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property string lastQuery:         ""
@@ -51,32 +52,34 @@ Item {
 
     EmojiEngine {
         id: emojiEngine
-        onReadyChanged: if (ready) root.filterAll(root.lastQuery)
+        onReadyChanged: if (ready) root.filterAll(root.lastQuery, true)
     }
 
     ClipboardEngine {
         id: clipboardEngine
-        onReadyChanged: if (ready) root.filterAll(root.lastQuery)
+        onReadyChanged: if (ready) root.filterAll(root.lastQuery, true)
     }
 
     CalcEngine {
         id: calcEngine
-        onResultReady: (res) => { root.currentCalc = res; root.renderList() }
+        onResultReady: (res) => { root.currentCalc = res; root.renderList(true) }
     }
 
     TranslateEngine {
         id: translateEngine
-        onResultReady: (res) => { root.currentTranslate = res; root.renderList() }
+        onResultReady: (res) => { root.currentTranslate = res; root.renderList(true) }
     }
 
     ProcessEngine {
         id: processEngine
-        onResultsReady: (res) => { root.currentProcesses = res; root.renderList() }
+        onResultsReady: (res) => { root.currentProcesses = res; root.renderList(true) }
     }
 
     WindowEngine {
         id: windowEngine
-        onWindowsChanged: if (root.active) root.filterAll(root.lastQuery)
+        // Only when windows open or close: titles change all the time (terminal
+        // spinners) and re-rendering on each would keep resetting the selection
+        onSignatureChanged: if (root.active) root.filterAll(root.lastQuery, true)
     }
 
     WebSearchEngine {
@@ -84,7 +87,7 @@ Item {
         onResultsUpdated: (items) => {
             if (root.mode === root.commands.cmdWeb) {
                 root.currentWeb = items
-                root.renderList()
+                root.renderList(true)
             }
         }
     }
@@ -164,11 +167,11 @@ Item {
                 "workspace":  ""
             })
         }
-        root.rendered()
+        root.rendered(false)
     }
 
     // ── QUERY ─────────────────────────────────────────────────────────────────
-    function filterAll(query) {
+    function filterAll(query, keep) {
         root.lastQuery = query
         if (root.isSkinToneMode) return
 
@@ -234,11 +237,11 @@ Item {
             }
         }
 
-        root.renderList()
+        root.renderList(keep)
     }
 
     // ── RENDER ────────────────────────────────────────────────────────────────
-    function renderList() {
+    function renderList(keep) {
         resultsModel.clear()
         let hasItems = false
 
@@ -273,6 +276,6 @@ Item {
         addSection(root.currentEmojis,    e  => ({ "name": e.name,  "iconSource": "",           "iconText": e.iconText,  "action": e.action,  "type": e.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentWeb,       w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": w.desc || "", "workspace": ""     }))
 
-        root.rendered()
+        root.rendered(keep === true)
     }
 }
