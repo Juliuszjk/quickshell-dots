@@ -69,7 +69,7 @@ ColumnLayout {
         unit: "%"
         onMoved: function(v) {
             ctx.activeOpacity = v / 100
-            ctx.hyprSetLive("decoration:active_opacity", (v / 100).toFixed(1), ctx.themeLua)
+            ctx.hyprSetLive("decoration:active_opacity", (v / 100).toFixed(2), ctx.themeLua)
         }
         Layout.fillWidth: true
     }
@@ -82,7 +82,7 @@ ColumnLayout {
         unit: "%"
         onMoved: function(v) {
             ctx.inactiveOpacity = v / 100
-            ctx.hyprSetLive("decoration:inactive_opacity", (v / 100).toFixed(1), ctx.themeLua)
+            ctx.hyprSetLive("decoration:inactive_opacity", (v / 100).toFixed(2), ctx.themeLua)
         }
         Layout.fillWidth: true
     }

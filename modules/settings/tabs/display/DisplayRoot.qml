@@ -4,9 +4,11 @@ import QtQuick
 import "../../../../services" as Svc
 
 // DisplayRoot — shared state (`ctx`) for the Settings → Display tabs: the option
-// maps the tabs render, the current Hyprland values read from the config files
-// and hyprctl, and thin setters. Writing goes through the HyprConfig service,
+// maps the tabs render, the current Hyprland values read from the config files,
+// and thin setters. Writing goes through the HyprConfig service,
 // the monitor picker lives in MonitorModes, night light in NightLight.
+// Every value is read from the config files (not hyprctl); GameMode and FocusMode
+// write there too (HyprOverrides), so the tabs re-read after each of their writes.
 
 Item {
     id: ctx
@@ -39,16 +41,16 @@ Item {
                 + "echo \"nlock:$(getn input       numlock_by_default   '" + I + "')\"\n"
                 + "echo \"nscr:$(getn touchpad    natural_scroll       '" + I + "')\"\n"
                 + "echo \"sfac:$(getn touchpad    scroll_factor        '" + I + "')\"\n"
-                + "echo \"vrr:$(hyprctl getoption misc:vrr 2>/dev/null | grep -oP '(?<=int: )\\d')\"\n"
-                + "echo \"vfr:$(hyprctl getoption debug:vfr 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"anim:$(hyprctl getoption animations:enabled 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"nrs:$(hyprctl getoption render:new_render_scheduling 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"ds:$(hyprctl getoption render:direct_scanout 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"fzs:$(hyprctl getoption xwayland:force_zero_scaling 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"foa:$(hyprctl getoption misc:focus_on_activate 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"mmd:$(hyprctl getoption misc:mouse_move_enables_dpms 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"kmd:$(hyprctl getoption misc:key_press_enables_dpms 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
-                + "echo \"sw:$(hyprctl getoption misc:enable_swallow 2>/dev/null | grep -oP '(?<=bool: )\\w+')\"\n"
+                + "echo \"vrr:$(getn misc        vrr                  '" + I + "')\"\n"
+                + "echo \"vfr:$(getn debug       vfr                  '" + I + "')\"\n"
+                + "echo \"anim:$(getn animations  enabled              '" + L + "')\"\n"
+                + "echo \"nrs:$(getn render      new_render_scheduling '" + I + "')\"\n"
+                + "echo \"ds:$(getn render      direct_scanout       '" + I + "')\"\n"
+                + "echo \"fzs:$(getn xwayland    force_zero_scaling   '" + I + "')\"\n"
+                + "echo \"foa:$(getn misc        focus_on_activate    '" + I + "')\"\n"
+                + "echo \"mmd:$(getn misc        mouse_move_enables_dpms '" + I + "')\"\n"
+                + "echo \"kmd:$(getn misc        key_press_enables_dpms '" + I + "')\"\n"
+                + "echo \"sw:$(getn misc        enable_swallow       '" + I + "')\"\n"
                 + "echo \"idim:$(geti  '=== MONITOR DIM ===')\"\n"
                 + "echo \"ilock:$(geti '=== LOCKSCREEN ===')\"\n"
                 + "echo \"ioff:$(geti  '=== TURN OFF SCREEN ===')\"\n"
@@ -70,7 +72,7 @@ Item {
     ]
     readonly property var perfFlagsMap: [
         { p: "debug:vfr", live: true, f: "h", icon: "󱐋", label: "Variable Frame Rate", desc: "Lowers GPU usage when idle", prop: "vfr" },
-        { p: "animations:enabled", live: true, f: "h", icon: "󰏘", label: "Animations", desc: "Window & workspace animations", prop: "animationsOn" },
+        { p: "animations:enabled", live: true, f: "l", icon: "󰏘", label: "Animations", desc: "Window & workspace animations", prop: "animationsOn" },
         { p: "decoration:blur:enabled", live: true, f: "l", icon: "󰊠", label: "Blur", desc: "Frosted glass effect behind windows", prop: "blurOn" },
         { p: "decoration:shadow:enabled", live: true, f: "l", icon: "󰔎", label: "Shadows", desc: "Drop shadow underneath windows", prop: "shadowOn" },
         { p: "render:new_render_scheduling", live: false, f: "h", icon: "󰓧", label: "New Render Scheduling", desc: "Better frame pacing — needs restart", prop: "newRenderSched" },
@@ -134,6 +136,11 @@ Item {
     property int idleDim: 600
     property int idleLock: 900
     property int idleOff: 1200
+
+    Connections {
+        target: Svc.HyprOverrides
+        function onWritten() { procReadAll.running = true }
+    }
 
     Process {
         id: procReadAll

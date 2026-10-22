@@ -16,7 +16,7 @@ ColumnLayout {
         valMin: -100; valMax: 100; valStep: 5
         currentVal: Math.round(ctx.sensitivity * 100)
         unit: ""
-        displayOverride: (ctx.sensitivity >= 0 ? "+" : "") + ctx.sensitivity.toFixed(1)
+        displayOverride: (ctx.sensitivity >= 0 ? "+" : "") + ctx.sensitivity.toFixed(2)
         onMoved: function(v) {
             ctx.sensitivity = v / 100
             ctx.hyprSetLive("input:sensitivity", (v / 100).toFixed(2), ctx.hyprLua)
