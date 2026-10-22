@@ -5,7 +5,8 @@ import Quickshell.Hyprland
 import "../utils"
 
 // Hypr — active workspace and the per-workspace window map for the bar, plus the
-// window → glyph rule (class, or the title for terminal apps).
+// window → glyph rule (class, or the title for terminal apps and web apps;
+// Icons.fallback when nothing matches).
 
 Singleton {
     id: root
@@ -16,8 +17,11 @@ Singleton {
 
     function getIcon(cls, title) {
         const c = (cls || "").toLowerCase()
+        // Chromium web apps (class chrome-<site>__-Default): the site, then the title
+        const site = c.match(/^chrome-(.+)__/)
+        if (site) return Icons.forApp(site[1]) || Icons.forApp(title, Icons.webApp)
         const byClass = Icons.forApp(c)
-        if (byClass === "") return Icons.forApp(title)
+        if (byClass === "") return Icons.forApp(title, Icons.fallback)
         if (c.includes("kitty") || c.includes("alacritty") || c.includes("foot"))
             return Icons.forCli(title) || byClass
         return byClass
