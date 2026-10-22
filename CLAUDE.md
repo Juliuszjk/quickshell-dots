@@ -59,7 +59,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      Hardware (device names: backlight, Wi-Fi interface, battery),
                      CalendarService (gcalcli), Weather (weather.sh), NightLight
                      (hyprsunset), HyprConfig (Hyprland config paths + `getn` reader),
-                     GameMode (no animations/blur/gaps; off = `hyprctl reload`),
+                     GameMode (no animations/blur/gaps) and FocusMode (no gaps/borders,
+                     bar hidden), both written to theme.lua through HyprOverrides
+                     (restores the previous values; originals cached in ~/.cache),
                      PowerProfileService (profile + ACPI + CPU governor), SystemStats
                      (CPU/RAM from /proc, polls only while `running`);
                      CommandPoll helper

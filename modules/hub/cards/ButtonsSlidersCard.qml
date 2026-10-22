@@ -82,10 +82,6 @@ Lib.Card {
     function getPerfState() { return root.perfMap[root.cpuGov] || root.perfFallback }
     function togglePerf()   { Svc.PowerProfileService.cycle() }
 
-    // ── GAME MODE ─────────────────────────────────────────────────────────────
-    // Re-read the real state when the Hub opens (a config reload ends game mode)
-    onActiveChanged: if (active) Svc.GameMode.refresh()
-
     // ── QUICK ACTION BUTTON ───────────────────────────────────────────────────
     // Inline component for the icon-only action pills in the middle row.
     component QuickBtn: Rectangle {

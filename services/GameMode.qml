@@ -1,53 +1,36 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Io
 
 // GameMode — max-performance Hyprland look: no animations, blur, shadows, gaps
-// or rounding. Turning it off reloads the Hyprland config, which restores every
-// value (and ends FocusMode, which is reset here too). Active = animations off,
-// read from Hyprland, so the state also survives a shell restart.
+// or rounding. The values are written to theme.lua through HyprOverrides, which
+// restores the previous ones when it is turned off (FocusMode stays as it was).
 
 Singleton {
     id: root
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property string onConfig: "hl.config({ "
-        + "animations = { enabled = false }, "
-        + "decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = false } }, "
-        + "general = { gaps_in = 0, gaps_out = 0, border_size = 1 } })"
+    readonly property var gameValues: ({
+        "animations:enabled":        0,
+        "decoration:rounding":       0,
+        "decoration:shadow:enabled": 0,
+        "decoration:blur:enabled":   0,
+        "general:gaps_in":           0,
+        "general:gaps_out":          0,
+        "general:border_size":       1
+    })
     readonly property string icon: Quickshell.shellDir + "/assets/icons/notifications/controller.png"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property bool active: false
-
-    Process {
-        id: probe
-        command: ["hyprctl", "-j", "getoption", "animations:enabled"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try   { root.active = JSON.parse(text).bool === false }
-                catch (e) {}
-            }
-        }
-    }
-
-    function refresh() { if (!probe.running) probe.running = true }
+    readonly property bool active: HyprOverrides.isActive("game")
 
     // ── PUBLIC API ────────────────────────────────────────────────────────────
     function toggle() {
-        root.active = !root.active
-        const tag = "string:x-canonical-private-synchronous:gamemode-notify"
-        if (root.active) {
-            Quickshell.execDetached(["bash", "-c",
-                "hyprctl eval \"$1\" >/dev/null && notify-send -h \"$2\" -u low -i \"$3\" 'Game Mode' 'ON: Max Performance'",
-                "game-mode", root.onConfig, tag, root.icon])
-        } else {
-            FocusMode.active = false
-            Quickshell.execDetached(["bash", "-c",
-                "hyprctl reload >/dev/null && notify-send -h \"$1\" -i \"$2\" 'Game Mode' 'OFF: Normal Mode'",
-                "game-mode", tag, root.icon])
-        }
+        const on = !root.active
+        HyprOverrides.set("game", on ? root.gameValues : null)
+        Quickshell.execDetached(["notify-send",
+            "-h", "string:x-canonical-private-synchronous:gamemode-notify",
+            "-u", "low", "-i", root.icon,
+            "Game Mode", on ? "ON: Max Performance" : "OFF: Normal Mode"])
     }
 }
