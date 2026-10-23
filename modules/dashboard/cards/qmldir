@@ -1,3 +1,2 @@
 module dashboard.cards
 MediaCard 1.0 MediaCard.qml
-BatteryHealthCard 1.0 BatteryHealthCard.qml

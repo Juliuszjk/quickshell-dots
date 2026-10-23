@@ -80,12 +80,15 @@ Item {
         }
 
         handle: Item { width: 0; height: 0 }
-    }
 
-    WheelHandler {
-        onWheel: (event) => {
-            const step = event.angleDelta.y > 0 ? root.wheelStep : -root.wheelStep
-            root.moved(Math.max(root.from, Math.min(root.to, root.value + step)))
+        // Inside the Slider, so it sees the wheel before the control swallows it
+        WheelHandler {
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: (event) => {
+                const step = event.angleDelta.y > 0 ? root.wheelStep : -root.wheelStep
+                root.moved(Math.max(root.from, Math.min(root.to, root.value + step)))
+            }
         }
     }
 }

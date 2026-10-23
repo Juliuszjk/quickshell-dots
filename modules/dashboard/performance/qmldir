@@ -1,0 +1,9 @@
+module dashboard.performance
+HeroCard 1.0 HeroCard.qml
+MemoryCard 1.0 MemoryCard.qml
+StorageCard 1.0 StorageCard.qml
+NetworkCard 1.0 NetworkCard.qml
+BatteryTank 1.0 BatteryTank.qml
+GameModeTile 1.0 GameModeTile.qml
+UsageShape 1.0 UsageShape.qml
+Sparkline 1.0 Sparkline.qml

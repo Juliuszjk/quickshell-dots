@@ -20,3 +20,4 @@ DayGrid 1.0 widgets/DayGrid.qml
 SectionHeader 1.0 widgets/SectionHeader.qml
 Separator 1.0 widgets/Separator.qml
 WavyProgress 1.0 widgets/WavyProgress.qml
+CircularProgress 1.0 widgets/CircularProgress.qml

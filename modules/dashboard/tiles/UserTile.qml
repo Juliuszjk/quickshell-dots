@@ -56,8 +56,10 @@ Tile {
     // ── INFO ROW ──────────────────────────────────────────────────────────────
     RowLayout {
         id: info
-        anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.padCard }
-        anchors.leftMargin: Theme.padCard + 4
+        // Centred in the part of the tile above the power menu (the tile fills its row)
+        x:       Theme.padCard + 4
+        y:       Math.max(Theme.padCard, (root.height - root.shownMenuHeight - height) / 2)
+        width:   root.width - x - Theme.padCard
         spacing: 14
 
         // Round profile picture
@@ -98,7 +100,9 @@ Tile {
                 font.weight:    700
                 color:          Theme.fgMain
             }
-            Row {
+            // Wraps instead of pushing the power button out of the tile
+            Flow {
+                Layout.fillWidth: true
                 spacing: 6
                 InfoChip { glyph: "󰣇"; text: Svc.SystemStats.osName + " · Hyprland" }
                 InfoChip { glyph: "󰔟"; text: "up " + Svc.SystemStats.uptimeShort }
@@ -107,7 +111,7 @@ Tile {
 
         // Power button
         Rectangle {
-            Layout.alignment:       Qt.AlignTop
+            Layout.alignment:       Qt.AlignVCenter
             Layout.preferredWidth:  30
             Layout.preferredHeight: 30
             radius: 15
@@ -130,8 +134,7 @@ Tile {
 
     // ── POWER MENU ────────────────────────────────────────────────────────────
     Item {
-        anchors { top: info.bottom; left: parent.left; right: parent.right; margins: Theme.padCard }
-        anchors.topMargin: 10
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: Theme.padCard }
         height: Math.max(0, root.shownMenuHeight - 10)
         clip:   true
 

@@ -49,7 +49,7 @@ Singleton {
         const target   = new Date(d); target.setHours(0, 0, 0, 0)
         if (target.getTime() === today.getTime())    return "Today"
         if (target.getTime() === tomorrow.getTime()) return "Tomorrow"
-        return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+        return Qt.locale("en_GB").toString(d, "ddd d MMM")
     }
 
     function uniqueCalendars() {

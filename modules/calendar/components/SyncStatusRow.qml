@@ -29,7 +29,7 @@ RowLayout {
         text: Svc.CalendarService.loading ? "Syncing…"
             : Svc.CalendarService.errorMsg !== "" ? Svc.CalendarService.errorMsg
             : Svc.CalendarService.lastRefresh
-              ? "Synced " + Svc.CalendarService.lastRefresh.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              ? "Synced " + Qt.formatTime(Svc.CalendarService.lastRefresh, "HH:mm")
               : "Not synced"
         font.family: Theme.textFont
         font.pixelSize: 11

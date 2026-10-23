@@ -10,7 +10,6 @@ import "../utils"
 //   • Receives raw notifications from Quickshell's NotificationServer
 //   • Filters OSD noise (volume/brightness popups) from history
 //   • Maintains popupModel (live toasts) and historyModel (notification center)
-//   • Groups history entries by app for the notification center
 //   • Tracks live C++ notification objects to allow action invocation
 //   • Manages DND mode, unread counts, and time-ago labels
 
@@ -52,7 +51,6 @@ Singleton {
     property ListModel popupModel:   ListModel {}
     property ListModel historyModel: ListModel {}
     property var       _liveRefs:    ({})
-    property var       _groupExpanded: ({})
     property int       timeRefresh:  0
 
     readonly property int unreadCount: {
@@ -226,42 +224,6 @@ Singleton {
             console.log("invokeAction: C++ object dead. Removing from history.")
             removeFromHistory(notifId)
         }
-    }
-
-    function getGroups() {
-        let groups = []
-        let keyMap = {}
-        
-        for (let i = 0; i < historyModel.count; i++) {
-            const item = historyModel.get(i)
-            if (!item) continue
-            
-            const key = item.appKey
-            
-            if (keyMap[key] === undefined) {
-                keyMap[key] = groups.length
-                groups.push({ 
-                    appKey: key, 
-                    app: item.app, 
-                    appName: item.app,
-                    indices: [i] 
-                })
-            } else {
-                groups[keyMap[key]].indices.push(i)
-            }
-        }
-        
-        return groups
-    }
-
-    function isGroupExpanded(appKey) {
-        return root._groupExpanded[appKey] || false
-    }
-
-    function toggleGroup(appKey) {
-        let ne = Object.assign({}, root._groupExpanded)
-        ne[appKey] = !ne[appKey]
-        root._groupExpanded = ne
     }
 
     function appIconGlyph(appName) {

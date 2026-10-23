@@ -1,23 +1,120 @@
 import QtQuick
+import QtQuick.Layouts
 import "../../../services" as Svc
-import "../../notifications" as Notif
+import "../../../theme.js" as Theme
+import "../notifications" as Notifs
 
-// NotificationsTab — the notification history, always unfolded; opening the tab
-// marks everything as read.
+// NotificationsTab — the notification history ("N3" from the mockups): one list,
+// newest first, split only by day headers (Today / Yesterday / a date), scrolling
+// inside its column; on the right a fixed column with the counter, Do not disturb
+// and the bulk actions. No grouping or filtering by app.
 
-Item {
+RowLayout {
     id: root
 
     property bool active: true
 
-    implicitWidth:  520
-    implicitHeight: center.implicitHeight
+    spacing: Theme.gapCard
 
-    onActiveChanged: if (active) Svc.NotificationService.markAllRead()
+    function dayLabel(ms) {
+        const d = new Date(ms); d.setHours(0, 0, 0, 0)
+        const today = new Date(); today.setHours(0, 0, 0, 0)
+        const days  = Math.round((today - d) / 86400000)
+        if (days === 0) return "Today"
+        if (days === 1) return "Yesterday"
+        return Qt.locale("en_GB").toString(d, "dddd, d MMMM")
+    }
 
-    Notif.NotificationCenter {
-        id: center
-        width:          parent.width
-        centerExpanded: true
+    // ── LIST ──────────────────────────────────────────────────────────────────
+    Item {
+        Layout.fillWidth:      true
+        Layout.fillHeight:     true
+        Layout.preferredWidth: 600
+
+        ListView {
+            id: list
+            anchors.fill: parent
+            clip:          true
+            spacing:       6
+            model:         Svc.NotificationService.historyModel
+            boundsBehavior: Flickable.StopAtBounds
+
+            // New entries slide in, removed ones fade out
+            add:            Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: 200 } }
+            remove:         Transition { NumberAnimation { properties: "opacity"; to: 0; duration: 150 } }
+            displaced:      Transition { NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic } }
+
+            delegate: Column {
+                id: row
+                required property var model
+                required property int index
+
+                // A header above the first entry of each day
+                readonly property string day: root.dayLabel(model.timeMs)
+                readonly property bool firstOfDay: index === 0
+                    || root.dayLabel(Svc.NotificationService.historyModel.get(index - 1).timeMs) !== day
+
+                width:   ListView.view.width
+                spacing: 6
+
+                Text {
+                    visible:            row.firstOfDay
+                    topPadding:         row.index === 0 ? 2 : 10
+                    bottomPadding:      2
+                    leftPadding:        4
+                    text:               row.day.toUpperCase()
+                    font.family:        Theme.textFont
+                    font.pixelSize:     11
+                    font.weight:        600
+                    font.letterSpacing: 1.1
+                    color:              Theme.fgMuted
+                }
+
+                Notifs.NotificationCard {
+                    width: parent.width
+                    entry: row.model
+                }
+            }
+        }
+
+        // Thin scroll indicator, only when the list overflows
+        Rectangle {
+            anchors.right: parent.right
+            width:   3
+            radius:  2
+            visible: list.contentHeight > list.height
+            y:       list.visibleArea.yPosition * list.height
+            height:  list.visibleArea.heightRatio * list.height
+            color:   Theme.outlineHover
+        }
+
+        Column {
+            anchors.centerIn: parent
+            visible: list.count === 0
+            spacing: 6
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:           "󰂚"
+                font.family:    Theme.iconFont
+                font.pixelSize: 40
+                color:          Theme.fgMuted
+                opacity:        0.4
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:           "No notifications"
+                font.family:    Theme.textFont
+                font.pixelSize: 14
+                color:          Theme.fgMuted
+            }
+        }
+    }
+
+    // ── SIDE COLUMN ───────────────────────────────────────────────────────────
+    Notifs.SideTiles {
+        Layout.fillWidth:      false
+        Layout.preferredWidth: 280
+        Layout.fillHeight:     true
     }
 }

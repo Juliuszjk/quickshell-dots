@@ -37,8 +37,9 @@ Scope {
     signal settingsRequested()
     signal calendarRequested(string dateStr)
 
+    // Always opens on the Dashboard tab unless a tab is asked for (IPC)
     function show(tab) {
-        if (tab !== undefined) root.currentTab = tab
+        root.currentTab = tab !== undefined ? tab : 0
         root._entered = false
         root.open     = true
     }
@@ -96,7 +97,9 @@ Scope {
         exclusionMode:               ExclusionMode.Ignore
         WlrLayershell.layer:         WlrLayer.Overlay
         WlrLayershell.namespace:     "shell-dashboard"
-        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Exclusive while open: the drawer opens on hover, without a click that would
+        // hand it focus on demand, and the calendar / power menu need the keyboard
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         Timer {
             id: closeTimer
@@ -146,8 +149,13 @@ Scope {
             }
 
             // ── CONTENT ───────────────────────────────────────────────────────
+            // Every tab gets the Dashboard tab's width; that tab stays loaded while
+            // the drawer is open, so its size is always known
             ColumnLayout {
                 id: body
+                readonly property real tabWidth:  dashLoader.item ? dashLoader.item.implicitWidth  : 900
+                readonly property real tabHeight: dashLoader.item ? dashLoader.item.implicitHeight : 500
+
                 x:       drawer.flare + root.pad
                 y:       root.pad - 4
                 spacing: 12
@@ -163,7 +171,7 @@ Scope {
                     id: dashLoader
                     active:  root.open || drawer.offset < 1
                     visible: root.currentTab === 0
-                    Layout.preferredWidth:  visible && item ? item.implicitWidth  : 0
+                    Layout.preferredWidth:  visible ? body.tabWidth : 0
                     Layout.preferredHeight: visible && item ? item.implicitHeight : 0
                     sourceComponent: Pages.DashTab {
                         active: root.open && root.currentTab === 0
@@ -181,7 +189,7 @@ Scope {
                 Loader {
                     active:  root.open && root.currentTab === 1
                     visible: active
-                    Layout.preferredWidth:  item ? item.implicitWidth  : 0
+                    Layout.preferredWidth:  body.tabWidth
                     Layout.preferredHeight: item ? item.implicitHeight : 0
                     sourceComponent: Pages.PerformanceTab { active: root.open }
                 }
@@ -189,8 +197,8 @@ Scope {
                 Loader {
                     active:  root.open && root.currentTab === 2
                     visible: active
-                    Layout.preferredWidth:  item ? item.implicitWidth  : 0
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    Layout.preferredWidth:  body.tabWidth
+                    Layout.preferredHeight: body.tabHeight   // the list scrolls inside
                     sourceComponent: Pages.NotificationsTab { active: root.open }
                 }
             }

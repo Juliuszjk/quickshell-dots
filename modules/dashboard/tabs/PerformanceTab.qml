@@ -1,46 +1,92 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../cards" as Cards
+import "../performance" as Perf
 
-// PerformanceTab — battery health, CPU / RAM usage and the game mode toggle.
-// First version: Caelestia's performance cards (GPU, storage, network…) come next.
+// PerformanceTab — Caelestia's performance page on our services: CPU and GPU
+// hero cards on top, storage / network / memory below, the battery tank and the
+// game mode switch on the right. SystemStats polls the extra sources (sensors,
+// GPU, disk, network) only while this tab is shown.
 
-ColumnLayout {
+RowLayout {
     id: root
 
     property bool active: true
 
     spacing: Theme.gapCard
-    implicitWidth: 520
 
-    RowLayout {
-        Layout.fillWidth: true
+    Binding {
+        target:   Svc.SystemStats
+        property: "detailed"
+        value:    root.active
+    }
+
+    ColumnLayout {
+        Layout.fillWidth:  true
+        Layout.fillHeight: true
         spacing: Theme.gapCard
 
-        Lib.ExpressiveButton {
-            icon:   "󰻠"
-            label:  "CPU " + Svc.SystemStats.cpu + "%"
-            active: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.gapCard
+
+            Perf.HeroCard {
+                Layout.fillWidth:      true
+                Layout.preferredWidth: 1
+                icon:        "󰻠"
+                label:       "CPU"
+                subLabel:    Svc.SystemStats.cpuName
+                usage:       Svc.SystemStats.cpu / 100
+                temperature: Svc.SystemStats.cpuTemp
+                accent:      Theme.accent
+            }
+            // A sleeping dGPU isn't queried (that would wake it), so it shows no values
+            Perf.HeroCard {
+                Layout.fillWidth:      true
+                Layout.preferredWidth: 1
+                icon:        "󰢮"
+                label:       "GPU"
+                subLabel:    Svc.SystemStats.gpuAsleep
+                    ? "Asleep (not polled)"
+                    : (Svc.SystemStats.gpuName || "Detecting GPU…")
+                      + (Svc.SystemStats.gpuMemTotal > 0
+                         ? " · " + (Svc.SystemStats.gpuMemUsed / 1024).toFixed(1) + " / " + Math.round(Svc.SystemStats.gpuMemTotal / 1024) + " GB"
+                         : "")
+                usage:       Svc.SystemStats.gpuAsleep ? NaN : Svc.SystemStats.gpu / 100
+                temperature: Svc.SystemStats.gpuAsleep ? NaN : Svc.SystemStats.gpuTemp
+                accent:      Theme.accentBlue
+            }
         }
-        Lib.ExpressiveButton {
-            icon:   "󰍛"
-            label:  "RAM " + Svc.SystemStats.ram + "%"
-            active: false
-        }
-        Lib.ExpressiveButton {
-            icon:      "󰊴" // gamepad
-            label:     "Game mode"
-            active:    Svc.GameMode.active
-            onClicked: Svc.GameMode.toggle()
+
+        RowLayout {
+            Layout.fillWidth:  true
+            Layout.fillHeight: true
+            spacing: Theme.gapCard
+
+            Perf.StorageCard {
+                Layout.fillHeight: true
+            }
+            Perf.NetworkCard {
+                Layout.fillWidth:  true
+                Layout.fillHeight: true
+            }
+            Perf.MemoryCard {
+                Layout.fillHeight: true
+            }
         }
     }
 
-    Cards.BatteryHealthCard {
-        Layout.fillWidth: true
-        active:           root.active
-        interactive:      false
+    ColumnLayout {
+        Layout.fillHeight: true
+        spacing: Theme.gapCard
+
+        Perf.BatteryTank {
+            Layout.fillHeight:     true
+            Layout.preferredWidth: implicitWidth
+        }
+        Perf.GameModeTile {
+            Layout.preferredWidth: implicitWidth
+        }
     }
 }

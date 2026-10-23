@@ -43,8 +43,7 @@ RowLayout {
             Tiles.UserTile {
                 Layout.fillWidth:       true
                 Layout.preferredWidth:  400
-                Layout.preferredHeight: implicitHeight
-                Layout.alignment:       Qt.AlignTop
+                Layout.fillHeight:      true
                 onPowerAction: act => root.powerAction(act)
             }
         }

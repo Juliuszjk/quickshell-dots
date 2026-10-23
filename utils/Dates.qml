@@ -15,7 +15,7 @@ Singleton {
     }
 
     function monthLabel(d) {
-        return d.toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+        return Qt.locale("en_GB").toString(d, "MMMM yyyy")
     }
 
     function daysInMonth(d) {

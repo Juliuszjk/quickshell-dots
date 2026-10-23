@@ -64,7 +64,8 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      bar hidden), both written to theme.lua through HyprOverrides
                      (restores the previous values; originals cached in ~/.cache),
                      PowerProfileService (profile + ACPI + CPU governor), SystemStats
-                     (CPU/RAM from /proc, polls only while `running`), DeviceBattery
+                     (CPU/RAM from /proc, polls only while `running`; `detailed` adds
+                     CPU temp, GPU, disk and network for Performance), DeviceBattery
                      (accessory battery: BlueZ, Galaxy Buds L/R/case through
                      scripts/buds-battery, phones over KDE Connect; only while `running`);
                      CommandPoll helper
@@ -76,21 +77,22 @@ utils/               Singletons: Helpers, Colors (derived from theme.js), Icons 
 components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButton,
                      ExpressiveButton, ExpressiveSlider, Chip…), containers/Card,
                      effects/ (ClickRipple, Shimmer), widgets/ (Separator, SectionHeader,
-                     DayGrid, WavyProgress), popouts/ (ValueSlider, FlagRow, PillSelector)
+                     DayGrid, WavyProgress, CircularProgress), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
   bar/               Top bar: workspaces, title, tray, clock, battery, connectivity + popouts
   dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
                      DrawerBackground (inverted corners); tabs/ (Dash, Performance,
                      Notifications), tiles/ (Weather, User, Clock, Calendar, Sliders,
-                     Controls, Media), cards/ (MediaCard for the Media tab, BatteryHealth),
+                     Controls, Media), performance/ + notifications/ (those tabs' parts),
+                     cards/ (MediaCard for the Media tab),
                      components/ (devices, media, power)
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
                      apps, calc, clipboard (cliphist), emoji, ssh (~/.ssh/config), translate
                      (translate-shell), web search/suggest, weather, windows, processes, power,
                      Vivaldi bookmarks/history
   osd/               Volume/brightness OSD; timings in config/OsdConfig.qml
-  notifications/     Popups + notification center
+  notifications/     Popups (the history lives in the Dashboard's Notifications tab)
   calendar/          Calendar menu + event editor (data from services/CalendarService)
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
@@ -275,28 +277,38 @@ Also done outside the repo:
 `~/.config/hypr/rules.lua` blur list now has `^shell-dashboard$` instead of `^snes-hub$`.
 
 User decisions: open by pushing the pointer against the top edge only (no keybind; keep
-the IPC handler); stays disabled over fullscreen windows; the bar clock opens nothing.
+the IPC handler); stays disabled over fullscreen windows; the bar clock opens nothing;
+it always opens on the Dashboard tab; every tab has the Dashboard tab's width.
 
-Feedback to fix next (Dashboard tab):
-- Calendar: arrow-key navigation doesn't work; events aren't shown anywhere. Add the
-  selected day's / upcoming events below the grid, as the old Hub card did.
-- Vertical sliders: the mouse wheel does nothing (dragging works).
-- Power button sits at the user tile's right edge, right next to the media column, so it
-  reads as part of the player; unfolding the power menu leaves an empty gap under the
-  neighbouring tiles. Fill or restructure that (e.g. menu as an overlay).
-- Spotify "like" button in the media column: the user wants it. MPRIS has no such call;
-  options are the Spotify Web API (OAuth, client id in private.json) or a Spicetify
-  extension (Spicetify is installed). Pick the approach with the user.
-- All tabs must share one width (the Dashboard tab's); today each tab has its own.
+**Second pass (late 2026-10-23, committed after a visual check over VNC; functional checks are listed in the Noted note):**
+- Dashboard tab fixes: calendar arrow keys + Enter, the selected day's events (or the
+  upcoming ones) under the grid; the vertical sliders' WheelHandler sits inside the
+  Slider; the user tile fills its row (no gap under it) and its chips wrap, so the power
+  button stays inside the tile instead of overflowing onto the media column; the power
+  menu still unfolds inside the tile (the user rejected an overlay); month names use
+  `Qt.locale("en_GB").toString` (QML's toLocaleDateString ignores the options); the drawer
+  takes the keyboard (Exclusive) while open, because it opens on hover without the click
+  OnDemand needs.
+- Performance tab ported from Caelestia (`dashboard/performance/`): HeroCard (CPU/GPU),
+  Storage, Network (Canvas sparkline), Memory, BatteryTank (health + cycles inside),
+  GameModeTile. M3Shapes → `UsageShape` (scalloped Shape), the gauges →
+  `Lib.CircularProgress`. SystemStats `detailed` (bound to the tab) adds hwmon CPU temp,
+  nvidia-smi (skipped while the dGPU's runtime_status is `suspended`, so it never wakes
+  it), df and /proc/net/dev. No new theme tokens (matugen wasn't re-run).
+- Notifications tab built to mockup part 8 (`dashboard/notifications/`, checked against
+  it with screenshots: uppercase muted day headers, compact cards, 280 px side column
+  with the buttons right under the tiles). File-path images arrive as
+  `image://icon//path` (always 100×100), so the card loads the file itself; the old
+  `notifications/center/` and the service's app grouping are gone. Hovering a card
+  marks it read; opening the tab no longer marks everything read.
 
-Planned order: Dashboard fixes + one width → Performance (delete the current
-interim tab entirely, the user dislikes it; port Caelestia's `Performance.qml` +
-`performance/` cards: HeroCard, MemoryCard, StorageCard, NetworkCard, BatteryTank; extend
-SystemStats with CPU temp via sensors, GPU via nvidia-smi, storage, /proc/net/dev; poll only
-while the tab is open; fit game mode and battery health in) → Media tab (Caelestia's cover
+Still open from the user's feedback: the Spotify "like" button (MPRIS has no such call;
+options are the Spotify Web API with OAuth and a client id in private.json, or a
+Spicetify extension; Spicetify is installed). Pick the approach with the user.
+
+Planned order: Media tab (Caelestia's cover
 visualiser with cava, lyrics from lrclib.net, player selector, on Svc.Media) → Weather tab
-(Caelestia's WeatherTab on Svc.Weather) → Notifications redesigned for the shared width
-(design below) → Spotlight entries
+(Caelestia's WeatherTab on Svc.Weather) → Spotlight entries
 for OCR / colour picker / send file (their Hub buttons are gone; for now they run as
 `ocr-grab` / `picker` from a terminal) → Spotify like.
 

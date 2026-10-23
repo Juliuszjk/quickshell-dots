@@ -19,17 +19,19 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 - **Dashboard**, a drawer that slides down from the top edge (push the pointer against
   the top of the screen above the bar's centre), modelled on Caelestia's dashboard. Tabs:
   - *Dashboard*: weather, profile with uptime and the power menu, a vertical clock, a
-    month calendar with event dots, vertical brightness/volume sliders, Wi-Fi/Bluetooth/
+    month calendar with event dots and the selected day's events, vertical brightness/volume sliders, Wi-Fi/Bluetooth/
     power-profile toggles, accessory battery (Galaxy Buds per earbud and case, other
     Bluetooth devices, the phone over KDE Connect, with "Send file" to the phone) and a
     Spotify column (Space plays/pauses while hovered).
-  - *Performance*: CPU/RAM, game mode, battery health.
-  - *Notifications*: the grouped history.
+  - *Performance*: CPU and GPU load and temperature (the NVIDIA GPU through
+    nvidia-smi, never woken from sleep), memory, storage, a network graph, the battery
+    with its health, and game mode.
+  - *Notifications*: the history by day, with do-not-disturb, mark all read and clear all.
 - **Spotlight**, a launcher with prefix commands: apps, windows, clipboard history,
   calculator, emoji (with skin tones), translate and dictionary, web search with
   suggestions, SSH hosts, processes, power actions, weather. `/h` lists them all.
 - **OSD** for volume, microphone and brightness, with a night-light toggle.
-- **Notifications**: popups and a grouped history with do-not-disturb.
+- **Notifications**: popups, plus the history in the Dashboard.
 - **Calendar** menu with an event editor (Google Calendar through gcalcli).
 - **Settings** window: audio, display (monitor modes, Hyprland look, input, performance,
   idle timeouts), network (including a hotspot and saved-profile editing), Bluetooth,
@@ -56,6 +58,7 @@ Packages used by the shell and its scripts (Arch names):
 | Spotlight extras | `translate-shell` `kitty` |
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
 | Quick actions | `kdeconnect` `zenity` |
+| Performance tab | `nvidia-utils` (`nvidia-smi`, optional: the GPU card stays empty without it), `coreutils` (`df`) |
 | Other | `yazi` (open config folder from Settings) |
 
 ## Installation

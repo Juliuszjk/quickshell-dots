@@ -1,14 +1,6 @@
 module NotificationsModule
 
-NotificationCenter 1.0 NotificationCenter.qml
 NotificationPopup 1.0 NotificationPopup.qml
-
-Center 1.0 center/Center.qml
-CenterItem 1.0 center/CenterItem.qml
-EmptyState 1.0 center/EmptyState.qml
-Group 1.0 center/Group.qml
-GroupHeader 1.0 center/GroupHeader.qml
-Header 1.0 center/Header.qml
 
 PopupWrapper 1.0 popup/Wrapper.qml
 PopupContent 1.0 popup/Content.qml
