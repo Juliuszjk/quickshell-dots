@@ -296,9 +296,19 @@ SystemStats with CPU temp via sensors, GPU via nvidia-smi, storage, /proc/net/de
 while the tab is open; fit game mode and battery health in) → Media tab (Caelestia's cover
 visualiser with cava, lyrics from lrclib.net, player selector, on Svc.Media) → Weather tab
 (Caelestia's WeatherTab on Svc.Weather) → Notifications redesigned for the shared width
-(too narrow now; propose e.g. groups list + detail, or a card grid) → Spotlight entries
+(design below) → Spotlight entries
 for OCR / colour picker / send file (their Hub buttons are gone; for now they run as
 `ocr-grab` / `picker` from a terminal) → Spotify like.
+
+Notifications tab, chosen design ("N3 without app grouping", mockups part 8): the tab has
+the Dashboard tab's width and two columns.
+- Left: one list, newest first, split only by time headers ("Today", "Yesterday", then
+  dates). No app groups and no app filters. Each card: app icon, title ("sender · app"),
+  body, relative time, a dismiss ×. Unread cards carry an accent bar on the left edge.
+  Images and long bodies expand inside their card. The list scrolls inside its column.
+- Right: a fixed column of Dashboard-style tiles: a counter ("N notifications, M unread"),
+  a Do-not-disturb tile with a toggle and a one-line description, then "Mark all read"
+  (NotificationService.markAllRead) and "Clear all" (clearHistory) buttons.
 
 ## Open TODO
 
