@@ -1,6 +1,6 @@
 #!/bin/bash
 # ocr-grab — select a screen region, OCR it (tesseract, eng+pol) and copy the
-# text. Used by the Hub quick actions.
+# text. Run from Spotlight ("ocr", /x).
 SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 iDIR="$SHELL_DIR/assets/icons/notifications"
 TAG="-h string:x-canonical-private-synchronous:ocr-notify"

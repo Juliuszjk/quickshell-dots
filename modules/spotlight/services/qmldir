@@ -4,6 +4,7 @@ CalcEngine 1.0 CalcEngine.qml
 ClipboardEngine 1.0 ClipboardEngine.qml
 EmojiEngine 1.0 EmojiEngine.qml
 PowerEngine 1.0 PowerEngine.qml
+ToolEngine 1.0 ToolEngine.qml
 ProcessEngine 1.0 ProcessEngine.qml
 SshEngine 1.0 SshEngine.qml
 TranslateEngine 1.0 TranslateEngine.qml

@@ -26,7 +26,7 @@ Rectangle {
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     // Types that use Nerd Font for their icon
-    readonly property var nerdFontTypes: ["clip_text", "window", "power", "web", "process", "ssh", "cmd", "help"]
+    readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help"]
 
     function getIconFont(type) {
         return nerdFontTypes.includes(type) ? Theme.iconFont : Theme.textFont
@@ -52,6 +52,7 @@ Rectangle {
             "clip_text":      "Clipboard",
             "clip_image":     "Clipboard",
             "power":          "System",
+            "tool":           "Tool",
             "web":            desc !== "" ? desc : "Web Search",
             "app":            "App"
         })[type] || "App"
@@ -105,7 +106,7 @@ Rectangle {
                 font.pixelSize: getIconSize(model.type)
                 font.family:    getIconFont(model.type)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        ["emoji", "emoji_tone", "clip_text", "window", "power",
+                visible:        ["emoji", "emoji_tone", "clip_text", "window", "power", "tool",
                                  "web", "process", "ssh", "cmd", "help"].includes(model.type)
             }
 

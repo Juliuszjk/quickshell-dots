@@ -32,7 +32,8 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
   - *Notifications*: the history by day, with do-not-disturb, mark all read and clear all.
 - **Spotlight**, a launcher with prefix commands: apps, windows, clipboard history,
   calculator, emoji (with skin tones), translate and dictionary, web search with
-  suggestions, SSH hosts, processes, power actions, weather. `/h` lists them all.
+  suggestions, SSH hosts, processes, power actions, weather, and tools (OCR of a screen
+  region, colour picker, send a file to the phone). `/h` lists them all.
 - **OSD** for volume, microphone and brightness, with a night-light toggle.
 - **Notifications**: popups, plus the history in the Dashboard.
 - **Calendar** menu with an event editor (Google Calendar through gcalcli).

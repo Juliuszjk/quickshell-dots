@@ -40,6 +40,7 @@ Item {
     property var currentClip:      []
     property var currentWindows:   []
     property var currentPower:     []
+    property var currentTools:     []
     property var currentProcesses: []
     property var currentSsh:       []
     property var currentHelp:      []
@@ -93,6 +94,7 @@ Item {
     }
 
     PowerEngine { id: powerEngine }
+    ToolEngine  { id: toolEngine }
     SshEngine   { id: sshEngine }
 
     // ── LIFECYCLE ─────────────────────────────────────────────────────────────
@@ -186,6 +188,7 @@ Item {
 
         root.currentApps      = []; root.currentEmojis    = []; root.currentClip       = []; root.currentWindows = []
         root.currentPower     = []; root.currentProcesses = []; root.currentSsh        = []; root.currentHelp    = []
+        root.currentTools     = []
         root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
 
         if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Svc.Weather.refresh(); return }
@@ -194,6 +197,7 @@ Item {
         if (mode === "") {
             if (q.length > 0) {
                 root.currentPower   = powerEngine.search(q,     cmd.globalLimits.power,   false)
+                root.currentTools   = toolEngine.search(q,      cmd.globalLimits.tools,   false)
                 root.currentSsh     = sshEngine.search(q,       cmd.globalLimits.ssh)
                 root.currentWindows = windowEngine.search(q,    cmd.globalLimits.windows)
                 root.currentApps    = appEngine.search(q,       cmd.globalLimits.apps)
@@ -209,6 +213,7 @@ Item {
             if      (mode === "calc"      && q.length > 0) { calcEngine.evaluate(q); return }
             else if (mode === cmd.cmdSsh)                     root.currentSsh       = sshEngine.search(q, MAX)
             else if (mode === cmd.cmdPower)                   root.currentPower     = powerEngine.search(q, MAX, true)
+            else if (mode === cmd.cmdTools)                   root.currentTools     = toolEngine.search(q, MAX, true)
             else if (mode === cmd.cmdEmoji)                   root.currentEmojis    = emojiEngine.search(q, MAX)
             else if (mode === cmd.cmdApp)                     root.currentApps      = appEngine.search(q, MAX)
             else if (mode === cmd.cmdClip)                    root.currentClip      = clipboardEngine.search(q, MAX)
@@ -267,6 +272,7 @@ Item {
         }
 
         addSection(root.currentHelp,      h  => ({ "name": h.name,  "iconSource": "",           "iconText": h.iconText,  "action": h.action,  "type": "help",  "desc": h.desc,  "workspace": ""          }))
+        addSection(root.currentTools,     t  => ({ "name": t.name,  "iconSource": "",           "iconText": t.iconText,  "action": t.action,  "type": t.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentPower,     p  => ({ "name": p.name,  "iconSource": "",           "iconText": p.iconText,  "action": p.action,  "type": p.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentProcesses, pr => ({ "name": pr.name, "iconSource": "",           "iconText": pr.iconText, "action": pr.action, "type": pr.type, "desc": pr.desc, "workspace": ""          }))
         addSection(root.currentSsh,       s  => ({ "name": s.name,  "iconSource": "",           "iconText": s.iconText,  "action": s.action,  "type": s.type,  "desc": s.desc,  "workspace": ""          }))

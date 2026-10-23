@@ -92,6 +92,7 @@ modules/
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
                      apps, calc, clipboard (cliphist), emoji, ssh (~/.ssh/config), translate
                      (translate-shell), web search/suggest, weather, windows, processes, power,
+                     tools (OCR, colour picker, send file to phone),
                      Vivaldi bookmarks/history
   osd/               Volume/brightness OSD; timings in config/OsdConfig.qml
   notifications/     Popups (the history lives in the Dashboard's Notifications tab)
@@ -316,9 +317,10 @@ Spotify-only). Cava runs only while the tab is shown and the player plays; lyric
 fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weather tab
 1:1 from Caelestia on Svc.Weather. M3Shapes everywhere → `Lib.ScallopShape`.
 
-Planned order: Spotlight entries
-for OCR / colour picker / send file (their Hub buttons are gone; for now they run as
-`ocr-grab` / `picker` from a terminal) → Spotify like.
+Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
+"send"…) run `scripts/ocr-grab`, `picker` and `share-to-phone` after Spotlight hides.
+
+Next: Spotify like (approach not picked yet).
 
 Notifications tab, chosen design ("N3 without app grouping", mockups part 8): the tab has
 the Dashboard tab's width and two columns.

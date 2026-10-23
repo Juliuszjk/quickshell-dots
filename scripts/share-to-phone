@@ -1,6 +1,7 @@
 #!/bin/bash
 # share-to-phone — pick a file and send it to the first connected KDE Connect
-# device. Used by the "Send file" button in the Dashboard device list.
+# device. Used by the "Send file" button in the Dashboard device list and by
+# Spotlight ("send", /x).
 SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 iDIR="$SHELL_DIR/assets/icons/notifications"
 TAG="-h string:x-canonical-private-synchronous:kdeconnect-notify"

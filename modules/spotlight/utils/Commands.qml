@@ -14,18 +14,20 @@ Item {
     readonly property string cmdDef:     "def"
     readonly property string cmdWeb:     "g"
     readonly property string cmdPower:   "p"
+    readonly property string cmdTools:   "x"
     readonly property string cmdHelp:    "h"
     readonly property string cmdEmoji:   "e"
     readonly property string cmdWeather: "weather"
 
     readonly property var allCmds: [
         cmdApp, cmdClip, cmdWin, cmdKill, cmdSsh,
-        cmdTrans, cmdDef, cmdWeb, cmdPower, cmdHelp,
+        cmdTrans, cmdDef, cmdWeb, cmdPower, cmdTools, cmdHelp,
         cmdEmoji, cmdWeather
     ]
 
     readonly property var globalLimits: ({
         power:     3,
+        tools:     2,
         ssh:       2,
         windows:   3,
         apps:      5,
@@ -36,6 +38,7 @@ Item {
     readonly property var helpItems: [
         { name: "Applications", iconText: "󰀲", action: "/" + cmdApp     + " ", desc: "Search and launch apps (/"     + cmdApp     + " name)"     },
         { name: "Power",        iconText: "󰐥", action: "/" + cmdPower   + " ", desc: "Power options and lock (/"     + cmdPower   + ")"           },
+        { name: "Tools",        iconText: "󰦬", action: "/" + cmdTools   + " ", desc: "OCR, colour picker, send file to phone (/" + cmdTools + ")" },
         { name: "Calculator",   iconText: "󰪚", action: "= ",                   desc: "Math calculations (= 2+2*2)"                                },
         { name: "Clipboard",    iconText: "󰅍", action: "/" + cmdClip    + " ", desc: "Clipboard history (/"          + cmdClip    + " text)"      },
         { name: "Windows",      iconText: "󰖲", action: "/" + cmdWin     + " ", desc: "Switch open windows (/"        + cmdWin     + " name)"      },

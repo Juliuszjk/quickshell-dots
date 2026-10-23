@@ -1,6 +1,6 @@
 #!/bin/bash
 # picker — pick a colour from the screen (hyprpicker) and copy it. Used by the
-# Hub quick actions.
+# Spotlight tools ("color", /x).
 SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 iDIR="$SHELL_DIR/assets/icons/notifications"
 sleep 0.3

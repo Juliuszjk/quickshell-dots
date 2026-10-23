@@ -3,7 +3,7 @@ import Quickshell
 import "../../../services" as Svc
 
 // Actions — runs the selected Spotlight result: copy, restore from clipboard
-// history, focus a window, launch an app, kill a process, power actions…
+// history, focus a window, launch an app, kill a process, tools, power actions…
 // Help entries and the emoji skin-tone menu need the input, so Content handles
 // those before calling run().
 Item {
@@ -57,6 +57,12 @@ Item {
 
         case "web":
             execAndNotify(["bash", "-c", item.action])
+            break
+
+        // Spotlight hides first, so slurp / hyprpicker / the file dialog aren't covered
+        case "tool":
+            spotlight._hide()
+            Quickshell.execDetached(["bash", "-c", "sleep 0.25; exec \"$0\"", Quickshell.shellDir + "/scripts/" + item.action])
             break
 
         case "power":
