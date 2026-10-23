@@ -69,10 +69,7 @@ FocusScope {
     focus:            true
     activeFocusOnTab: true
 
-    Component.onCompleted: {
-        currentIndex = 0
-        forceActiveFocus()
-    }
+    // The owner focuses the menu when it unfolds (it's built ahead of time)
 
     Keys.onPressed: function(event) {
         switch (event.key) {

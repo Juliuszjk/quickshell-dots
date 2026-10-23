@@ -100,18 +100,13 @@ Scope {
     PanelWindow {
         id: win
 
-        // Only as big as the drawer: a full-screen surface made every animated frame
-        // (cava, the wave, the turning cover) redraw 2560×1600 and cost ~10 % of a core.
-        // The height only grows while open, so animations inside (the power menu,
-        // switching tabs) don't resize the surface every frame.
-        property real fitHeight: 0
-        readonly property real drawerHeight: drawer.height
-        onDrawerHeightChanged: if (drawerHeight > fitHeight) fitHeight = drawerHeight
-        onVisibleChanged:      if (!visible) fitHeight = drawerHeight
-
+        // As wide as the drawer, as tall as the screen. A fixed height matters: a
+        // surface that grows with the drawer is resized on every frame of an
+        // unfolding menu (power, devices), which stutters; the height itself costs
+        // nothing measurable
         anchors.top:    true
         implicitWidth:  Math.ceil(drawer.width)
-        implicitHeight: Math.ceil(Math.max(fitHeight, drawerHeight))
+        implicitHeight: win.screen ? win.screen.height : 1080
         color:          "transparent"
         visible:        root.open || drawer.offset < 1
 

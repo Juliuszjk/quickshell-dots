@@ -36,6 +36,13 @@ Tile {
 
     HoverHandler { id: tileHover }
 
+    // Like (Spotify Web API) in the tile's top-right corner, above the cover
+    MediaUi.LikeButton {
+        anchors { top: parent.top; right: parent.right; margins: Theme.padCard }
+        size: 34
+        z:    1
+    }
+
     ColumnLayout {
         id: column
         anchors.centerIn: parent
@@ -145,7 +152,6 @@ Tile {
                 icon: "󰒭"; size: 30; tint: Theme.fgMain
                 onClicked: if (root.player?.canGoNext) root.player.next()
             }
-            MediaUi.LikeButton { size: 30 }
         }
     }
 }

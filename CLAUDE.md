@@ -326,7 +326,8 @@ runs at 240 Hz, so frame-driven animations (FrameAnimation, RotationAnimation) r
 240 fps, and separate timers drift out of phase and each force a frame. Continuous
 motion uses the shared `Motion` clock (utils, 30 fps, acquire()/release()); cava values
 are published on its tick; WavyProgress slides a prebuilt Shape instead of repainting a
-Canvas. The drawer window is only as big as the drawer. Tabs that drive a service through
+Canvas. The drawer window is as wide as the drawer but keeps the screen height: resizing
+the surface with an unfolding menu stuttered on the first unfold. Tabs that drive a service through
 `Binding` also reset it in Component.onDestruction (a destroyed Binding doesn't restore).
 Playing music: Dashboard tab ~4–6 % of a core, Media ~9 %, closed ~1 %.
 

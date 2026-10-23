@@ -15,10 +15,16 @@ Tile {
 
     signal powerAction(string action)
 
-    // Follows the power menu's real height; the menu stays loaded while it folds
+    // Follows the power menu's real height
     readonly property real menuHeight: expanded && menuLoader.item ? menuLoader.item.implicitHeight + 10 : 0
     property real shownMenuHeight: menuHeight
     Behavior on shownMenuHeight { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+
+    // The menu takes the keyboard (arrows, Enter, Escape) when it unfolds
+    onExpandedChanged: if (expanded && menuLoader.item) {
+        menuLoader.item.currentIndex = 0
+        menuLoader.item.forceActiveFocus()
+    }
 
     implicitHeight: info.implicitHeight + Theme.padCard * 2 + shownMenuHeight
 
@@ -141,7 +147,10 @@ Tile {
         Loader {
             id:     menuLoader
             width:  parent.width
-            active: root.expanded || root.shownMenuHeight > 0
+            // Built in the background when the Dashboard opens, so the first click
+            // doesn't compile the menu in the middle of the unfold animation
+            active:       true
+            asynchronous: true
             sourceComponent: Component {
                 Power.PowerMenuGrid {
                     onCloseRequested:  root.expanded = false
