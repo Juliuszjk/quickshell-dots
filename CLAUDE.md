@@ -270,9 +270,8 @@ Lib.\***, never vendor it. Clone it fresh into the session scratchpad when neede
 `git clone --depth 1 https://github.com/caelestia-dots/shell`.
 
 **State at the end of 2026-10-23:** skeleton (hover strip, slide, inverted corners, tabs,
-IPC), the Dashboard tab and "Send file" are done and user-tested, but **not committed yet**
-(the whole hub → dashboard move is in the working tree). Start the next session by reviewing
-`git status` / the diff with the user and committing it. Also done outside the repo:
+IPC), the Dashboard tab and "Send file" are done, user-tested and committed (`6463e1b`).
+Also done outside the repo:
 `~/.config/hypr/rules.lua` blur list now has `^shell-dashboard$` instead of `^snes-hub$`.
 
 User decisions: open by pushing the pointer against the top edge only (no keybind; keep
@@ -285,11 +284,12 @@ Feedback to fix next (Dashboard tab):
 - Power button sits at the user tile's right edge, right next to the media column, so it
   reads as part of the player; unfolding the power menu leaves an empty gap under the
   neighbouring tiles. Fill or restructure that (e.g. menu as an overlay).
-- Spotify "like" button: MPRIS has no such call; options are the Spotify Web API
-  (OAuth, client id in private.json) or a Spicetify extension. Check feasibility first.
+- Spotify "like" button in the media column: the user wants it. MPRIS has no such call;
+  options are the Spotify Web API (OAuth, client id in private.json) or a Spicetify
+  extension (Spicetify is installed). Pick the approach with the user.
 - All tabs must share one width (the Dashboard tab's); today each tab has its own.
 
-Planned order: commit → Dashboard fixes + one width → Performance (delete the current
+Planned order: Dashboard fixes + one width → Performance (delete the current
 interim tab entirely, the user dislikes it; port Caelestia's `Performance.qml` +
 `performance/` cards: HeroCard, MemoryCard, StorageCard, NetworkCard, BatteryTank; extend
 SystemStats with CPU temp via sensors, GPU via nvidia-smi, storage, /proc/net/dev; poll only
