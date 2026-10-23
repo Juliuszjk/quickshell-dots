@@ -34,6 +34,9 @@ private data out of git so the repo can be published on GitHub.
 - Window rules (e.g. `quickshell-settings`, matched by class `org.quickshell` + title) are
   in `~/.config/hypr/rules.lua`, and so is the blur list of layer namespaces
   (`shell-bar`, `shell-dashboard`, `osd`…). A new or renamed layer namespace needs it updated.
+  The bar's dropdowns (Wi-Fi, Bluetooth, tray) are xdg-popups of the `shell-bar` layer and
+  are blurred by a separate `blur_popups = true` layer rule there (2026-10-24);
+  `decoration.blur.popups` only covers window popups.
 - Other apps are themed by matugen templates outside this repo
   (`~/.config/matugen/templates/`, e.g. `qt-colors.conf` → qt6ct/qt5ct palette).
   Polkit prompts come from `hyprpolkitagent` (started in `autostart.lua`).

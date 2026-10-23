@@ -233,8 +233,11 @@ Scope {
                     active:  root.open && root.currentTab === root.tabNotifications
                     visible: active
                     Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: body.tabHeight   // the list scrolls inside
-                    sourceComponent: Pages.NotificationsTab { active: root.open }
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.NotificationsTab {
+                        active:    root.open
+                        maxHeight: body.tabHeight   // the list scrolls past it
+                    }
                 }
             }
         }

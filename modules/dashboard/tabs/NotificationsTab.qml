@@ -5,14 +5,19 @@ import "../../../theme.js" as Theme
 import "../notifications" as Notifs
 
 // NotificationsTab — the notification history ("N3" from the mockups): one list,
-// newest first, split only by day headers (Today / Yesterday / a date), scrolling
-// inside its column; on the right a fixed column with the counter, Do not disturb
-// and the bulk actions. No grouping or filtering by app.
+// newest first, split only by day headers (Today / Yesterday / a date); on the
+// right a fixed column with the counter, Do not disturb and the bulk actions. The
+// tab grows with the list from the side column's height up to `maxHeight`, then
+// the list scrolls. No grouping or filtering by app.
 
 RowLayout {
     id: root
 
     property bool active: true
+    property real maxHeight: 500   // the Dashboard tab's height; the list scrolls past it
+
+    // As tall as the list, at least down to the side column's last button
+    implicitHeight: Math.min(root.maxHeight, Math.max(side.implicitHeight, list.contentHeight))
 
     spacing: Theme.gapCard
 
@@ -113,6 +118,7 @@ RowLayout {
 
     // ── SIDE COLUMN ───────────────────────────────────────────────────────────
     Notifs.SideTiles {
+        id: side
         Layout.fillWidth:      false
         Layout.preferredWidth: 280
         Layout.fillHeight:     true
