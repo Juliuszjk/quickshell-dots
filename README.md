@@ -111,7 +111,11 @@ private/       private.example.json (your private.json stays local)
 
 Parts of the layout started from other people's Quickshell configs and were then
 reworked heavily, so the original sources weren't tracked.
-If you recognise your code here, open an issue and I'll add a proper credit.
+
+- [snes19xx/surface-dots](https://github.com/snes19xx/surface-dots): the original
+  base this shell grew out of.
+
+If you recognise more of your code here, open an issue and I'll add a proper credit.
 
 ## License
 
