@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // CalendarService — events from gcalcli (Google Calendar), shared by the calendar
-// menu and the Hub card so gcalcli runs once. Auto-refreshes every 5 minutes;
+// menu and the Dashboard calendar so gcalcli runs once. Auto-refreshes every 5 minutes;
 // both views also call refresh() when they open.
 
 Singleton {

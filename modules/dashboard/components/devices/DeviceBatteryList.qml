@@ -1,16 +1,20 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "../../../../services" as Svc
 import "../../../../theme.js" as Theme
 
 // DeviceBatteryList — one row per accessory from Svc.DeviceBattery: icon, name and
-// a small bar per part (Galaxy Buds: L / R / Case). Unfolds under the Hub's
+// a small bar per part (Galaxy Buds: L / R / Case); phones get a "Send file" button
+// (scripts/share-to-phone over KDE Connect). Unfolds under the Dashboard's
 // Bluetooth button; the owner sets `expanded`.
 
 Item {
     id: root
 
     property bool expanded: false
+
+    signal closeRequested()
 
     readonly property bool shown: root.expanded && Svc.DeviceBattery.devices.length > 0
 
@@ -104,6 +108,43 @@ Item {
                         font.weight:      500
                         color:            Theme.fgMain
                     }
+                    // Send a file to the phone (KDE Connect); the picker needs the screen
+                    Rectangle {
+                        visible:                modelData.phone
+                        Layout.preferredHeight: 26
+                        Layout.preferredWidth:  sendRow.implicitWidth + 20
+                        radius: 13
+                        color:  sendHover.hovered ? Theme.subtleFillHover : Theme.bgItem
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        Row {
+                            id: sendRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text:           "󰈝" // file upload
+                                font.family:    Theme.iconFont
+                                font.pixelSize: 13
+                                color:          Theme.accent
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text:           "Send file"
+                                font.family:    Theme.textFont
+                                font.pixelSize: 11
+                                color:          Theme.fgMain
+                            }
+                        }
+                        HoverHandler { id: sendHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                root.closeRequested()
+                                Quickshell.execDetached([Quickshell.shellDir + "/scripts/share-to-phone"])
+                            }
+                        }
+                    }
+
                     Repeater {
                         model: modelData.parts
                         PartBar {

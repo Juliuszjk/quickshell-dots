@@ -1,0 +1,199 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+import "../../services" as Svc
+import "../../theme.js" as Theme
+import "tabs" as Pages
+
+// Dashboard — drawer that slides down from the top edge of the screen, after
+// Caelestia's dashboard: tabs for the main dashboard, performance and
+// notifications. Pushing the pointer against the top edge above the bar's centre
+// opens it; it closes when the pointer leaves or on Escape. Also reachable over
+// IPC: `qs ipc call dashboard toggle` / `open <tab index>` / `close`.
+
+Scope {
+    id: root
+
+    // ── TUNABLES ──────────────────────────────────────────────────────────────
+    readonly property int triggerWidth:  420   // hover strip at the top edge (px)
+    readonly property int triggerHeight: 2
+    readonly property int closeDelayMs:  350   // grace time after the pointer leaves
+    readonly property int pad:           14    // drawer inner padding
+
+    readonly property var tabs: [
+        { icon: "󰕮", label: "Dashboard"     },
+        { icon: "󰓅", label: "Performance"   },
+        { icon: "󰂚", label: "Notifications" }
+    ]
+
+    // ── STATE ─────────────────────────────────────────────────────────────────
+    property bool open:       false
+    property int  currentTab: 0
+    property bool _entered:   false   // closing on leave only after the pointer was inside
+
+    signal settingsRequested()
+    signal calendarRequested(string dateStr)
+
+    function show(tab) {
+        if (tab !== undefined) root.currentTab = tab
+        root._entered = false
+        root.open     = true
+    }
+    function hide()   { root.open = false }
+    function toggle() { root.open ? root.hide() : root.show() }
+
+    IpcHandler {
+        target: "dashboard"
+        function toggle(): void       { root.toggle() }
+        function open(tab: int): void { root.show(tab) }
+        function close(): void        { root.hide() }
+    }
+
+    // SystemStats feeds the uptime and the Performance tab while the drawer is open
+    Binding {
+        target:   Svc.SystemStats
+        property: "running"
+        value:    root.open
+    }
+
+    // ── HOVER TRIGGER ─────────────────────────────────────────────────────────
+    // A thin strip on the top edge; off while a window is fullscreen (games)
+    PanelWindow {
+        id: trigger
+
+        anchors.top:    true
+        implicitWidth:  root.triggerWidth
+        implicitHeight: root.triggerHeight
+        color:          "transparent"
+        visible:        !root.open && !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
+
+        exclusionMode:           ExclusionMode.Ignore
+        WlrLayershell.layer:     WlrLayer.Overlay
+        WlrLayershell.namespace: "shell-dashboard-trigger"
+
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            onEntered:    root.show()
+        }
+    }
+
+    // ── DRAWER WINDOW ─────────────────────────────────────────────────────────
+    PanelWindow {
+        id: win
+
+        anchors { top: true; left: true; right: true }
+        implicitHeight: win.screen ? win.screen.height : 1080
+        color:          "transparent"
+        visible:        root.open || drawer.offset < 1
+
+        // Input only over the drawer itself; everything else stays click-through
+        mask: Region { item: drawer }
+
+        exclusionMode:               ExclusionMode.Ignore
+        WlrLayershell.layer:         WlrLayer.Overlay
+        WlrLayershell.namespace:     "shell-dashboard"
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+        Timer {
+            id: closeTimer
+            interval: root.closeDelayMs
+            onTriggered: if (!drawerHover.hovered) root.hide()
+        }
+
+        Item {
+            id: drawer
+
+            // 0 = shown, 1 = hidden above the screen edge
+            property real offset: root.open ? 0 : 1
+            Behavior on offset { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+
+            readonly property real flare: Theme.radiusOuter
+
+            x:       Math.round((win.width - width) / 2)
+            y:       -height * offset
+            width:   body.implicitWidth + root.pad * 2 + flare * 2
+            height:  body.implicitHeight + root.pad * 2
+            opacity: 1 - offset * 0.6
+            focus:   true
+
+            Keys.onEscapePressed: root.hide()
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Space && dashLoader.item?.mediaTile?.hovered) {
+                    dashLoader.item.mediaTile.togglePlaying()
+                    event.accepted = true
+                }
+            }
+
+            HoverHandler {
+                id: drawerHover
+                onHoveredChanged: {
+                    if (hovered) {
+                        root._entered = true
+                        closeTimer.stop()
+                    } else if (root._entered) {
+                        closeTimer.restart()
+                    }
+                }
+            }
+
+            DrawerBackground {
+                anchors.fill: parent
+                flare:        drawer.flare
+            }
+
+            // ── CONTENT ───────────────────────────────────────────────────────
+            ColumnLayout {
+                id: body
+                x:       drawer.flare + root.pad
+                y:       root.pad - 4
+                spacing: 12
+
+                Tabs {
+                    Layout.fillWidth: true
+                    tabs:         root.tabs
+                    currentIndex: root.currentTab
+                    onSelected:   index => root.currentTab = index
+                }
+
+                Loader {
+                    id: dashLoader
+                    active:  root.open || drawer.offset < 1
+                    visible: root.currentTab === 0
+                    Layout.preferredWidth:  visible && item ? item.implicitWidth  : 0
+                    Layout.preferredHeight: visible && item ? item.implicitHeight : 0
+                    sourceComponent: Pages.DashTab {
+                        active: root.open && root.currentTab === 0
+                        onCloseRequested:       root.hide()
+                        onSettingsRequested:    { root.hide(); root.settingsRequested() }
+                        onPerformanceRequested: root.currentTab = 1
+                        onCalendarRequested:    dateStr => { root.hide(); root.calendarRequested(dateStr) }
+                        onPowerAction: act => {
+                            root.hide()
+                            Svc.PowerActions.run(act)
+                        }
+                    }
+                }
+
+                Loader {
+                    active:  root.open && root.currentTab === 1
+                    visible: active
+                    Layout.preferredWidth:  item ? item.implicitWidth  : 0
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.PerformanceTab { active: root.open }
+                }
+
+                Loader {
+                    active:  root.open && root.currentTab === 2
+                    visible: active
+                    Layout.preferredWidth:  item ? item.implicitWidth  : 0
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.NotificationsTab { active: root.open }
+                }
+            }
+        }
+    }
+}

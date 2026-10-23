@@ -5,7 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 
 // Battery — single source of truth for the laptop battery, backed by native UPower.
-// The bar pill and the Hub's health card bind to it. Charge cycles and the design
+// The bar pill and the Dashboard's health card bind to it. Charge cycles and the design
 // capacity aren't exposed by UPower, so they're read from sysfs on refreshHealth().
 // Sends a notification once when the charge drops below the low / critical level.
 

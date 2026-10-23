@@ -6,12 +6,13 @@ import "modules/bar" as BarModule
 import "modules/spotlight" as SpotlightModule
 import "modules/osd" as OsdModule
 import "modules/notifications" as NotificationsModule
-import "modules/hub" as HubModule
+import "modules/dashboard" as DashboardModule
 import "modules/calendar" as CalendarModule
 import "modules/settings"
 
 // shell.qml — entry point: creates every module window and the global shortcuts
-// (bound in Hyprland as `quickshell:<name>`), and wires the bar to Hub and Settings.
+// (bound in Hyprland as `quickshell:<name>`), and wires the bar and the Dashboard
+// to Settings and the calendar menu.
 
 ShellRoot {
     id: root
@@ -28,7 +29,7 @@ ShellRoot {
     SpotlightModule.Spotlight           { id: spotlight }
     OsdModule.OsdWindow                 { id: osd }
     NotificationsModule.NotificationPopup { id: notificationPopup }
-    HubModule.HubWindow                 { id: hub; visible: false }
+    DashboardModule.Dashboard           { id: dashboard }
     CalendarModule.CalendarMenu         { id: calendarMenu; visible: false }
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     SettingsWindow                      { id: settingsWindow }
@@ -72,21 +73,23 @@ ShellRoot {
     Connections {
         target: mainBar
 
-        function onRequestHubToggle() {
-            if (spotlight.visible) spotlight._hide()
-            hub.visible = !hub.visible
-        }
-
         function onRequestSettingsOpen(tabIndex) {
             settingsWindow.openTab(tabIndex)
         }
     }
 
     Connections {
-        target: hub
+        target: dashboard
 
         function onSettingsRequested() {
             settingsWindow.toggle()
+        }
+
+        function onCalendarRequested(dateStr) {
+            const d = new Date(dateStr + "T12:00:00")
+            calendarMenu.viewMonth    = new Date(d.getFullYear(), d.getMonth(), 1)
+            calendarMenu.selectedDate = dateStr
+            calendarMenu.visible      = true
         }
     }
 }

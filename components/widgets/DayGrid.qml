@@ -4,11 +4,11 @@ import "../../utils"
 import "../../theme.js" as Theme
 
 // DayGrid — month grid: weekday headers (Monday first) and day cells with
-// today fill, selection ring and event dots. Shared by the hub calendar card
+// today fill, selection ring and event dots. Shared by the Dashboard calendar tile
 // and the calendar menu.
 // Controlled: the owner holds viewMonth / selectedDate ("yyyy-MM-dd"); the grid
 // only emits dateClicked(dateStr) and moveSelection(days) for arrow keys.
-// compact: true gives small square cells (hub card), otherwise round cells
+// compact: true gives small square cells, otherwise round cells
 // that stretch to the available width (calendar menu).
 
 FocusScope {

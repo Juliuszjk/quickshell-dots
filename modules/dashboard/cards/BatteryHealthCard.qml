@@ -4,7 +4,7 @@ import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
-// BatteryHealthCard — expandable card shown in the Hub when the battery toggle is active.
+// BatteryHealthCard — battery health card in the Dashboard's Performance tab.
 // Shows battery health from the Battery service: capacity %, charge cycles, energy
 // (full vs design) and time remaining. Collapses to zero height when inactive (animated).
 

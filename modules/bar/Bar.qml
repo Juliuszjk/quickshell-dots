@@ -12,7 +12,6 @@ import "../../theme.js" as Theme
 PanelWindow {
     id: win
 
-    signal requestHubToggle()
     signal requestSettingsOpen(int tabIndex)
 
     readonly property int barH: 40

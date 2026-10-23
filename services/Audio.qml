@@ -5,7 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 // Audio — single source of truth for volume and mute, backed by native Pipewire.
-// Every view (OSD, settings, hub) binds to these nodes, so a change made in one
+// Every view (OSD, settings, Dashboard) binds to these nodes, so a change made in one
 // place shows up everywhere at once. Volumes are percentages (0–maxVolume).
 // The `volume` keybind script writes the cache files below after each change;
 // that is reported as stepped() so the OSD can pop up.

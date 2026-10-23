@@ -1,5 +1,0 @@
-module hub.cards
-BatteryHealthCard 1.0 BatteryHealthCard.qml
-ButtonsSlidersCard 1.0 ButtonsSlidersCard.qml
-CalendarWeatherCard 1.0 CalendarWeatherCard.qml
-MediaCard 1.0 MediaCard.qml

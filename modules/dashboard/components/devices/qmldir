@@ -1,2 +1,2 @@
-module hub.components.devices
+module dashboard.components.devices
 DeviceBatteryList 1.0 DeviceBatteryList.qml

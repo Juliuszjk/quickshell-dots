@@ -1,0 +1,4 @@
+module dashboard
+Dashboard 1.0 Dashboard.qml
+Tabs 1.0 Tabs.qml
+DrawerBackground 1.0 DrawerBackground.qml

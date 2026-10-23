@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // Media — MPRIS players, through native Quickshell.Services.Mpris.
-// `spotify` feeds the Hub's MediaCard (Spotify only on purpose: other players such
+// `spotify` feeds the Dashboard's media tile (Spotify only on purpose: other players such
 // as Vivaldi were detected badly); `playing` is whatever plays right now (bar title).
 // Quickshell reports position/length in seconds, but position only updates when
 // asked, so it's refreshed every `tickMs` while a player plays.

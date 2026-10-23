@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // DeviceBattery — battery of connected accessories in one list: Bluetooth devices
 // through BlueZ, Galaxy Buds per earbud and case (scripts/buds-battery), and phones
-// reachable over KDE Connect. Reads only while `running`; the Hub binds it to its
+// reachable over KDE Connect. Reads only while `running`; the Dashboard binds it to its
 // visibility.
 
 Singleton {
@@ -17,7 +17,7 @@ Singleton {
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool running: false
 
-    // Each entry: { name, icon, level (lowest part, 0–1), charging, parts: [{ label, level, charging }] }
+    // Each entry: { name, icon, phone, level (lowest part, 0–1), charging, parts: [{ label, level, charging }] }
     // A phone on Bluetooth reports its battery through BlueZ only in coarse steps
     // (97% shows as 100%), so a KDE Connect reading of the same phone replaces it
     readonly property var _bluetooth: BluetoothService.connected.map(d => root._fromBluetooth(d))
@@ -41,7 +41,7 @@ Singleton {
     onBudsChanged: root._budsParts = null
 
     // The script exits when the channel drops or GalaxyBudsClient goes away;
-    // a short cooldown then starts it again while the Hub is still open
+    // a short cooldown then starts it again while the Dashboard is still open
     Process {
         running: root.running && root._budsAddress !== "" && !root._budsCooldown
         command: [Quickshell.shellDir + "/scripts/buds-battery", root._budsAddress]
@@ -77,21 +77,22 @@ Singleton {
         onUpdated: root._phones = String(value).split("\n").filter(l => l).map(l => {
             const [name, charge, charging] = l.split("\t")
             const level = parseInt(charge) / 100
-            return isNaN(level) || level < 0 ? null : root._entry(name, "󰄜", [
+            return isNaN(level) || level < 0 ? null : root._entry(name, "󰄜", true, [
                 { label: "", level: level, charging: charging === "true" }
             ])
         }).filter(e => e !== null)
     }
 
     // ── ENTRIES ───────────────────────────────────────────────────────────────
-    function _entry(name, icon, parts) {
+    function _entry(name, icon, phone, parts) {
         const low = parts.reduce((a, b) => b.level < a.level ? b : a)
-        return { name: name, icon: icon, level: low.level,
+        return { name: name, icon: icon, phone: phone, level: low.level,
                  charging: parts.some(p => p.charging), parts: parts }
     }
 
     function _fromBluetooth(d) {
-        const icon = BluetoothService.typeIcon(d.icon)
+        const icon  = BluetoothService.typeIcon(d.icon)
+        const phone = (d.icon || "").includes("phone")
         const b = d === root.buds ? root._budsParts : null
         if (b) {
             const parts = [
@@ -100,9 +101,9 @@ Singleton {
             ]
             // 0 means the case hasn't reported (lid closed elsewhere, or out of range)
             if (b.case > 0) parts.push({ label: "Case", level: b.case / 100, charging: !!b.caseCharging })
-            return root._entry(d.name, icon, parts)
+            return root._entry(d.name, icon, phone, parts)
         }
         if (!d.batteryAvailable) return null
-        return root._entry(d.name, icon, [{ label: "", level: d.battery, charging: false }])
+        return root._entry(d.name, icon, phone, [{ label: "", level: d.battery, charging: false }])
     }
 }

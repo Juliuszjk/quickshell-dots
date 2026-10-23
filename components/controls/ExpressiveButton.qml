@@ -4,7 +4,7 @@ import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
 import "../../theme.js" as Theme
 
-// ExpressiveButton — icon + label tile used in the Hub quick-action grid.
+// ExpressiveButton — icon + label tile used in the Dashboard toggles row.
 // Active state fills the background with Theme.accent.
 // Hover triggers an icon pop-scale and a subtle overlay tint.
 // Press squishes the tile (xScale > 1, yScale < 1) for tactile feedback.

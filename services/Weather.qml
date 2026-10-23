@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // Weather — current conditions and the forecast from utils/scripts/weather.sh,
-// shared by the Hub card and Spotlight's weather view. The script caches for
+// shared by the Dashboard and Spotlight's weather view. The script caches for
 // 30 min, so refresh() is cheap; views call it when they open. Auto-refreshes
 // every 30 min; loading turns false when both processes finish.
 

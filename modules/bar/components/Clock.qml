@@ -70,7 +70,6 @@ Item {
         id:           clockArea
         anchors.fill: parent
         hoverEnabled: true
-        onPressed:  (mouse) => { win.requestHubToggle(); mouse.accepted = true }
         onEntered:  clockShimmer.trigger()
     }
 }

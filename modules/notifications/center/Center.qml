@@ -5,7 +5,7 @@ import "../../../theme.js" as Theme
 import "../../../components/widgets"
 import "../../../services" as Svc
 
-// Center — collapsible notification panel embedded in the Hub.
+// Center — collapsible notification panel (the Dashboard's Notifications tab).
 // Groups notifications by app via NotificationService.getGroups().
 
 Item {

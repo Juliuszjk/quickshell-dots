@@ -6,7 +6,7 @@ import Quickshell.Io
 import "../../../../components" as Lib
 import "../../../../theme.js" as Theme
 
-// Power menu grid — shown inside the hub header when the user expands the power section.
+// Power menu grid — unfolds in the Dashboard's user tile from its power button.
 // Supports full keyboard navigation (arrows, Tab, Enter, Escape).
 // Emits actionRequested(cmd, label) — the parent is responsible for executing the action.
 
@@ -25,7 +25,7 @@ FocusScope {
     readonly property color cDanger:    Theme.accentRed
 
     // ── ACTIONS ───────────────────────────────────────────────────────────────
-    // cmd values are handled by HubWindow.executeAction()
+    // cmd values go to Svc.PowerActions through the Dashboard
     readonly property var actions: [
         { label: "Lock",      icon: "",  cmd: "lock"      },
         { label: "Suspend",   icon: "",  cmd: "suspend"   },

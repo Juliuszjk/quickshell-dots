@@ -10,12 +10,12 @@ import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../components/media" as MediaUi
 
-// MediaCard — Spotify now-playing card for the Hub panel (MPRIS via Svc.Media).
+// MediaCard — Spotify now-playing card (MPRIS via Svc.Media), kept for the upcoming Media tab.
 //
 // Shows album art over a blurred copy of it, title, artist, time, a seek bar and
 // playback controls; colours come from the art (ArtPalette). Clicking the card
 // focuses the Spotify window; Space toggles playback while the pointer is over the
-// card (handled by HubWindow). Collapses when Spotify isn't running.
+// card (handled by the owner). Collapses when Spotify isn't running.
 
 Rectangle {
     id: root

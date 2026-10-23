@@ -1,3 +1,0 @@
-module hub
-HubWindow 1.0 HubWindow.qml
-Content 1.0 Content.qml

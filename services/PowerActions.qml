@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// PowerActions — the session/power commands, shared by the Hub power menu and
+// PowerActions — the session/power commands, shared by the Dashboard power menu and
 // Spotlight. Lock goes through `loginctl lock-session`, so hypridle runs its
 // lock_cmd (`pidof hyprlock || hyprlock`) and a second hyprlock never starts.
 // Suspend mutes the output first. Lock and suspend wait a moment so the calling

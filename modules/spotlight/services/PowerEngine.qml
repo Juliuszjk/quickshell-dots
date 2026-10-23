@@ -2,7 +2,7 @@ import QtQuick
 
 // PowerEngine — power/session actions for Spotlight. `action` is a PowerActions
 // id; Content runs it through the shared PowerActions service. Same list, labels
-// and icons as the Hub power menu (PowerMenuGrid.qml); keep the two in sync.
+// and icons as the Dashboard power menu (PowerMenuGrid.qml); keep the two in sync.
 Item {
     id: root
 
