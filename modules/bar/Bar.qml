@@ -17,13 +17,16 @@ PanelWindow {
     readonly property int barH: 40
 
     anchors { top: true; left: true; right: true }
-    // Taller only while Apollo's card may drop below the bar; the mask keeps the
-    // extra area click-through except for the capsule itself
-    implicitHeight: apolloIsland.needsRoom ? barH + apolloIsland.reserveBelow : barH
+    // As tall as the screen, so the dropdowns and Apollo's card are drawn in this
+    // same surface (one blur pass with the bar, no popup windows). It stays this
+    // tall: resizing a surface during an unfold stutters. The mask keeps it
+    // click-through except for the bar strip, Apollo's capsule and an open menu.
+    implicitHeight: win.screen ? win.screen.height : 1080
     color: "transparent"
     mask: Region {
         x: 0; y: 0; width: win.width; height: win.barH
         Region { item: apolloIsland.capsule }
+        Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.hitArea : null }
     }
 
     WlrLayershell.layer:         WlrLayer.Top
@@ -52,6 +55,15 @@ PanelWindow {
         property color hoverPillG0:    Colors.hoverPillG0
         property color hoverPillG1:    Colors.hoverPillG1
         property color hoverPillG2:    Colors.hoverPillG2
+    }
+
+    // ── MENU LAYER ────────────────────────────────────────────────────────────
+    // Dropdowns reparent here: under the pills (they draw the pill's background
+    // as part of their shape), over the rest of the transparent surface
+    Item {
+        id: menuLayer
+        anchors.fill: parent
+        property Item activeMenu: null
     }
 
     Item {
@@ -99,10 +111,12 @@ PanelWindow {
 
             Tray {
                 hiddenItems: win.trayHidden
+                overlay:     menuLayer
             }
 
             ConnectivityPill {
                 barPalette: barPalette
+                overlay:    menuLayer
                 // Bubble signal up to shell.qml
                 onRequestSettingsOpen: (tabIndex) => win.requestSettingsOpen(tabIndex)
             }

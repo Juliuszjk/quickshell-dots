@@ -34,9 +34,10 @@ private data out of git so the repo can be published on GitHub.
 - Window rules (e.g. `quickshell-settings`, matched by class `org.quickshell` + title) are
   in `~/.config/hypr/rules.lua`, and so is the blur list of layer namespaces
   (`shell-bar`, `shell-dashboard`, `osd`…). A new or renamed layer namespace needs it updated.
-  The bar's dropdowns (Wi-Fi, Bluetooth, tray) are xdg-popups of the `shell-bar` layer and
-  are blurred by a separate `blur_popups = true` layer rule there (2026-10-24);
-  `decoration.blur.popups` only covers window popups.
+  The bar's dropdowns (Wi-Fi, Bluetooth, tray) are drawn inside the `shell-bar` surface
+  (screen-tall, masked; `BarDropdownMenu` draws pill + menu as one shape), so they share
+  the bar's blur. Only tray submenus are still xdg-popups, blurred by the separate
+  `blur_popups = true` layer rule there (`decoration.blur.popups` covers window popups only).
 - Other apps are themed by matugen templates outside this repo
   (`~/.config/matugen/templates/`, e.g. `qt-colors.conf` → qt6ct/qt5ct palette).
   Polkit prompts come from `hyprpolkitagent` (started in `autostart.lua`).
@@ -85,6 +86,7 @@ components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButt
                      DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
   bar/               Top bar: workspaces, title, tray, clock, battery, connectivity + popouts
+                     (dropdowns live in the bar's own surface, see Runtime)
   dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
                      DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,

@@ -1,172 +1,217 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Wayland
+import QtQuick.Shapes
 import "../../../theme.js" as Theme
+import "../../../utils"
 
-// Shared bar dropdown shell — anchors to a bar pill and draws the connected shape.
-PopupWindow {
+// BarDropdownMenu — shared shell of the bar's dropdowns (Wi-Fi, Bluetooth, tray).
+// It lives in the bar's own layer surface (reparented to `overlay`, below the
+// pills) instead of a separate popup window, so Hyprland blurs it in the same
+// pass as the bar, and it draws the pill and the menu as one shape: the pill's
+// sides run into the body through concave fillets. Closed, the shape is exactly
+// the pill, so the owner hides its own pill background while `isVisible` and
+// nothing changes on screen. Content goes into a column inside the body.
+
+Item {
     id: root
 
-    property Item anchorItem: null
-    property var triggerItem: null
-    property int minMenuW: 280
-    property bool canClose: true
-    property color menuBgColor: Theme.bgPanel
+    // ── API ───────────────────────────────────────────────────────────────────
+    property Item  overlay:     null   // Bar's menu layer: full-window item below the pills
+    property Item  anchorItem:  null   // the pill
+    property var   triggerItem: null   // non-null while the menu should be open
+    property int   minMenuW:    280
+    property bool  canClose:    true
+    property color menuBgColor: Colors.bg
 
     readonly property bool open: triggerItem !== null
     default property alias content: menuColumn.data
 
-    readonly property bool isVisible: anchorItem !== null && (open || bgCanvas.targetH > 0)
+    readonly property bool  isVisible: anchorItem !== null && (open || bodyH > 0.5)
     readonly property alias menuHover: menuHover
+    readonly property alias hitArea:   hitArea
 
     signal requestClose()
 
-    color: "transparent"
+    parent:  overlay
+    anchors.fill: parent
+    visible: isVisible
 
-    Timer {
-        id: closeTimer
-        interval: 350
-        onTriggered: {
-            if (!menuHover.hovered && root.canClose)
-                root.requestClose()
+    onIsVisibleChanged: {
+        if (!root.overlay) return
+        if (root.isVisible) {
+            const prev = root.overlay.activeMenu
+            if (prev && prev !== root && prev.isVisible && prev.anchorItem === root.anchorItem)
+                root.takeOver(prev)
+            root.overlay.activeMenu = root
+            root.updateGeometry()
+        } else {
+            root._instant = false
+            if (root.overlay.activeMenu === root) root.overlay.activeMenu = null
         }
     }
 
-    function scheduleClose() {
-        if (!menuHover.hovered && root.canClose)
-            closeTimer.restart()
+    // Two menus on one pill (Wi-Fi, Bluetooth) would overlap half-transparent
+    // while one folds and the other unfolds, so the new one starts at the old
+    // one's height and morphs from there, and the old one disappears at once
+    // (it may not have closed yet, so it stays instant until it's hidden)
+    property bool _instant: false
+    function takeOver(prev) {
+        root._instant = true
+        root.bodyH    = prev.bodyH
+        root._instant = false
+        root.bodyH    = Qt.binding(() => root.targetH)
+
+        prev._instant = true
+        prev.bodyH    = Qt.binding(() => prev.targetH)
     }
 
-    function cancelClose() {
-        closeTimer.stop()
+    // ── CLOSING ───────────────────────────────────────────────────────────────
+    Timer {
+        id: closeTimer
+        interval: 350
+        onTriggered: if (!menuHover.hovered && root.canClose) root.requestClose()
     }
 
-    onTriggerItemChanged: {
-        if (triggerItem)
-            cancelClose()
-        else
-            scheduleClose()
+    function scheduleClose() { if (!menuHover.hovered && root.canClose) closeTimer.restart() }
+    function cancelClose()   { closeTimer.stop() }
+
+    onTriggerItemChanged: triggerItem ? cancelClose() : scheduleClose()
+
+    // ── GEOMETRY ──────────────────────────────────────────────────────────────
+    // The pill's rectangle in our coordinates; refreshed when it can have moved
+    property rect pill: Qt.rect(0, 0, 0, 0)
+    function updateGeometry() {
+        if (!root.anchorItem || !root.parent) return
+        const p = root.anchorItem.mapToItem(root, 0, 0)
+        root.pill = Qt.rect(p.x, p.y, root.anchorItem.width, root.anchorItem.height)
+    }
+    Connections {
+        target: root.anchorItem
+        function onWidthChanged() { root.updateGeometry() }
+        function onXChanged()     { root.updateGeometry() }
+    }
+    // Pills shift when their neighbours resize (tray icons, battery text)
+    Timer {
+        interval: 250
+        repeat:   true
+        running:  root.isVisible
+        onTriggered: root.updateGeometry()
+    }
+    onWidthChanged: updateGeometry()
+
+    readonly property real pillR:   pill.height / 2
+    readonly property real fillet:  Theme.radiusInner
+    readonly property real cornerR: Theme.radiusInner
+    readonly property real margin:  12   // from the screen edge
+
+    readonly property bool isCompact: pill.width < root.minMenuW - 15
+    readonly property real contentW:  menuColumn.implicitWidth + 16
+    readonly property real menuW:     isCompact ? Math.max(root.minMenuW, contentW) : Math.max(pill.width, contentW)
+
+    // Body: under the pill, left-aligned with it, pushed left if it would leave the screen
+    readonly property real bodyX: Math.max(root.margin, Math.min(pill.x, root.width - root.margin - menuW))
+    readonly property real neckY: pill.y + pill.height
+
+    readonly property real targetH: root.open ? menuColumn.implicitHeight + (isCompact ? fillet + 12 : 16) : 0
+    property real bodyH: targetH
+    Behavior on bodyH { enabled: !root._instant; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+
+    // ── SHAPE ─────────────────────────────────────────────────────────────────
+    // SVG path: the pill as a stadium, plus (while open) the neck + body. Both
+    // subpaths run clockwise, so with a winding fill their overlap paints once
+    // and the shape has one uniform alpha.
+    function shapePath() {
+        const px = pill.x, py = pill.y, pw = pill.width, ph = pill.height, R = pillR
+        const pr = px + pw
+        let d = "M " + px + " " + (py + R)
+              + " A " + R + " " + R + " 0 0 1 " + (px + R) + " " + py
+              + " L " + (pr - R) + " " + py
+              + " A " + R + " " + R + " 0 0 1 " + pr + " " + (py + R)
+              + " A " + R + " " + R + " 0 0 1 " + (pr - R) + " " + (py + ph)
+              + " L " + (px + R) + " " + (py + ph)
+              + " A " + R + " " + R + " 0 0 1 " + px + " " + (py + R) + " Z"
+
+        const h = root.bodyH
+        if (h < 0.5) return d
+
+        // Radii grow with the body so the shape morphs smoothly out of the pill
+        const by  = neckY
+        const bx  = bodyX, br = bodyX + menuW, bb = by + h
+        const top = Math.min(R, h)                        // the neck starts inside the pill
+        const fR  = Math.min(fillet, h / 2)               // right fillet
+        const fL  = Math.min(fillet, h / 2)               // left fillet
+        const extR = br - pr > 1                          // body wider than the pill on the right
+        const extL = px - bx > 1                          // ... or on the left
+        const bodyTop = by + (extR || extL ? Math.max(fR, fL) : 0)
+        const cR = Math.max(0, Math.min(cornerR, (bb - bodyTop) / 2))
+
+        d += " M " + px + " " + (by - top)
+           + " L " + pr + " " + (by - top)
+        if (extR) {
+            const f = Math.min(fR, br - pr)
+            d += " L " + pr + " " + by
+               + " A " + f + " " + f + " 0 0 0 " + (pr + f) + " " + (by + f)
+               + " L " + (br - cR) + " " + (by + f)
+               + " A " + cR + " " + cR + " 0 0 1 " + br + " " + (by + f + cR)
+        } else {
+            d += " L " + br + " " + by
+        }
+        d += " L " + br + " " + (bb - cR)
+           + " A " + cR + " " + cR + " 0 0 1 " + (br - cR) + " " + bb
+           + " L " + (bx + cR) + " " + bb
+           + " A " + cR + " " + cR + " 0 0 1 " + bx + " " + (bb - cR)
+        if (extL) {
+            const f = Math.min(fL, px - bx)
+            d += " L " + bx + " " + (by + f + cR)
+               + " A " + cR + " " + cR + " 0 0 1 " + (bx + cR) + " " + (by + f)
+               + " L " + (px - f) + " " + (by + f)
+               + " A " + f + " " + f + " 0 0 0 " + px + " " + by
+        } else {
+            d += " L " + bx + " " + by
+        }
+        d += " L " + px + " " + (by - top) + " Z"
+        return d
     }
 
-    visible: isVisible
-
-    property real updateTrigger: anchorItem ? anchorItem.x + anchorItem.width + anchorItem.y : 0
-    onUpdateTriggerChanged: if (visible) anchor.updateAnchor()
-
-    anchor {
-        item: root.anchorItem
-        edges: Edges.Bottom | Edges.Left
-        gravity: Edges.Bottom | Edges.Right
-    }
-
-    property real trayW: anchorItem ? Math.max(1, anchorItem.width) : 100
-    property bool isCompact: trayW < (minMenuW - 15)
-    property real contentW: menuColumn.implicitWidth + 16
-    property real menuW: isCompact ? Math.max(minMenuW, contentW) : Math.max(trayW, contentW)
-    property real radiusValue: Theme.radiusInner
-
-    implicitWidth: Math.max(1, menuW)
-    implicitHeight: Math.max(1, bgCanvas.targetH)
-
-Canvas {
-        id: bgCanvas
+    // GeometryRenderer: the CurveRenderer drew the pill subpath but dropped the
+    // overlapping body subpath
+    Shape {
         anchors.fill: parent
+        preferredRendererType: Shape.GeometryRenderer
+        antialiasing: true
 
-        opacity: root.open ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        ShapePath {
+            fillColor:   root.menuBgColor
+            strokeColor: "transparent"
+            fillRule:    ShapePath.WindingFill
 
-        property real targetH: root.open ? menuColumn.implicitHeight + (root.isCompact ? root.radiusValue + 12 : 16) : 0
-        Behavior on targetH { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+            PathSvg { path: root.shapePath() }
+        }
+    }
 
-        onTargetHChanged: requestPaint()
-        onWidthChanged: requestPaint()
+    // ── BODY ──────────────────────────────────────────────────────────────────
+    // Input area (the Bar adds it to its mask) and hover tracking. The content is
+    // its child: rows and buttons with hover-enabled MouseAreas would otherwise
+    // take the hover away from a sibling and close the menu under the pointer.
+    Item {
+        id: hitArea
+        x:      root.bodyX
+        y:      root.neckY
+        width:  root.menuW
+        height: root.bodyH
+        clip:   true
 
         HoverHandler {
             id: menuHover
             enabled: root.open
-            onHoveredChanged: {
-                if (hovered)
-                    root.cancelClose()
-                else
-                    root.scheduleClose()
-            }
-        }
-
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-
-            if (targetH <= 2) return
-
-            var r = root.radiusValue
-            var h = targetH
-            var w = root.menuW
-            var trayW = root.trayW
-
-            var bR = Math.max(0, Math.min(r, h - (root.isCompact ? r * 2 : 0)))
-
-            ctx.fillStyle = root.menuBgColor
-            ctx.strokeStyle = Theme.border
-            ctx.lineWidth = 1
-
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-
-            if (root.isCompact) {
-                ctx.lineTo(trayW, 0)
-                ctx.arc(trayW + r, 0, r, Math.PI, Math.PI / 2, true)
-                ctx.lineTo(w - r, r)
-                ctx.arc(w - r, r * 2, r, -Math.PI / 2, 0, false)
-                ctx.lineTo(w, Math.max(r * 2, h - bR))
-            } else {
-                ctx.lineTo(w, 0)
-                ctx.lineTo(w, Math.max(0, h - bR))
-            }
-
-            if (bR > 0) {
-                ctx.arc(w - bR, h - bR, bR, 0, Math.PI / 2, false)
-                ctx.lineTo(bR, h)
-                ctx.arc(bR, h - bR, bR, Math.PI / 2, Math.PI, false)
-            } else {
-                ctx.lineTo(w, Math.max(0, h))
-                ctx.lineTo(0, Math.max(0, h))
-            }
-
-            ctx.lineTo(0, 0)
-            ctx.fill()
-
-            ctx.beginPath()
-            ctx.moveTo(trayW, 0)
-
-            if (root.isCompact) {
-                ctx.arc(trayW + r, 0, r, Math.PI, Math.PI / 2, true)
-                ctx.lineTo(w - r, r)
-                ctx.arc(w - r, r * 2, r, -Math.PI / 2, 0, false)
-                ctx.lineTo(w, Math.max(r * 2, h - bR))
-            } else {
-                ctx.lineTo(w, Math.max(0, h - bR))
-            }
-
-            if (bR > 0) {
-                ctx.arc(w - bR, h - bR, bR, 0, Math.PI / 2, false)
-                ctx.lineTo(bR, h)
-                ctx.arc(bR, h - bR, bR, Math.PI / 2, Math.PI, false)
-            } else {
-                ctx.lineTo(w, Math.max(0, h))
-                ctx.lineTo(0, Math.max(0, h))
-            }
-
-            ctx.lineTo(0, 0)
-            ctx.stroke()
+            onHoveredChanged: hovered ? root.cancelClose() : root.scheduleClose()
         }
 
         ColumnLayout {
             id: menuColumn
-            y: root.isCompact ? root.radiusValue + 4 : 8
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: 8
+            y:       root.isCompact ? root.fillet + 4 : 8
+            x:       8
+            width:   parent.width - 16
             spacing: 4
             opacity: root.open ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }

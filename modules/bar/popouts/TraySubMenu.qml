@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../../../theme.js" as Theme
+import "../../../utils"
 
 // TraySubMenu — popup next to the TrayMenu for one nested tray submenu.
 
@@ -34,7 +35,7 @@ PopupWindow {
 
     Rectangle {
         id: bgRect
-        color: Theme.bgPanel
+        color: Colors.bg
         border.color: Theme.border
         border.width: 1
         radius: Theme.radiusInner

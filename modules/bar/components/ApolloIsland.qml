@@ -6,20 +6,19 @@ import "../../../components" as Lib
 // ApolloIsland — the Apollo voice assistant's capsule in the bar centre. While
 // the assistant is awake it takes TitleCenter's place: a voice wave plus the
 // words being heard, then the reply. A reply too long for one line grows the
-// capsule into a card below the bar; Bar makes its window taller while
-// `needsRoom` so the card has space (the extra area is masked to the capsule).
+// capsule into a card below the bar (the bar's surface is screen-tall and masked
+// to the capsule, so the card has room).
 
 Item {
     id: root
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property int  minW:         220
-    readonly property int  maxCompactW:  560
-    readonly property int  expandedW:    620
-    readonly property int  waveW:        64
-    readonly property int  maxLines:     3
-    readonly property int  reserveBelow: 120   // room the card may need below the bar
-    readonly property real fillAlpha:    0.80
+    readonly property int  minW:        220
+    readonly property int  maxCompactW: 560
+    readonly property int  expandedW:   620
+    readonly property int  waveW:       64
+    readonly property int  maxLines:    3
+    readonly property real fillAlpha:   0.80
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property string st:   Svc.Apollo.mode

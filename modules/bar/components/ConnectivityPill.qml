@@ -13,12 +13,12 @@ Item {
     id: root
 
     required property var barPalette
+    property Item overlay: null   // Bar's menu layer, where the dropdowns are drawn
 
     signal requestSettingsOpen(int tabIndex)
 
     property string activeMenu: ""
 
-    readonly property bool menuOpen:    activeMenu !== "" || networkMenu.open || bluetoothMenu.open
     readonly property bool btEnabled:   Svc.BluetoothService.enabled
     readonly property bool btConnected: Svc.BluetoothService.anyConnected
 
@@ -49,12 +49,14 @@ Item {
     readonly property color btColor: !btEnabled ? Theme.fgMuted
         : (btConnected ? barPalette.accent : barPalette.textPrimary)
 
+
     implicitWidth:  pillContainer.width
     implicitHeight: pillContainer.height
 
     NetworkMenu {
         id: networkMenu
         barPalette:  root.barPalette
+        overlay:     root.overlay
         anchorItem:  pillContainer
         triggerItem: root.activeMenu === "network" ? pillContainer : null
         onRequestClose: if (root.activeMenu === "network") root.activeMenu = ""
@@ -65,6 +67,7 @@ Item {
     BluetoothMenu {
         id: bluetoothMenu
         barPalette:  root.barPalette
+        overlay:     root.overlay
         anchorItem:  pillContainer
         triggerItem: root.activeMenu === "bt" ? pillContainer : null
         onRequestClose: if (root.activeMenu === "bt") root.activeMenu = ""
@@ -78,17 +81,12 @@ Item {
         width:  pillRow.implicitWidth + 20
         color:  "transparent"
 
-        Item {
+        // While a dropdown is shown it draws this background as part of its shape
+        Rectangle {
             anchors.fill: parent
-            clip: true
-
-            Rectangle {
-                width:  parent.width
-                height: root.menuOpen ? parent.height + 17 : parent.height
-                radius: 17
-                color:  root.barPalette.bg
-                Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-            }
+            radius:  height / 2
+            color:   root.barPalette.bg
+            visible: !networkMenu.isVisible && !bluetoothMenu.isVisible
         }
 
         HoverHandler {

@@ -5,7 +5,7 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Services.SystemTray
 import ".."
-import "../../../theme.js" as Theme
+import "../../../utils"
 
 // Tray — system tray icons (minus `hiddenItems`), sharing one TrayMenu.
 
@@ -13,6 +13,7 @@ Item {
     id: root
     
     property var hiddenItems: ["spotify","nm-applet"]
+    property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
 
     implicitWidth: trayContainer.width
     implicitHeight: trayContainer.height
@@ -20,6 +21,7 @@ Item {
     TrayMenu {
         id: sharedTrayMenu
         trayItem: trayContainer
+        overlay:  root.overlay
     }
 
     Rectangle {
@@ -28,17 +30,13 @@ Item {
         width: trayRow.implicitWidth + 24
         color: "transparent"
 
-        Item {
+        // Same colour as the other pills; while the dropdown is shown it draws
+        // this background as part of its shape
+        Rectangle {
             anchors.fill: parent
-            clip: true
-
-            Rectangle {
-                width: parent.width
-                height: sharedTrayMenu.open ? parent.height + 17 : parent.height
-                radius: 17
-                color: Theme.bgPanel
-                Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-            }
+            radius:  height / 2
+            color:   Colors.bg
+            visible: !sharedTrayMenu.isVisible
         }
 
         HoverHandler {
