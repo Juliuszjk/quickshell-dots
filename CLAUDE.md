@@ -87,7 +87,7 @@ modules/
                      DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,
                      Weather, Notifications; IPC indices 0–4), tiles/ (Weather, User,
                      Clock, Calendar, Sliders, Controls, Media), media/ + performance/ +
-                     notifications/ (those tabs' parts),
+                     weather/ + notifications/ (those tabs' parts),
                      cards/ (MediaCard for the Media tab),
                      components/ (devices, media, power)
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
@@ -315,8 +315,10 @@ radial cava bars, Details with the wavy SeekBar and MediaIconButtons, LyricsPane
 LyricList + PlayerSelector, drifting BackgroundShapes) on `Svc.Media.active`
 (`manualActive` from the selector, else playing, else Spotify; the Dashboard tile stays
 Spotify-only). Cava runs only while the tab is shown and the player plays; lyrics are
-fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weather tab
-1:1 from Caelestia on Svc.Weather. M3Shapes everywhere → `Lib.ScallopShape`.
+fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weather tab:
+the Caelestia port felt blocky, so it's layout "M1" from the weather mockups
+(https://claude.ai/artifact/LqZMRbzfkA5heHA7PFeH6p): the current conditions in a left
+column, the forecast as a curve (`dashboard/weather/ForecastGraph`) on the right. M3Shapes everywhere → `Lib.ScallopShape`.
 
 Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
 "send"…) run `scripts/ocr-grab`, `picker` and `share-to-phone` after Spotlight hides.

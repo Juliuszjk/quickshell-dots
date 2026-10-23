@@ -3,17 +3,20 @@ import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../tiles" as Tiles
+import "../weather" as Weather
 
-// WeatherTab — Caelestia's weather page on Svc.Weather: the city and date with
-// sunrise / sunset, the current conditions in a wide pill, humidity / feels like
-// / wind cards and the forecast as a row of day cards.
+// WeatherTab — layout "M1" from the weather mockups: the current conditions in a
+// column on the left (a large thin temperature, description, feels like / high /
+// low, then humidity, wind and sunrise / sunset), and the forecast on the right
+// as a curve of daily highs and lows with each day's icon (Svc.Weather).
 
-ColumnLayout {
+RowLayout {
     id: root
 
     property bool active: true
 
     readonly property var current: Svc.Weather.current
+    readonly property var today:   Svc.Weather.forecast.length > 0 ? Svc.Weather.forecast[0] : null
 
     spacing: Theme.gapCard
 
@@ -23,223 +26,142 @@ ColumnLayout {
         return unix > 0 ? Qt.formatTime(new Date(unix * 1000), "HH:mm") : "--:--"
     }
 
-    // ── PARTS ─────────────────────────────────────────────────────────────────
-    component WeatherStat: Row {
-        property string glyph: ""
-        property string label: ""
-        property string value: ""
-
-        spacing: 8
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text:           parent.glyph
-            font.family:    Theme.iconFont
-            font.pixelSize: 26
-            color:          Theme.accentBlue
-        }
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            Text {
-                text:           parent.parent.label
-                font.family:    Theme.textFont
-                font.pixelSize: 12
-                color:          Theme.fgMuted
-            }
-            Text {
-                text:           parent.parent.value
-                font.family:    Theme.textFont
-                font.pixelSize: 13
-                font.weight:    600
-                color:          Theme.fgMain
-            }
-        }
-    }
-
-    component DetailCard: Tiles.Tile {
-        property string glyph:  ""
-        property string label:  ""
-        property string value:  ""
-        property color  colour: Theme.accent
-
-        Layout.fillWidth:       true
-        Layout.preferredHeight: 64
-        radius: Theme.radiusInner
-
-        Row {
-            anchors.centerIn: parent
-            spacing: 12
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text:           parent.parent.glyph
-                font.family:    Theme.iconFont
-                font.pixelSize: 24
-                color:          parent.parent.colour
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                Text {
-                    text:           parent.parent.parent.label
-                    font.family:    Theme.textFont
-                    font.pixelSize: 12
-                    color:          Theme.fgMuted
-                }
-                Text {
-                    text:           parent.parent.parent.value
-                    font.family:    Theme.textFont
-                    font.pixelSize: 13
-                    font.weight:    600
-                    color:          Theme.fgMain
-                }
-            }
-        }
-    }
-
-    // ── HEADER ────────────────────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth:   true
-        Layout.leftMargin:  Theme.padCard
-        Layout.rightMargin: Theme.padCard
-
-        Column {
-            spacing: 2
-            Text {
-                text:           root.current?.city || "Loading…"
-                font.family:    Theme.textFont
-                font.pixelSize: 28
-                font.weight:    600
-                color:          Theme.fgMain
-            }
-            Text {
-                text:           Qt.locale("en_GB").toString(new Date(), "dddd, d MMMM")
-                font.family:    Theme.textFont
-                font.pixelSize: 12
-                color:          Theme.fgMuted
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-
-        Row {
-            spacing: 24
-            WeatherStat { glyph: "󰖜"; label: "Sunrise"; value: root.clock(root.current?.sunrise ?? 0) }
-            WeatherStat { glyph: "󰖛"; label: "Sunset";  value: root.clock(root.current?.sunset ?? 0) }
-        }
-    }
-
     // ── NOW ───────────────────────────────────────────────────────────────────
     Tiles.Tile {
-        Layout.fillWidth:       true
-        Layout.preferredHeight: now.implicitHeight + 16
-        radius: height / 2
+        Layout.preferredWidth: 300
+        Layout.fillHeight:     true
 
-        RowLayout {
-            id: now
-            anchors.centerIn: parent
-            spacing: 22
+        ColumnLayout {
+            anchors { fill: parent; margins: 22 }
+            spacing: 6
 
             Text {
-                text:           root.current?.icon ?? "󰖐"
-                font.family:    Theme.iconFont
-                font.pixelSize: 72
-                color:          Theme.accentBlue
+                Layout.fillWidth: true
+                text: (root.current?.city || "Loading…") + " · "
+                    + Qt.locale("en_GB").toString(new Date(), "dddd, d MMMM")
+                elide:          Text.ElideRight
+                font.family:    Theme.textFont
+                font.pixelSize: 13
+                color:          Theme.fgMuted
             }
-            ColumnLayout {
-                spacing: -6
-                Text {
-                    text:           root.current ? root.current.temp + "°C" : "--°"
-                    font.family:    Theme.textFont
-                    font.pixelSize: 56
-                    font.weight:    500
-                    color:          Theme.accent
+
+            RowLayout {
+                Layout.topMargin: 6
+                spacing: 14
+
+                // Thin number with a raised degree sign
+                Row {
+                    Text {
+                        text:           root.current?.temp ?? "--"
+                        font.family:    Theme.textFont
+                        font.pixelSize: 80
+                        font.weight:    300
+                        font.letterSpacing: -2
+                        color:          Theme.fgMain
+                    }
+                    Text {
+                        y:              10
+                        text:           "°"
+                        font.family:    Theme.textFont
+                        font.pixelSize: 32
+                        color:          Theme.fgMuted
+                    }
                 }
                 Text {
-                    Layout.leftMargin: 4
-                    text:           root.current?.desc ?? ""
-                    font.family:    Theme.textFont
-                    font.pixelSize: 14
-                    color:          Theme.fgMuted
+                    text:           root.current?.icon ?? "󰖐"
+                    font.family:    Theme.iconFont
+                    font.pixelSize: 52
+                    color:          Theme.accentBlue
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text:           root.current?.desc ?? ""
+                elide:          Text.ElideRight
+                font.family:    Theme.textFont
+                font.pixelSize: 16
+                color:          Theme.fgMain
+            }
+            Text {
+                Layout.fillWidth: true
+                text: root.current ? "Feels like " + root.current.feels + "°"
+                        + (root.today ? " · H " + root.today.temp_max + "° L " + root.today.temp_min + "°" : "")
+                    : ""
+                elide:          Text.ElideRight
+                font.family:    Theme.textFont
+                font.pixelSize: 13
+                color:          Theme.fgMuted
+            }
+
+            Item { Layout.fillHeight: true }
+
+            Rectangle {
+                Layout.fillWidth:       true
+                Layout.preferredHeight: 1
+                color: Theme.outline
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 7
+
+                Repeater {
+                    model: [
+                        { label: "Humidity",         value: root.current?.humid ?? "--" },
+                        { label: "Wind",             value: root.current?.wind ?? "--" },
+                        { label: "Sunrise / sunset", value: root.clock(root.current?.sunrise ?? 0) + " / " + root.clock(root.current?.sunset ?? 0) }
+                    ]
+
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+
+                        Text {
+                            Layout.fillWidth: true
+                            text:           parent.modelData.label
+                            font.family:    Theme.textFont
+                            font.pixelSize: 13
+                            color:          Theme.fgMuted
+                        }
+                        Text {
+                            text:           parent.modelData.value
+                            font.family:    Theme.textFont
+                            font.pixelSize: 13
+                            font.features:  { "tnum": 1 }
+                            color:          Theme.fgMain
+                        }
+                    }
                 }
             }
         }
-    }
-
-    // ── DETAILS ───────────────────────────────────────────────────────────────
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.gapCard
-
-        DetailCard { glyph: "󰖎"; label: "Humidity";   value: root.current?.humid ?? "--";                       colour: Theme.accentBlue }
-        DetailCard { glyph: "󰔏"; label: "Feels like"; value: root.current ? root.current.feels + "°C" : "--"; colour: Theme.accent }
-        DetailCard { glyph: "󰖝"; label: "Wind";       value: root.current?.wind ?? "--";                        colour: Theme.fgMuted }
     }
 
     // ── FORECAST ──────────────────────────────────────────────────────────────
-    Text {
-        Layout.topMargin:  6
-        Layout.leftMargin: Theme.padCard
-        visible:        forecast.count > 0
-        text:           forecast.count + "-day forecast"
-        font.family:    Theme.textFont
-        font.pixelSize: 14
-        font.weight:    600
-        color:          Theme.fgMain
-    }
+    Tiles.Tile {
+        Layout.fillWidth:       true
+        Layout.fillHeight:      true
+        Layout.preferredHeight: 290
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.gapCard
+        ColumnLayout {
+            anchors { fill: parent; margins: 16; topMargin: 14 }
+            spacing: 4
 
-        Repeater {
-            id: forecast
-            model: Svc.Weather.forecast
+            Text {
+                text:               Svc.Weather.forecast.length + "-day forecast"
+                visible:            Svc.Weather.forecast.length > 0
+                font.family:        Theme.textFont
+                font.pixelSize:     12
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 1
+                color:              Theme.fgMuted
+            }
 
-            Tiles.Tile {
-                required property var modelData
-                required property int index
-
-                Layout.fillWidth:       true
-                Layout.preferredHeight: day.implicitHeight + Theme.padCard * 2
-                radius: Theme.radiusInner
-
-                ColumnLayout {
-                    id: day
-                    anchors.centerIn: parent
-                    spacing: 4
-
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text:           Svc.Weather.dayLabel(parent.parent.modelData.date)
-                        font.family:    Theme.textFont
-                        font.pixelSize: 14
-                        font.weight:    600
-                        color:          Theme.accent
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: -4
-                        text:           Qt.locale("en_GB").toString(new Date(parent.parent.modelData.date + "T12:00:00"), "d MMM")
-                        font.family:    Theme.textFont
-                        font.pixelSize: 11
-                        color:          Theme.fgMuted
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text:           Svc.Weather.iconForId(parent.parent.modelData.id, true)
-                        font.family:    Theme.iconFont
-                        font.pixelSize: 34
-                        color:          Theme.accentBlue
-                    }
-                    Text {
-                        Layout.alignment: Qt.AlignHCenter
-                        text:           parent.parent.modelData.temp_min + "° / " + parent.parent.modelData.temp_max + "°"
-                        font.family:    Theme.textFont
-                        font.pixelSize: 12
-                        font.weight:    600
-                        color:          Theme.fgMain
-                    }
-                }
+            Weather.ForecastGraph {
+                Layout.fillWidth:  true
+                Layout.fillHeight: true
+                days:              Svc.Weather.forecast
             }
         }
     }
