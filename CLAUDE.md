@@ -58,7 +58,8 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      BluetoothService, Media (Mpris), Network, PowerActions, Hypr, Updates,
                      NotificationService, FocusMode, TitleState, AvatarState, Private,
                      Hardware (device names: backlight, Wi-Fi interface, battery),
-                     CalendarService (gcalcli), Weather (weather.sh), NightLight
+                     CalendarService (gcalcli), Weather (weather.sh), Cava (spectrum for
+                     the Media tab), Lyrics (lrclib.net, synced LRC), NightLight
                      (hyprsunset), HyprConfig (Hyprland config paths + `getn` reader),
                      GameMode (no animations/blur/gaps) and FocusMode (no gaps/borders,
                      bar hidden), both written to theme.lua through HyprOverrides
@@ -77,14 +78,15 @@ utils/               Singletons: Helpers, Colors (derived from theme.js), Icons 
 components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButton,
                      ExpressiveButton, ExpressiveSlider, Chip…), containers/Card,
                      effects/ (ClickRipple, Shimmer), widgets/ (Separator, SectionHeader,
-                     DayGrid, WavyProgress, CircularProgress), popouts/ (ValueSlider, FlagRow, PillSelector)
+                     DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
   bar/               Top bar: workspaces, title, tray, clock, battery, connectivity + popouts
   dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
-                     DrawerBackground (inverted corners); tabs/ (Dash, Performance,
-                     Notifications), tiles/ (Weather, User, Clock, Calendar, Sliders,
-                     Controls, Media), performance/ + notifications/ (those tabs' parts),
+                     DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,
+                     Weather, Notifications; IPC indices 0–4), tiles/ (Weather, User,
+                     Clock, Calendar, Sliders, Controls, Media), media/ + performance/ +
+                     notifications/ (those tabs' parts),
                      cards/ (MediaCard for the Media tab),
                      components/ (devices, media, power)
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
@@ -306,9 +308,15 @@ Still open from the user's feedback: the Spotify "like" button (MPRIS has no suc
 options are the Spotify Web API with OAuth and a client id in private.json, or a
 Spicetify extension; Spicetify is installed). Pick the approach with the user.
 
-Planned order: Media tab (Caelestia's cover
-visualiser with cava, lyrics from lrclib.net, player selector, on Svc.Media) → Weather tab
-(Caelestia's WeatherTab on Svc.Weather) → Spotlight entries
+**Third pass (2026-10-23 night, committed after a visual check; functional checks in Noted):** Media tab (cover in a turning ScallopShape with
+radial cava bars, Details with the wavy SeekBar and MediaIconButtons, LyricsPanel with
+LyricList + PlayerSelector, drifting BackgroundShapes) on `Svc.Media.active`
+(`manualActive` from the selector, else playing, else Spotify; the Dashboard tile stays
+Spotify-only). Cava runs only while the tab is shown and the player plays; lyrics are
+fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weather tab
+1:1 from Caelestia on Svc.Weather. M3Shapes everywhere → `Lib.ScallopShape`.
+
+Planned order: Spotlight entries
 for OCR / colour picker / send file (their Hub buttons are gone; for now they run as
 `ocr-grab` / `picker` from a terminal) → Spotify like.
 

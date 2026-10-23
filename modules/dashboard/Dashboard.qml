@@ -9,10 +9,10 @@ import "../../theme.js" as Theme
 import "tabs" as Pages
 
 // Dashboard — drawer that slides down from the top edge of the screen, after
-// Caelestia's dashboard: tabs for the main dashboard, performance and
-// notifications. Pushing the pointer against the top edge above the bar's centre
+// Caelestia's dashboard: tabs Dashboard, Media, Performance, Weather and
+// Notifications. Pushing the pointer against the top edge above the bar's centre
 // opens it; it closes when the pointer leaves or on Escape. Also reachable over
-// IPC: `qs ipc call dashboard toggle` / `open <tab index>` / `close`.
+// IPC: `qs ipc call dashboard toggle` / `open <tab index 0–4>` / `close`.
 
 Scope {
     id: root
@@ -25,9 +25,16 @@ Scope {
 
     readonly property var tabs: [
         { icon: "󰕮", label: "Dashboard"     },
+        { icon: "󰝚", label: "Media"         },
         { icon: "󰓅", label: "Performance"   },
+        { icon: "󰖐", label: "Weather"       },
         { icon: "󰂚", label: "Notifications" }
     ]
+    readonly property int tabDash:          0
+    readonly property int tabMedia:         1
+    readonly property int tabPerformance:   2
+    readonly property int tabWeather:       3
+    readonly property int tabNotifications: 4
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool open:       false
@@ -170,14 +177,14 @@ Scope {
                 Loader {
                     id: dashLoader
                     active:  root.open || drawer.offset < 1
-                    visible: root.currentTab === 0
+                    visible: root.currentTab === root.tabDash
                     Layout.preferredWidth:  visible ? body.tabWidth : 0
                     Layout.preferredHeight: visible && item ? item.implicitHeight : 0
                     sourceComponent: Pages.DashTab {
-                        active: root.open && root.currentTab === 0
+                        active: root.open && root.currentTab === root.tabDash
                         onCloseRequested:       root.hide()
                         onSettingsRequested:    { root.hide(); root.settingsRequested() }
-                        onPerformanceRequested: root.currentTab = 1
+                        onPerformanceRequested: root.currentTab = root.tabPerformance
                         onCalendarRequested:    dateStr => { root.hide(); root.calendarRequested(dateStr) }
                         onPowerAction: act => {
                             root.hide()
@@ -187,7 +194,15 @@ Scope {
                 }
 
                 Loader {
-                    active:  root.open && root.currentTab === 1
+                    active:  root.open && root.currentTab === root.tabMedia
+                    visible: active
+                    Layout.preferredWidth:  body.tabWidth
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.MediaTab { active: root.open }
+                }
+
+                Loader {
+                    active:  root.open && root.currentTab === root.tabPerformance
                     visible: active
                     Layout.preferredWidth:  body.tabWidth
                     Layout.preferredHeight: item ? item.implicitHeight : 0
@@ -195,7 +210,15 @@ Scope {
                 }
 
                 Loader {
-                    active:  root.open && root.currentTab === 2
+                    active:  root.open && root.currentTab === root.tabWeather
+                    visible: active
+                    Layout.preferredWidth:  body.tabWidth
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.WeatherTab { active: root.open }
+                }
+
+                Loader {
+                    active:  root.open && root.currentTab === root.tabNotifications
                     visible: active
                     Layout.preferredWidth:  body.tabWidth
                     Layout.preferredHeight: body.tabHeight   // the list scrolls inside

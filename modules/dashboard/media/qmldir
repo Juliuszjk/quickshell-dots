@@ -1,0 +1,8 @@
+module dashboard.media
+BackgroundShapes 1.0 BackgroundShapes.qml
+CoverVisualiser 1.0 CoverVisualiser.qml
+Details 1.0 Details.qml
+LyricList 1.0 LyricList.qml
+LyricsPanel 1.0 LyricsPanel.qml
+PlayerSelector 1.0 PlayerSelector.qml
+MediaIconButton 1.0 MediaIconButton.qml

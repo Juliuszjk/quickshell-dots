@@ -23,9 +23,12 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
     power-profile toggles, accessory battery (Galaxy Buds per earbud and case, other
     Bluetooth devices, the phone over KDE Connect, with "Send file" to the phone) and a
     Spotify column (Space plays/pauses while hovered).
+  - *Media*: the cover with a cava visualiser around it, track details and controls,
+    synced lyrics from [LRCLIB](https://lrclib.net) and a player selector.
   - *Performance*: CPU and GPU load and temperature (the NVIDIA GPU through
     nvidia-smi, never woken from sleep), memory, storage, a network graph, the battery
     with its health, and game mode.
+  - *Weather*: conditions, sunrise / sunset, humidity, wind and the forecast.
   - *Notifications*: the history by day, with do-not-disturb, mark all read and clear all.
 - **Spotlight**, a launcher with prefix commands: apps, windows, clipboard history,
   calculator, emoji (with skin tones), translate and dictionary, web search with
@@ -58,6 +61,7 @@ Packages used by the shell and its scripts (Arch names):
 | Spotlight extras | `translate-shell` `kitty` |
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
 | Quick actions | `kdeconnect` `zenity` |
+| Media tab | `cava` (visualiser) |
 | Performance tab | `nvidia-utils` (`nvidia-smi`, optional: the GPU card stays empty without it), `coreutils` (`df`) |
 | Other | `yazi` (open config folder from Settings) |
 

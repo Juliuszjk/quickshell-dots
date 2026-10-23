@@ -5,7 +5,9 @@ import Quickshell.Services.Mpris
 
 // Media — MPRIS players, through native Quickshell.Services.Mpris.
 // `spotify` feeds the Dashboard's media tile (Spotify only on purpose: other players such
-// as Vivaldi were detected badly); `playing` is whatever plays right now (bar title).
+// as Vivaldi were detected badly); `playing` is whatever plays right now (bar title);
+// `active` is the Media tab's player: the one picked in its selector while it exists,
+// else the one playing, else Spotify, else the first.
 // Quickshell reports position/length in seconds, but position only updates when
 // asked, so it's refreshed every `tickMs` while a player plays.
 
@@ -25,6 +27,17 @@ Singleton {
         ?? spotifyPlayers[0] ?? null
 
     readonly property MprisPlayer playing: players.find(p => p.isPlaying) ?? null
+
+    property MprisPlayer manualActive: null
+    readonly property MprisPlayer active: (root.manualActive && root.players.includes(root.manualActive) ? root.manualActive : null)
+        ?? root.playing ?? root.spotify ?? root.players[0] ?? null
+
+    // "Spotify", "Vivaldi"… for the selector
+    function identity(p) {
+        if (!p) return ""
+        const id = p.identity || p.desktopEntry || p.busName || "Player"
+        return id.charAt(0).toUpperCase() + id.slice(1)
+    }
 
     Timer {
         interval: root.tickMs
