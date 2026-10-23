@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""buds-battery — per-earbud battery of Samsung Galaxy Buds (Buds+ and newer).
+
+BlueZ only reports one battery value for the buds. The left/right/case levels
+come over Samsung's own RFCOMM protocol, the same one GalaxyBudsClient speaks.
+This opens that channel through a BlueZ Profile1 client and prints one JSON line
+per status message until the buds disconnect. Used by services/DeviceBattery.qml.
+
+Only one client can hold that channel. When GalaxyBudsClient is running it owns
+it, so the levels are polled from its CLI instead (same output format).
+
+Usage:
+    buds-battery MAC          # stream JSON lines
+    buds-battery MAC --once   # print the first reading and exit
+
+Output: {"left": 30, "right": 28, "case": 70,
+         "leftCharging": false, "rightCharging": false, "caseCharging": false}
+The *Charging fields are only present in live updates, not in the first reading.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+SPP_UUID     = "2e73a4ad-332d-41fc-90e2-16bef06523f2"
+PROFILE_PATH = "/org/quickshell/budsbattery"
+SOM, EOM     = 0xFD, 0xDD
+MSG_STATUS          = 0x60   # sent whenever battery or placement changes
+MSG_EXTENDED_STATUS = 0x61   # sent once right after the channel opens
+GBC_INTERVAL = 30            # seconds between GalaxyBudsClient CLI polls
+
+
+def emit(data):
+    print(json.dumps(data), flush=True)
+
+
+def parse(msg_id, p):
+    """Battery fields of a status message (payload layouts from GalaxyBudsClient)."""
+    if msg_id == MSG_EXTENDED_STATUS and len(p) > 7:
+        return {"left": p[2], "right": p[3], "case": p[7]}
+    if msg_id == MSG_STATUS and len(p) > 7:
+        return {"left": p[1], "right": p[2], "case": p[6],
+                "leftCharging":  bool(p[7] & 0x10),
+                "rightCharging": bool(p[7] & 0x04),
+                "caseCharging":  bool(p[7] & 0x01)}
+    return None
+
+
+def from_galaxybudsclient():
+    """One reading through the running GalaxyBudsClient's CLI, or None."""
+    try:
+        out = subprocess.run(["galaxybudsclient", "device", "--get-all", "--json"],
+                             capture_output=True, text=True, timeout=10).stdout
+        d = json.loads(out[out.index("{"):])
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return {"left": d.get("BatteryLeft", 0), "right": d.get("BatteryRight", 0),
+            "case": d.get("BatteryCase", 0),
+            "leftCharging":  d.get("WearStateLeft")  == "Charging",
+            "rightCharging": d.get("WearStateRight") == "Charging",
+            "caseCharging":  False}
+
+
+def poll_galaxybudsclient(once):
+    last = None
+    while True:
+        data = from_galaxybudsclient()
+        if data is None:
+            sys.exit("buds-battery: channel busy and GalaxyBudsClient CLI gave no data")
+        if data != last:
+            emit(data)
+            last = data
+        if once:
+            return
+        time.sleep(GBC_INTERVAL)
+
+
+class Profile(dbus.service.Object):
+    def __init__(self, bus, loop, once):
+        super().__init__(bus, PROFILE_PATH)
+        self.loop, self.once = loop, once
+        self.buf = bytearray()
+        self.fd  = None
+
+    @dbus.service.method("org.bluez.Profile1", in_signature="oha{sv}", out_signature="")
+    def NewConnection(self, device, fd, props):
+        fd = self.fd = fd.take()
+        GLib.io_add_watch(fd, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_data)
+
+    @dbus.service.method("org.bluez.Profile1", in_signature="o", out_signature="")
+    def RequestDisconnection(self, device):
+        self.loop.quit()
+
+    @dbus.service.method("org.bluez.Profile1", in_signature="", out_signature="")
+    def Release(self):
+        self.loop.quit()
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+            self.fd = None
+
+    def on_data(self, fd, cond):
+        chunk = os.read(fd, 2048) if cond & GLib.IO_IN else b""
+        if not chunk:
+            self.close()
+            self.loop.quit()
+            return False
+        self.buf += chunk
+        self.drain()
+        return True
+
+    def drain(self):
+        # Frame: SOM, 2-byte LE header (low 10 bits = id + payload + crc), id, payload, crc16, EOM
+        while True:
+            start = self.buf.find(bytes([SOM]))
+            if start < 0:
+                self.buf.clear()
+                return
+            del self.buf[:start]
+            if len(self.buf) < 3:
+                return
+            size  = int.from_bytes(self.buf[1:3], "little") & 0x3FF
+            total = 3 + size + 1
+            if len(self.buf) < total:
+                return
+            frame = bytes(self.buf[:total])
+            del self.buf[:total]
+            if frame[-1] != EOM or size < 3:
+                continue
+            data = parse(frame[3], frame[4:3 + size - 2])
+            if data:
+                emit(data)
+                if self.once:
+                    self.loop.quit()
+                    return
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args:
+        sys.exit("usage: buds-battery MAC [--once]")
+    mac  = args[0].upper()
+    once = "--once" in sys.argv
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus     = dbus.SystemBus()
+    loop    = GLib.MainLoop()
+    profile = Profile(bus, loop, once)
+
+    manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
+    try:
+        manager.RegisterProfile(PROFILE_PATH, SPP_UUID,
+                                {"Role": "client", "Service": SPP_UUID, "Name": "quickshell-buds"})
+    except dbus.DBusException:
+        # The channel is taken, usually by GalaxyBudsClient
+        poll_galaxybudsclient(once)
+        return
+
+    path   = "/org/bluez/hci0/dev_" + mac.replace(":", "_")
+    device = dbus.Interface(bus.get_object("org.bluez", path), "org.bluez.Device1")
+
+    def failed(e):
+        print(f"buds-battery: connect failed: {e.get_dbus_message()}", file=sys.stderr)
+        loop.quit()
+
+    # Async: BlueZ calls NewConnection on us before ConnectProfile returns
+    device.ConnectProfile(SPP_UUID, reply_handler=lambda: None, error_handler=failed)
+    if once:
+        GLib.timeout_add_seconds(8, loop.quit)
+    # Quickshell stops the process with SIGTERM; quit cleanly so the profile is released
+    signal.signal(signal.SIGTERM, lambda *_: loop.quit())
+
+    try:
+        loop.run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        # Closing the socket drops the channel. Device1.DisconnectProfile would
+        # deadlock: BlueZ calls back into this (no longer running) loop first.
+        profile.close()
+        try:
+            manager.UnregisterProfile(PROFILE_PATH, timeout=2)
+        except dbus.DBusException:
+            pass
+
+
+if __name__ == "__main__":
+    main()

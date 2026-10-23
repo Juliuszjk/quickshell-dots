@@ -4,6 +4,7 @@ import Quickshell
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../components/devices" as Devices
 
 // ButtonsSlidersCard — Hub card with three sections:
 //   1. Top row:    Wi-Fi / Bluetooth / CPU governor toggles (ExpressiveButton)
@@ -11,6 +12,8 @@ import "../../../theme.js" as Theme
 //   3. Bottom:     Brightness and volume sliders (ExpressiveSlider)
 // Wi-Fi, Bluetooth, volume, brightness and the power profile come from the shared
 // services (Network, BluetoothService, Audio, Brightness, PowerProfileService, GameMode).
+// With one accessory the Bluetooth button rings its battery (DeviceBattery); a
+// right click unfolds the per-device list under the first row.
 
 Lib.Card {
     id: root
@@ -76,6 +79,19 @@ Lib.Card {
     readonly property var    btDevice:  Svc.BluetoothService.connected[0] ?? null
     readonly property string btLabel:   root.btDevice ? root.cut(root.btDevice.name) : (root.btOn ? "On" : "Off")
 
+    // ── ACCESSORY BATTERY ─────────────────────────────────────────────────────
+    property bool showDevices: false
+    // Ring + percentage only for a single accessory; with more, the list tells them apart
+    readonly property int deviceCount:  Svc.DeviceBattery.devices.length
+    readonly property var lowestDevice: root.deviceCount === 1 ? Svc.DeviceBattery.lowest : null
+
+    // DeviceBattery reads (buds channel, KDE Connect) only while the Hub is open
+    Binding {
+        target:   Svc.DeviceBattery
+        property: "running"
+        value:    root.active
+    }
+
     // ── POWER PROFILE ─────────────────────────────────────────────────────────
     readonly property string cpuGov: Svc.PowerProfileService.profile
 
@@ -127,10 +143,14 @@ Lib.Card {
                 onClicked: Svc.Network.toggleWifi()
             }
             Lib.ExpressiveButton {
-                icon:      !root.btOn ? "󰂲" : (root.btDevice ? "󰂱" : "󰂯") // bt_off / bt_connected / bt_on
-                label:     root.btLabel
+                icon:      root.lowestDevice ? root.lowestDevice.icon
+                         : !root.btOn ? "󰂲" : (root.btDevice ? "󰂱" : "󰂯") // bt_off / bt_connected / bt_on
+                label:     root.lowestDevice ? Math.round(root.lowestDevice.level * 100) + "%"
+                         : root.deviceCount > 1 ? root.deviceCount + " devices" : root.btLabel
                 active:    root.btOn
-                onClicked: Svc.BluetoothService.toggle()
+                progress:  root.lowestDevice ? root.lowestDevice.level : -1
+                onClicked:      Svc.BluetoothService.toggle()
+                onRightClicked: root.showDevices = !root.showDevices
             }
             Lib.ExpressiveButton {
                 icon:            root.getPerfState().icon
@@ -152,6 +172,13 @@ Lib.Card {
                     root.settingsRequested()
                 }
             }
+        }
+
+        // Accessory battery list, unfolded from the Bluetooth button
+        Devices.DeviceBatteryList {
+            Layout.fillWidth:       true
+            Layout.preferredHeight: implicitHeight
+            expanded:               root.showDevices
         }
 
         // Row 2 — quick action pills

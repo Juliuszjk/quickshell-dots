@@ -63,7 +63,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      bar hidden), both written to theme.lua through HyprOverrides
                      (restores the previous values; originals cached in ~/.cache),
                      PowerProfileService (profile + ACPI + CPU governor), SystemStats
-                     (CPU/RAM from /proc, polls only while `running`);
+                     (CPU/RAM from /proc, polls only while `running`), DeviceBattery
+                     (accessory battery: BlueZ, Galaxy Buds L/R/case through
+                     scripts/buds-battery, phones over KDE Connect; only while `running`);
                      CommandPoll helper
 utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
@@ -90,8 +92,10 @@ modules/
 assets/              Icons, emoji data, profile picture
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
                      bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
-                     qs-theme-reload. They find the repo through `SHELL_DIR` (resolved via
-                     `readlink -f`, so it works through the symlinks)
+                     qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
+                     to GalaxyBudsClient's CLI while that app holds the channel). They
+                     find the repo through `SHELL_DIR` (resolved via `readlink -f`, so it
+                     works through the symlinks)
 setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces
                      differing files). The shell itself calls scripts by repo path.
 ```

@@ -19,6 +19,8 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 - **Hub**, a control center on the right: profile header with CPU/RAM, media card
   (Spotify, colours from the album art, drag-to-seek, Space to play/pause while hovered),
   calendar with weather for the selected day, Wi-Fi/Bluetooth/power-profile toggles,
+  accessory battery (Galaxy Buds per earbud and case, other Bluetooth devices, the phone
+  over KDE Connect),
   quick actions (share to phone, OCR, colour picker, game mode), brightness and volume
   sliders, notification center, power menu.
 - **Spotlight**, a launcher with prefix commands: apps, windows, clipboard history,
@@ -45,7 +47,7 @@ Packages used by the shell and its scripts (Arch names):
 |---|---|
 | Core | `quickshell` `hyprland` `jq` `curl` `python` `perl` `libnotify` |
 | Audio | `pipewire` `wireplumber` `libpulse` `pamixer` |
-| Network / Bluetooth | `networkmanager` `bluez-utils` |
+| Network / Bluetooth | `networkmanager` `bluez-utils` `python-dbus` `python-gobject` (Galaxy Buds battery) |
 | Display | `brightnessctl` `hyprsunset` `hypridle` `hyprlock` `power-profiles-daemon` `cpupower` |
 | Theme / wallpaper | `matugen` `awww` |
 | Clipboard / screen | `wl-clipboard` `cliphist` `grim` `slurp` `hyprpicker` `tesseract` `tesseract-data-eng` `tesseract-data-pol` `imagemagick` |
