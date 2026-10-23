@@ -73,7 +73,7 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      CommandPoll helper
 utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Calendars, Dates; scripts/ (weather.sh, wp-source-colors.sh,
+                     Calendars, Dates, Motion (shared 30 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
                      gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
 components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButton,
@@ -320,6 +320,15 @@ fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weat
 
 Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
 "send"…) run `scripts/ocr-grab`, `picker` and `share-to-phone` after Spotlight hides.
+
+Performance (2026-10-24, measured with /proc/<pid>/stat and QSG_RENDER_TIMING): the monitor
+runs at 240 Hz, so frame-driven animations (FrameAnimation, RotationAnimation) redraw at
+240 fps, and separate timers drift out of phase and each force a frame. Continuous
+motion uses the shared `Motion` clock (utils, 30 fps, acquire()/release()); cava values
+are published on its tick; WavyProgress slides a prebuilt Shape instead of repainting a
+Canvas. The drawer window is only as big as the drawer. Tabs that drive a service through
+`Binding` also reset it in Component.onDestruction (a destroyed Binding doesn't restore).
+Playing music: Dashboard tab ~4–6 % of a core, Media ~9 %, closed ~1 %.
 
 Spotify like (user picked the Web API over Spicetify, 2026-10-23): `scripts/spotify-like`
 (stdlib Python: `login` with PKCE on http://127.0.0.1:8888/callback, `check|save|remove`

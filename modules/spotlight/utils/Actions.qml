@@ -59,11 +59,14 @@ Item {
             execAndNotify(["bash", "-c", item.action])
             break
 
-        // Spotlight hides first, so slurp / hyprpicker / the file dialog aren't covered
-        case "tool":
+        // Spotlight hides first, so slurp / hyprpicker / the file dialog aren't covered.
+        // Hiding clears the results model `item` belongs to, so read it before
+        case "tool": {
+            const script = Quickshell.shellDir + "/scripts/" + item.action
             spotlight._hide()
-            Quickshell.execDetached(["bash", "-c", "sleep 0.25; exec \"$0\"", Quickshell.shellDir + "/scripts/" + item.action])
+            Quickshell.execDetached(["bash", "-c", "sleep 0.25; exec \"$0\"", script])
             break
+        }
 
         case "power":
             Svc.PowerActions.run(item.action)

@@ -2,25 +2,40 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../utils"
 
 // Cava — audio spectrum from `cava` (raw ASCII output) for the Media tab's
 // visualiser, standing in for Caelestia's C++ cava provider. Runs only while
 // `running` is true (the tab binds it to "shown and playing"); `values` holds
-// `bars` numbers in 0..1.
+// `bars` numbers in 0..1, published on the shared Motion tick so the bars
+// redraw in the same frames as the other animations.
 
 Singleton {
     id: root
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property int bars:      60
-    readonly property int framerate: 60
+    readonly property int framerate: 30   // the Motion clock publishes at 30 fps anyway
     readonly property int maxRange:  1000
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool running: false
     property var  values:  []
 
-    onRunningChanged: if (!running) root.values = []
+    property var _latest: null
+
+    onRunningChanged: {
+        running ? Motion.acquire() : Motion.release()
+        if (!running) { root.values = []; root._latest = null }
+    }
+
+    Connections {
+        target:  Motion
+        enabled: root.running
+        function onTick(dt) {
+            if (root._latest) { root.values = root._latest; root._latest = null }
+        }
+    }
 
     // The config goes to a runtime file, since cava only reads one from a path
     readonly property string config: [
@@ -53,7 +68,7 @@ Singleton {
                 const out   = new Array(root.bars)
                 for (let i = 0; i < root.bars; i++)
                     out[i] = (Number(parts[i]) || 0) / root.maxRange
-                root.values = out
+                root._latest = out
             }
         }
     }

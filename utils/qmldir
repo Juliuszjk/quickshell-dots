@@ -5,3 +5,4 @@ singleton Icons 1.0 Icons.qml
 singleton Calendars 1.0 Calendars.qml
 singleton Dates 1.0 Dates.qml
 
+singleton Motion 1.0 Motion.qml

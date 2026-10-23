@@ -6,7 +6,8 @@ import "../../../components/widgets"
 
 // CoverVisualiser — the cover art in a slowly turning scalloped frame with the
 // cava spectrum as radial bars around it, after Caelestia's. The bars start a
-// little outside the frame and grow outwards; the frame turns only while playing.
+// little outside the frame and grow outwards (cava smooths them, so they don't
+// animate); the frame turns through step(dt) while playing.
 
 Item {
     id: root
@@ -25,6 +26,9 @@ Item {
     property string lastArtUrl: ""
     onArtUrlChanged: if (artUrl.length > 0) lastArtUrl = artUrl
 
+    // One turn every 23.5 s, driven by the Media tab's 30 fps tick
+    function step(dt) { frame.rotation = (frame.rotation - dt * 360 / 23.5) % 360 }
+
     // ── BARS ──────────────────────────────────────────────────────────────────
     Repeater {
         model: root.bars
@@ -39,7 +43,6 @@ Item {
             height: Math.max(width, value * root.maxLen)
             radius: width / 2
             color:  Theme.accent
-            Behavior on height { NumberAnimation { duration: 60 } }
 
             transform: Rotation {
                 origin.x: root.barWidth / 2
@@ -63,13 +66,7 @@ Item {
             amplitude: 0.05
             color:     Theme.bgItem
 
-            RotationAnimation on rotation {
-                from: 360; to: 0
-                duration: 23500
-                loops:    Animation.Infinite
-                running:  true
-                paused:   !(Svc.Media.active?.isPlaying ?? false)
-            }
+
         }
 
         Text {

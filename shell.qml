@@ -85,11 +85,6 @@ ShellRoot {
             settingsWindow.toggle()
         }
 
-        function onCalendarRequested(dateStr) {
-            const d = new Date(dateStr + "T12:00:00")
-            calendarMenu.viewMonth    = new Date(d.getFullYear(), d.getMonth(), 1)
-            calendarMenu.selectedDate = dateStr
-            calendarMenu.visible      = true
-        }
+        function onCalendarRequested(dateStr) { calendarMenu.openAt(dateStr) }
     }
 }

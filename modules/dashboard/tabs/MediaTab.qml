@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
+import "../../../utils"
 import "../media" as Media
 
 // MediaTab — Caelestia's media page on Svc.Media: the cover with the cava
@@ -19,10 +20,31 @@ Item {
 
     implicitHeight: 330
 
+    // ── MOTION ────────────────────────────────────────────────────────────────
+    // The cover and the background shapes step on the shared 30 fps Motion clock
+    readonly property bool ticking: root.active && root.visible && (root.player?.isPlaying ?? false)
+    onTickingChanged:        ticking ? Motion.acquire() : Motion.release()
+    Component.onCompleted:   { if (ticking) Motion.acquire(); updateLyrics() }
+
+    Connections {
+        target:  Motion
+        enabled: root.ticking
+        function onTick(dt) {
+            cover.step(dt)
+            shapes.step(dt)
+        }
+    }
+
     Binding {
         target:   Svc.Cava
         property: "running"
         value:    root.active && (root.player?.isPlaying ?? false)
+    }
+    // A destroyed Binding doesn't restore the old value, so stop cava explicitly
+    // when the tab is unloaded (closing the drawer or switching tabs)
+    Component.onDestruction: {
+        if (ticking) Motion.release()
+        Svc.Cava.running = false
     }
 
     // ── LYRICS ────────────────────────────────────────────────────────────────
@@ -35,7 +57,6 @@ Item {
     }
     onTrackKeyChanged:     updateLyrics()
     onActiveChanged:       updateLyrics()
-    Component.onCompleted: updateLyrics()
 
     Rectangle {
         anchors.fill: parent
@@ -43,7 +64,7 @@ Item {
         color:  Theme.subtleFill
         clip:   true
 
-        Media.BackgroundShapes { anchors.fill: parent }
+        Media.BackgroundShapes { id: shapes; anchors.fill: parent }
     }
 
     RowLayout {
@@ -51,6 +72,7 @@ Item {
         spacing: 24
 
         Media.CoverVisualiser {
+            id: cover
             Layout.fillHeight:     true
             Layout.preferredWidth: 280
         }

@@ -1,10 +1,10 @@
 import QtQuick
-import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
 
 // BackgroundShapes — faint scalloped shapes drifting and turning behind the
-// Media tab, after Caelestia's; they move only while the player plays.
+// Media tab, after Caelestia's. The tab moves them with step(dt) while the
+// player plays.
 
 Item {
     id: root
@@ -62,21 +62,19 @@ Item {
         }
     }
 
-    FrameAnimation {
-        running: root.visible && root.width > 0 && (Svc.Media.active?.isPlaying ?? false)
-        onTriggered: {
-            const dt = frameTime
-            for (let i = 0; i < shapes.count; i++) {
-                const s = shapes.itemAt(i)
-                if (!s) continue
-                s.x += s.vx * dt
-                s.y += s.vy * dt
-                s.rotation += s.vr * dt
-                if (s.x + s.width < 0) s.x = root.width
-                else if (s.x > root.width) s.x = -s.width
-                if (s.y + s.height < 0) s.y = root.height
-                else if (s.y > root.height) s.y = -s.height
-            }
+    // Called by the Media tab's 30 fps tick; a FrameAnimation would redraw the
+    // drawer at the monitor's refresh rate (240 Hz here)
+    function step(dt) {
+        for (let i = 0; i < shapes.count; i++) {
+            const s = shapes.itemAt(i)
+            if (!s) continue
+            s.x += s.vx * dt
+            s.y += s.vy * dt
+            s.rotation += s.vr * dt
+            if (s.x + s.width < 0) s.x = root.width
+            else if (s.x > root.width) s.x = -s.width
+            if (s.y + s.height < 0) s.y = root.height
+            else if (s.y > root.height) s.y = -s.height
         }
     }
 }

@@ -21,6 +21,9 @@ RowLayout {
         property: "detailed"
         value:    root.active
     }
+    // A destroyed Binding doesn't restore the old value, so stop the extra
+    // polling explicitly when the tab is unloaded
+    Component.onDestruction: Svc.SystemStats.detailed = false
 
     ColumnLayout {
         Layout.fillWidth:  true

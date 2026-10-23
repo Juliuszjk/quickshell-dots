@@ -113,6 +113,7 @@ Tile {
         DayGrid {
             id: grid
             Layout.fillWidth: true
+            sixWeeks:        true
             viewMonth:       root.viewMonth
             selectedDate:    root.selectedDate
             hasEvents:       dateStr => Svc.CalendarService.eventsForDate(dateStr).length > 0

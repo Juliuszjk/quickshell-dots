@@ -74,6 +74,15 @@ PanelWindow {
         editingEvent = null
     }
 
+    // Opens on a given day ("yyyy-MM-dd"); showing resets to today, so the day is
+    // set after that
+    function openAt(dateStr) {
+        visible = true
+        const d = Dates.parseDateStr(dateStr)
+        viewMonth    = new Date(d.getFullYear(), d.getMonth(), 1)
+        selectedDate = dateStr
+    }
+
     onVisibleChanged: {
         if (visible) {
             _resetCalendarState()

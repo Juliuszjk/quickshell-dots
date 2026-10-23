@@ -9,7 +9,8 @@ import "../../theme.js" as Theme
 // Controlled: the owner holds viewMonth / selectedDate ("yyyy-MM-dd"); the grid
 // only emits dateClicked(dateStr) and moveSelection(days) for arrow keys.
 // compact: true gives small square cells, otherwise round cells
-// that stretch to the available width (calendar menu).
+// that stretch to the available width (calendar menu). sixWeeks: true pads
+// the grid to six rows (Dashboard, where a changing height would move the drawer).
 
 FocusScope {
     id: root
@@ -18,6 +19,7 @@ FocusScope {
     property string selectedDate: Dates.todayStr()
     property var    hasEvents:    function(dateStr) { return false }
     property bool   compact:      false
+    property bool   sixWeeks:     false   // always 6 rows, so the height never changes
 
     signal dateClicked(string dateStr)
     signal moveSelection(int deltaDays)
@@ -81,13 +83,13 @@ FocusScope {
         }
 
         Repeater {
-            model: Dates.firstWeekday(root.viewMonth) + Dates.daysInMonth(root.viewMonth)
+            model: root.sixWeeks ? 42 : Dates.firstWeekday(root.viewMonth) + Dates.daysInMonth(root.viewMonth)
             delegate: Item {
                 id: cell
                 required property int index
 
                 readonly property int    dayNum:  index - Dates.firstWeekday(root.viewMonth) + 1
-                readonly property bool   isDay:   dayNum > 0
+                readonly property bool   isDay:   dayNum > 0 && dayNum <= Dates.daysInMonth(root.viewMonth)
                 readonly property string dateStr: isDay
                     ? Dates.cellDate(root.viewMonth.getFullYear(), root.viewMonth.getMonth(), dayNum)
                     : ""

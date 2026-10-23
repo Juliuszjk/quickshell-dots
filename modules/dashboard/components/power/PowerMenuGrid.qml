@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
 import "../../../../components" as Lib
 import "../../../../theme.js" as Theme
 
-// Power menu grid — unfolds in the Dashboard's user tile from its power button.
+// Power menu grid — unfolds in the Dashboard's user tile from its power button
+// (the uptime is already on the tile, so the menu has only the actions).
 // Supports full keyboard navigation (arrows, Tab, Enter, Escape).
 // Emits actionRequested(cmd, label) — the parent is responsible for executing the action.
 
@@ -42,8 +42,7 @@ FocusScope {
     implicitWidth:  parent ? parent.width : 320
     implicitHeight: layout.implicitHeight + 12
 
-    property int    currentIndex: 0
-    property string uptimeStr:    "..."
+    property int currentIndex: 0
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     function mix(a, b, t) {
@@ -64,16 +63,6 @@ FocusScope {
         if (currentIndex < 0 || currentIndex >= root.actions.length) return
         const it = root.actions[currentIndex]
         root.actionRequested(it.cmd, it.label)
-    }
-
-    // ── UPTIME ────────────────────────────────────────────────────────────────
-    Process {
-        id: procUptime
-        command: ["bash", "-lc", "uptime -p | sed -e 's/^up //g'"]
-        running: true
-        stdout: StdioCollector {
-            onTextChanged: root.uptimeStr = text.trim()
-        }
     }
 
     // ── KEYBOARD NAVIGATION ───────────────────────────────────────────────────
@@ -124,27 +113,6 @@ FocusScope {
         id: layout
         anchors { fill: parent; margins: 2 }
         spacing: 10
-
-        // Uptime row
-        RowLayout {
-            Layout.fillWidth:  true
-            Layout.alignment:  Qt.AlignHCenter
-            spacing: 6
-
-            Text {
-                text:           "Uptime 󰔛"
-                font.family:    Theme.iconFont
-                font.pixelSize: 12
-                color:          Qt.rgba(root.cText.r, root.cText.g, root.cText.b, 0.70)
-            }
-            Text {
-                text:           root.uptimeStr
-                font.family:    Theme.textFont
-                font.pixelSize: 12
-                font.weight:    600
-                color:          Qt.rgba(root.cText.r, root.cText.g, root.cText.b, 0.70)
-            }
-        }
 
         // Action buttons grid
         GridLayout {

@@ -23,7 +23,10 @@ Rectangle {
         ? "file://" + entry.image.slice("image://icon/".length)
         : entry.image
     readonly property bool hasImage:  imageUrl !== ""
+    // A picture (screenshot, photo) goes below the text; square images are icons
+    // (app / status icons, avatars) and stay in the round slot, however large
     readonly property bool bigImage:  hasImage && probe.status === Image.Ready && probe.implicitWidth >= 200
+        && Math.abs(probe.implicitWidth / Math.max(1, probe.implicitHeight) - 1) > 0.1
     readonly property bool expandable: body.truncated || bigImage || root.expanded
     readonly property var  actions: {
         try { return JSON.parse(entry.actions || "[]") } catch (e) { return [] }
@@ -122,7 +125,7 @@ Rectangle {
 
                 Text {
                     Layout.fillWidth: true
-                    text:           root.entry.summary === root.entry.app ? root.entry.summary
+                    text:           root.entry.summary.toLowerCase() === root.entry.app.toLowerCase() ? root.entry.summary
                                   : root.entry.summary + " · " + root.entry.app
                     textFormat:     Text.PlainText
                     elide:          Text.ElideRight

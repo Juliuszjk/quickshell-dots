@@ -28,8 +28,8 @@ Rectangle {
         if (Svc.Battery.charging) return Svc.Battery.timeText === "Full" ? "Plugged in" : "Charging"
         return Svc.Battery.timeText.replace(/^↓ /, "") + " left"
     }
-    readonly property string healthLine: (Svc.Battery.healthPercent > 0 ? "Health " + Math.round(Svc.Battery.healthPercent) + "%" : "")
-        + (Svc.Battery.cycles > 0 ? " · " + Svc.Battery.cycles + " cycles" : "")
+    readonly property string healthLine: Svc.Battery.healthPercent > 0 ? "Health " + Math.round(Svc.Battery.healthPercent) + "%" : ""
+    readonly property string cyclesLine: Svc.Battery.cycles > 0 ? Svc.Battery.cycles + " cycles" : ""
 
     component Contents: ColumnLayout {
         property color accentColour
@@ -54,6 +54,15 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text:           root.healthLine
+            elide:          Text.ElideRight
+            font.family:    Theme.textFont
+            font.pixelSize: 11
+            color:          parent.subTextColour
+        }
+        Text {
+            Layout.fillWidth: true
+            visible:        text !== ""
+            text:           root.cyclesLine
             elide:          Text.ElideRight
             font.family:    Theme.textFont
             font.pixelSize: 11
