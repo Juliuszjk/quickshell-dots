@@ -22,7 +22,8 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
     month calendar with event dots and the selected day's events, vertical brightness/volume sliders, Wi-Fi/Bluetooth/
     power-profile toggles, accessory battery (Galaxy Buds per earbud and case, other
     Bluetooth devices, the phone over KDE Connect, with "Send file" to the phone) and a
-    Spotify column (Space plays/pauses while hovered).
+    Spotify column (Space plays/pauses while hovered, a heart adds the track to Liked
+    Songs through the Spotify Web API once `spotifyClientId` is set; see below).
   - *Media*: the cover with a cava visualiser around it, track details and controls,
     synced lyrics from [LRCLIB](https://lrclib.net) and a player selector.
   - *Performance*: CPU and GPU load and temperature (the NVIDIA GPU through
@@ -102,6 +103,12 @@ cp private/private.example.json private/private.json   # then fill it in
    Settings can also be opened with `qs ipc call settings open <tab>`.
 5. **Optional:** the power-profile toggle also sets the CPU governor and ACPI profile,
    which needs passwordless sudo for `/usr/bin/cpupower` and `/usr/bin/tee`.
+6. **Optional, Spotify heart.** Create an app at
+   [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) (Web API,
+   redirect URI `http://127.0.0.1:8888/callback`; Spotify requires the app owner to have
+   Premium), put its client id in `private.json` as `spotifyClientId` and click the heart
+   once to sign in. There's no client secret (PKCE); the tokens are kept in
+   `~/.local/state/quickshell/spotify-token.json`.
 
 After editing QML, Quickshell reloads on save; `qs-theme-reload` restarts it with a
 clean cache, and `qs log` shows errors.

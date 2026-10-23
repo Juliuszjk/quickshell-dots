@@ -6,8 +6,8 @@ import "../../../theme.js" as Theme
 import "../components/media" as MediaUi
 
 // Details — the Media tab's middle column, after Caelestia's: title, artist and
-// album, the wavy seek bar between the position and the length, and shuffle /
-// previous / play-pause / next / repeat.
+// album (with the Spotify heart), the wavy seek bar between the position and the
+// length, and shuffle / previous / play-pause / next / repeat.
 
 ColumnLayout {
     id: root
@@ -26,14 +26,23 @@ ColumnLayout {
 
     spacing: 2
 
-    Text {
+    RowLayout {
         Layout.fillWidth: true
-        text:           root.player?.trackTitle || "Unknown title"
-        elide:          Text.ElideRight
-        font.family:    Theme.textFont
-        font.pixelSize: 22
-        font.weight:    600
-        color:          Theme.fgMain
+        spacing: 6
+
+        Text {
+            Layout.fillWidth: true
+            text:           root.player?.trackTitle || "Unknown title"
+            elide:          Text.ElideRight
+            font.family:    Theme.textFont
+            font.pixelSize: 22
+            font.weight:    600
+            color:          Theme.fgMain
+        }
+        // Liked Songs only exist for Spotify
+        MediaUi.LikeButton {
+            visible: root.player === Svc.Media.spotify && Svc.SpotifyLike.configured && Svc.SpotifyLike.trackId !== ""
+        }
     }
     Text {
         Layout.fillWidth: true

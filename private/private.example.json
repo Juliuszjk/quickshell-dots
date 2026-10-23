@@ -4,5 +4,6 @@
     "weatherApiKey": "your-openweathermap-api-key",
     "weatherFallbackLat": 0,
     "weatherFallbackLon": 0,
-    "weatherFallbackCity": "Unknown"
+    "weatherFallbackCity": "Unknown",
+    "spotifyClientId": "your-spotify-app-client-id"
 }

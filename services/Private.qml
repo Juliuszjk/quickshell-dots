@@ -10,6 +10,7 @@ import Quickshell.Io
 Singleton {
     readonly property alias profileName:   adapter.profileName
     readonly property alias calendarEmail: adapter.calendarEmail
+    readonly property alias spotifyClientId: adapter.spotifyClientId
 
     FileView {
         path: Quickshell.shellDir + "/private/private.json"
@@ -20,6 +21,7 @@ Singleton {
             id: adapter
             property string profileName:   "User"
             property string calendarEmail: ""
+            property string spotifyClientId: ""
         }
     }
 }

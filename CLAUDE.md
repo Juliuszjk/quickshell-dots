@@ -66,8 +66,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      (restores the previous values; originals cached in ~/.cache),
                      PowerProfileService (profile + ACPI + CPU governor), SystemStats
                      (CPU/RAM from /proc, polls only while `running`; `detailed` adds
-                     CPU temp, GPU, disk and network for Performance), DeviceBattery
-                     (accessory battery: BlueZ, Galaxy Buds L/R/case through
+                     CPU temp, GPU, disk and network for Performance),
+                     SpotifyLike (heart via scripts/spotify-like),
+                     DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
                      scripts/buds-battery, phones over KDE Connect; only while `running`);
                      CommandPoll helper
 utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
@@ -320,7 +321,14 @@ fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weat
 Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
 "send"…) run `scripts/ocr-grab`, `picker` and `share-to-phone` after Spotlight hides.
 
-Next: Spotify like (approach not picked yet).
+Spotify like (user picked the Web API over Spicetify, 2026-10-23): `scripts/spotify-like`
+(stdlib Python: `login` with PKCE on http://127.0.0.1:8888/callback, `check|save|remove`
+on the Feb-2026 `/me/library` endpoints with `uris=spotify:track:…` as a query param).
+No client secret exists; only `spotifyClientId` in private.json; tokens in
+`$XDG_STATE_HOME/quickshell/spotify-token.json` (0600, outside the repo). Service
+`SpotifyLike` (track id from MPRIS `mpris:trackid`, checks only while the Dashboard is
+open), heart = `dashboard/components/media/LikeButton` in MediaTile and the Media tab.
+Spotify dev-mode apps need the owner on Premium.
 
 Notifications tab, chosen design ("N3 without app grouping", mockups part 8): the tab has
 the Dashboard tab's width and two columns.

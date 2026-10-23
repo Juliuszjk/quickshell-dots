@@ -9,8 +9,8 @@ import "../components/media" as MediaUi
 
 // MediaTile — the Dashboard's media column (Spotify, see Svc.Media): round cover,
 // title and artist, seek bar and playback buttons, after Caelestia's dashboard
-// media block. Clicking the cover focuses Spotify; Space toggles playback while
-// the pointer is over the tile.
+// media block. Clicking the cover focuses Spotify, the heart likes the track
+// (SpotifyLike); Space toggles playback while the pointer is over the tile.
 
 Tile {
     id: root
@@ -145,6 +145,7 @@ Tile {
                 icon: "󰒭"; size: 30; tint: Theme.fgMain
                 onClicked: if (root.player?.canGoNext) root.player.next()
             }
+            MediaUi.LikeButton { size: 30 }
         }
     }
 }

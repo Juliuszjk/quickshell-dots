@@ -67,6 +67,13 @@ Scope {
         value:    root.open
     }
 
+    // The Spotify heart checks the current track only while the drawer is open
+    Binding {
+        target:   Svc.SpotifyLike
+        property: "running"
+        value:    root.open
+    }
+
     // ── HOVER TRIGGER ─────────────────────────────────────────────────────────
     // A thin strip on the top edge; off while a window is fullscreen (games)
     PanelWindow {
