@@ -13,7 +13,8 @@ import "../utils"
 //   • Tracks live C++ notification objects to allow action invocation, and closes
 //     them on the server once they leave both models (apps waiting on an action
 //     or on the close, like `notify-send -A`, get their answer)
-//   • Manages DND mode, unread counts, and time-ago labels
+//   • Manages DND mode and unread counts; ticks timeRefresh so the history's
+//     relative times stay current
 
 Singleton {
     id: root
@@ -39,15 +40,7 @@ Singleton {
         criticalUrg:  2
     })
 
-    readonly property var timeConfig: ({
-        refreshInterval: 30000,
-        thresholds: [
-            { limit: 60,    fmt: function(d) { return "just now" } },
-            { limit: 3600,  fmt: function(d) { return Math.floor(d / 60) + "m ago" } },
-            { limit: 86400, fmt: function(d) { return Math.floor(d / 3600) + "h ago" } }
-        ],
-        fallback: "earlier"
-    })
+    readonly property int timeRefreshMs: 30000
 
     property bool      dnd:          false
     property ListModel popupModel:   ListModel {}
@@ -262,18 +255,8 @@ Singleton {
         return Icons.forApp(appName, root.misc.fallbackIcon)
     }
 
-    function timeAgo(ms) {
-        const diff  = Math.floor((Date.now() - ms) / 1000)
-        for (let i = 0; i < root.timeConfig.thresholds.length; i++) {
-            if (diff < root.timeConfig.thresholds[i].limit) {
-                return root.timeConfig.thresholds[i].fmt(diff)
-            }
-        }
-        return root.timeConfig.fallback
-    }
-
     Timer {
-        interval:    root.timeConfig.refreshInterval
+        interval:    root.timeRefreshMs
         running:     true
         repeat:      true
         onTriggered: root.timeRefresh++

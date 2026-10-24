@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import "../../../../services" as Svc
 import "../../../../theme.js" as Theme

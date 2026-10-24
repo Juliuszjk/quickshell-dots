@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
-import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
 // TweaksTab — Display → Power & Tweaks: hypridle timers and misc Hyprland flags.

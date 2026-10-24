@@ -1,7 +1,5 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
 // NetworkTab — Settings → Network: network list and details side by side, one pane

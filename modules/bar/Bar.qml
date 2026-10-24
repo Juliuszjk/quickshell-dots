@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Wayland
 import "../../services" as Svc
 import "../../utils"
-import "../../theme.js" as Theme
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
 // the middle (or Apollo's island while the assistant is awake), tray, updates,
@@ -41,8 +40,6 @@ PanelWindow {
     readonly property var trayHidden:      ["spotify"]
     readonly property string clockDateFmt:  "ddd, MMM d"
     readonly property string clockTimeFmt:  "hh:mm"
-
-    function det(cmd) { Helpers.det(cmd) }
 
     property int activeWsId: Svc.Hypr.activeWsId
     function getIcon(cls, title) { return Svc.Hypr.getIcon(cls, title) }

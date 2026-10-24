@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../theme.js" as Theme
 import "../../components/widgets"
 
 // Content — Settings window body: the sidebar and the loaded tab page.

@@ -79,9 +79,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
                      scripts/buds-battery, phones over KDE Connect; only while `running`);
                      CommandPoll helper
-utils/               Singletons: Helpers, Colors (derived from theme.js), Icons (the one
+utils/               Singletons: Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Calendars, Dates, Motion (shared 30 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
+                     Dates, Motion (shared 30 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
                      gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
 components/          Shared UI library: controls/ (Toggle, TrackSlider, VerticalSlider,

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
-import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
 // PerformanceTab — Display → Performance: VRR mode and rendering flags.

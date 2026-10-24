@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
-import Qt5Compat.GraphicalEffects
 import "../../theme.js" as Theme
 
 // ExpressiveButton — icon + label tile used in the Dashboard toggles row.

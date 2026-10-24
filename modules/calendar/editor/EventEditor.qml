@@ -10,8 +10,6 @@ import "../../../theme.js" as Theme
 Rectangle {
     id: root
 
-    readonly property int defaultDurationMin: 60
-
     property string prefillDate: ""
     property var availableCalendars: []
 

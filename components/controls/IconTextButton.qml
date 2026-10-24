@@ -3,8 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../../theme.js" as Theme
 
-// IconTextButton — ButtonBase with a Nerd Font glyph (or image) and a label; in
-// toggle mode it shows the On/Off icon, text and colours for `checked`.
+// IconTextButton — ButtonBase with a Nerd Font glyph (or image) and a label.
 
 ButtonBase {
     id: root
@@ -16,19 +15,6 @@ ButtonBase {
     
     property color textColor: Theme.fgMain
     property color iconColor: root.textColor
-    
-    property string iconOff: root.icon
-    property string iconOn: root.icon
-    property string textOff: root.text
-    property string textOn: root.text
-    
-    property color checkedTextColor: root.textColor
-    property color checkedIconColor: root.iconColor
-
-    readonly property string shownIcon: toggleable ? (checked ? iconOn : iconOff) : icon
-    readonly property string shownText: toggleable ? (checked ? textOn : textOff) : text
-    readonly property color currentTextColor: (toggleable && checked) ? checkedTextColor : textColor
-    readonly property color currentIconColor: (toggleable && checked) ? checkedIconColor : iconColor
 
     height: 34
     implicitWidth: layout.implicitWidth + 24
@@ -39,11 +25,11 @@ ButtonBase {
         spacing: 8
 
         Text {
-            visible: root.shownIcon !== ""
-            text: root.shownIcon
+            visible: root.icon !== ""
+            text: root.icon
             font.family: Theme.iconFont
             font.pixelSize: 16
-            color: root.currentIconColor
+            color: root.iconColor
             Layout.alignment: Qt.AlignVCenter
         }
 
@@ -66,17 +52,17 @@ ButtonBase {
                 source: iSrc
                 cached: true
                 antialiasing: true
-                color: root.currentIconColor
+                color: root.iconColor
             }
         }
 
         Text {
-            visible: root.shownText !== ""
-            text: root.shownText
+            visible: root.text !== ""
+            text: root.text
             font.family: Theme.textFont
             font.pixelSize: 15
             font.weight: 700
-            color: root.currentTextColor
+            color: root.textColor
             Layout.alignment: Qt.AlignVCenter
         }
     }

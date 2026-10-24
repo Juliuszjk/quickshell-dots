@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import "./components"
 
 // Content — OSD layout: the main card (volume or brightness slider) and the side

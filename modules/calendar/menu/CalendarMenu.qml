@@ -225,7 +225,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     visible: root.showEditor
-                    availableCalendars: Calendars.writableFromEvents(Svc.CalendarService.events)
+                    availableCalendars: Svc.CalendarService.writableCalendars
                     onAccepted: function(title, startDt, endDt, loc, desc, cal) {
                         const isAllDay = startDt.indexOf(" ") === -1
                         if (root.editingEvent !== null) {

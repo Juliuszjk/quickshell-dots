@@ -1,10 +1,9 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import "../../../../services" as Svc
 
 // BluetoothRoot — shared state for the Bluetooth tab (`btContext`): adapter and
-// device lists from BluetoothService, plus rename helpers (bluetoothctl).
+// device lists from BluetoothService, plus rename helpers.
 
 Item {
     id: root
@@ -21,30 +20,12 @@ Item {
     readonly property var pairedDevices: _allDevices.filter(d => d.paired || d.bonded)
     readonly property var availableDevices: _allDevices.filter(d => !(d.paired || d.bonded))
 
-    // Asynchronous backend process executor
-    Process {
-        id: cmdProcess
-        onExited: function(exitCode) {
-            console.log("[BluetoothRoot] Process command executed with code: " + exitCode)
-        }
-    }
-
-    function runCmd(cmdArray) {
-        cmdProcess.running = false
-        cmdProcess.command = cmdArray
-        cmdProcess.running = true
-    }
-
-    function refreshStatus() {
-        console.log("[BluetoothRoot] Native BlueZ reactive sync established.")
-    }
-
     function togglePower()     { Svc.BluetoothService.toggle() }
     function toggleDiscovery() { Svc.BluetoothService.toggleDiscovery() }
 
     function renameAdapter(newName) {
         if (newName.trim() !== "") {
-            runCmd(["bluetoothctl", "system-alias", newName.trim()])
+            Quickshell.execDetached(["bluetoothctl", "system-alias", newName.trim()])
         }
     }
 

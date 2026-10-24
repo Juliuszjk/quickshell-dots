@@ -12,7 +12,6 @@ Singleton {
 
     readonly property int    maxAge:          300000
     readonly property int    loadDays:        365
-    readonly property string gcalcliBin:      "gcalcli"
     readonly property string eventScript:     Quickshell.shellDir + "/utils/scripts/gcal-event.py"
 
     property var    events:      []
@@ -21,7 +20,18 @@ Singleton {
     property string errorMsg:    ""
     property bool   ready:       false
 
-    signal eventsLoaded()
+    // Calendars an event can be written to: account calendars (named by e-mail),
+    // minus holiday ones
+    readonly property var readOnlyPatterns: ["święt", "holiday", "holid", "uroczyst", "public"]
+    readonly property var writableCalendars: {
+        const cals = []
+        for (const e of root.events) {
+            if (!e.calendar || cals.includes(e.calendar)) continue
+            const cal = e.calendar.toLowerCase()
+            if (cal.includes("@") && !root.readOnlyPatterns.some(p => cal.includes(p))) cals.push(e.calendar)
+        }
+        return cals
+    }
 
     function shellQuote(s) {
         return "'" + String(s || "").replace(/'/g, "'\\''") + "'"
@@ -50,13 +60,6 @@ Singleton {
         if (target.getTime() === today.getTime())    return "Today"
         if (target.getTime() === tomorrow.getTime()) return "Tomorrow"
         return Qt.locale("en_GB").toString(d, "ddd d MMM")
-    }
-
-    function uniqueCalendars() {
-        const seen = {}, out = []
-        for (const e of root.events)
-            if (e.calendar && !seen[e.calendar]) { seen[e.calendar] = true; out.push(e.calendar) }
-        return out
     }
 
     Process {
@@ -95,7 +98,6 @@ Singleton {
                 root.ready       = true
                 root.lastRefresh = new Date()
                 root.errorMsg    = ""
-                root.eventsLoaded()
             }
         }
         onExited: function(code) {
@@ -177,7 +179,7 @@ Singleton {
     function createEvent(title, startDt, endDt, allDay, location, description, calendar) {
         if (!title || !title.trim()) return
         const cal = (calendar && calendar.trim()) ? calendar.trim() : root.defaultCalendar
-        let cmd = root.gcalcliBin
+        let cmd = "gcalcli"
              + " --calendar " + root.shellQuote(cal)
              + " add --noprompt"
              + " --title "    + root.shellQuote(title.trim())

@@ -1,10 +1,9 @@
 import QtQuick
-import QtQuick.Controls
 import Qt5Compat.GraphicalEffects
 import "../effects"
 
-// ButtonBase — rounded, hoverable press surface with an optional shimmer and a
-// toggle (checked) state. Emits clicked(mouse); IconTextButton builds on it.
+// ButtonBase — rounded, hoverable press surface with a shimmer sweep on hover.
+// Emits clicked(mouse); IconTextButton builds on it.
 
 Item {
     id: root
@@ -19,17 +18,11 @@ Item {
     property color borderHoverColor: Qt.rgba(1, 1, 1, 0.20)
     property int borderWidth: 1
     property int radius: 17
-    property bool shimmerEnabled: true
-    
-    property bool toggleable: false
-    property bool checked: false
-    property color checkedBgColor: root.bgColor
-    
+
     signal clicked(var mouse)
     
     readonly property bool isHovered: hover.hovered
     readonly property bool isPressed: press.pressed
-    readonly property color currentBgColor: (toggleable && checked) ? checkedBgColor : bgColor
 
     scale: (isHovered ? 1.06 : 1.0) * (isPressed ? 0.94 : 1.0)
     y: isPressed ? 2 : (isHovered ? -1 : 0)
@@ -56,7 +49,7 @@ Item {
             anchors.fill: parent
             radius: root.radius
             antialiasing: true
-            color: root.currentBgColor
+            color: root.bgColor
             Behavior on color { ColorAnimation { duration: 180 } }
             Behavior on radius { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
@@ -75,10 +68,7 @@ Item {
             anchors.fill: parent
         }
 
-        Shimmer {
-            id: shimmer
-            active: root.shimmerEnabled
-        }
+        Shimmer { id: shimmer }
     }
     
     Rectangle {
@@ -95,10 +85,7 @@ Item {
         id: press
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: (mouse) => {
-            if (root.toggleable) root.checked = !root.checked
-            root.clicked(mouse)
-        }
+        onClicked: (mouse) => root.clicked(mouse)
         onEntered: shimmer.trigger()
     }
     HoverHandler { id: hover }

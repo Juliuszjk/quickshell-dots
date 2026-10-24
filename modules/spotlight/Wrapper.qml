@@ -30,6 +30,4 @@ PanelWindow {
 
     function _show(mode) { content.show(mode) }
     function _hide()     { content.hide() }
-
-    Component.onCompleted: {}
 }

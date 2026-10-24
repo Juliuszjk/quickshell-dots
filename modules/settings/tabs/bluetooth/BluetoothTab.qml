@@ -1,7 +1,5 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
 
 // BluetoothTab — Settings → Bluetooth: device list and details side by side, one
@@ -22,8 +20,6 @@ Item {
     BluetoothRoot {
         id: btCtx
     }
-
-    Component.onCompleted: btCtx.refreshStatus()
 
     RowLayout {
         anchors.fill: parent

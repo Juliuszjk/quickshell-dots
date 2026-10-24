@@ -5,7 +5,6 @@ import Quickshell
 import ".."
 import "../../../theme.js" as Theme
 import "../../../components/controls"
-import "../../../utils"
 import "../../../services" as Svc
 import "../../../components/widgets"
 
