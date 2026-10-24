@@ -54,10 +54,9 @@ Item {
         else dev.connect()
     }
 
+    // The device's alias in BlueZ (bluetoothctl only renames the selected device)
     function renameDevice(dev, newName) {
-        if (dev && newName.trim() !== "") {
-            runCmd(["bluetoothctl", "alias", dev.address, newName.trim()])
-        }
+        if (dev && newName.trim() !== "") dev.name = newName.trim()
     }
 
     function toggleTrust(dev) {
