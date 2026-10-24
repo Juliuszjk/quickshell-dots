@@ -85,7 +85,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius:  height / 2
-            color:   root.barPalette.bg
+            color:   root.barPalette.pillBg
             visible: !networkMenu.isVisible && !bluetoothMenu.isVisible
         }
 

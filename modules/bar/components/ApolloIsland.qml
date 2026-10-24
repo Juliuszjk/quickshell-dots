@@ -7,7 +7,8 @@ import "../../../components" as Lib
 // the assistant is awake it takes TitleCenter's place: a voice wave plus the
 // words being heard, then the reply. A reply too long for one line grows the
 // capsule into a card below the bar (the bar's surface is screen-tall and masked
-// to the capsule, so the card has room).
+// to the capsule, so the card has room). In the merged bar styles the capsule
+// has no fill of its own: BarBackground's title tab follows it instead.
 
 Item {
     id: root
@@ -19,6 +20,7 @@ Item {
     readonly property int  waveW:       64
     readonly property int  maxLines:    3
     readonly property real fillAlpha:   0.80
+    readonly property bool merged:      Svc.BarStyle.merged
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property string st:   Svc.Apollo.mode
@@ -60,13 +62,13 @@ Item {
         height: root.expanded ? Math.max(root.height, body.implicitHeight + heardLine.implicitHeight + 26)
                               : root.height
         radius: root.expanded ? Theme.radiusInner : height / 2
-        color:  Qt.alpha(Theme.bgCard, root.fillAlpha)
+        color:  root.merged ? "transparent" : Qt.alpha(Theme.bgCard, root.fillAlpha)
         border.color: Qt.alpha(Theme.accent, root.st === "listening" ? 0.35 : 0.12)
-        border.width: 1
+        border.width: root.merged ? 0 : 1
         clip: true
 
         opacity: root.open ? 1 : 0
-        scale:   root.open ? 1 : 0.86
+        scale:   root.open || root.merged ? 1 : 0.86
 
         // Springs give the liquid overshoot when it grows and shrinks
         Behavior on width   { SpringAnimation { spring: 3.2; damping: 0.32; epsilon: 0.5 } }

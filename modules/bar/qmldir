@@ -17,3 +17,6 @@ NetworkMenu 1.0 popouts/NetworkMenu.qml
 NetworkMenuItem 1.0 popouts/NetworkMenuItem.qml
 BluetoothMenu 1.0 popouts/BluetoothMenu.qml
 BluetoothMenuItem 1.0 popouts/BluetoothMenuItem.qml
+BarStyleMenu 1.0 popouts/BarStyleMenu.qml
+BarBackground 1.0 components/BarBackground.qml
+FrameZones 1.0 FrameZones.qml

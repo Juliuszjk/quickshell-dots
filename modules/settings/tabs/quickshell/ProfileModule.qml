@@ -226,7 +226,7 @@ GridLayout {
                 }
 
                 Text {
-                    text: Svc.TitleState.useAccentColor ? "Accent" : "BG Color"
+                    text: Svc.TitleState.useAccentColor ? "Accent" : "Plain"
                     color: Svc.TitleState.useAccentColor ? Theme.fgOnAccent : Theme.accent
                     font.family: Theme.textFont
                     font.pixelSize: 14

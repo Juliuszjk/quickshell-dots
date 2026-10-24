@@ -32,6 +32,7 @@ ShellRoot {
     DashboardModule.Dashboard           { id: dashboard }
     CalendarModule.CalendarMenu         { id: calendarMenu; visible: false }
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
+    BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
 
     GlobalShortcut {

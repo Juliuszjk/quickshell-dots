@@ -7,7 +7,8 @@ import "../../theme.js" as Theme
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
 // the middle (or Apollo's island while the assistant is awake), tray, updates,
-// connectivity, battery and clock on the right.
+// connectivity, battery and clock on the right. Drawn as separate pills, or, in
+// the merged styles (Svc.BarStyle), as blocks of one BarBackground shape.
 
 PanelWindow {
     id: win
@@ -30,7 +31,9 @@ PanelWindow {
     }
 
     WlrLayershell.layer:         WlrLayer.Top
-    WlrLayershell.exclusiveZone: 38
+    // "frame": FrameZones reserves every edge, the bar spans the whole screen
+    exclusionMode:               Svc.BarStyle.frame ? ExclusionMode.Ignore : ExclusionMode.Normal
+    WlrLayershell.exclusiveZone: Svc.BarStyle.merged ? win.barH : 38
     WlrLayershell.namespace:     "shell-bar"
 
     readonly property int batWarnLow:      Svc.Battery.batWarnLow
@@ -47,6 +50,7 @@ PanelWindow {
     QtObject {
         id: barPalette
         property color bg:             Colors.bg
+        property color pillBg:         Svc.BarStyle.merged ? "transparent" : Colors.bg
         property color textPrimary:    Colors.textPrimary
         property color textSecondary:  Colors.textSecondary
         property color accent:         Colors.accent
@@ -57,16 +61,36 @@ PanelWindow {
         property color hoverPillG2:    Colors.hoverPillG2
     }
 
+    // ── MERGED BACKGROUND ─────────────────────────────────────────────────────
+    BarBackground {
+        anchors.fill: parent
+        color:     barPalette.bg
+        barH:      win.barH
+        menuLayer: menuLayer
+        leftEnd:   barContent.x + workspaces.width + 8
+        rightEnd:  barContent.x + rightRow.x - 8
+        // The title tab; while Apollo is awake it becomes Apollo's tab (and grows
+        // with its card)
+        titleL:    barContent.x + (apolloIsland.open ? apolloIsland.x + apolloIsland.capsule.x : titleCenter.x)
+        titleR:    titleL + (apolloIsland.open ? apolloIsland.capsule.width : titleCenter.width)
+        titleB:    apolloIsland.open ? barContent.y + apolloIsland.capsule.height + 4 : 0
+    }
+
     // ── MENU LAYER ────────────────────────────────────────────────────────────
     // Dropdowns reparent here: under the pills (they draw the pill's background
-    // as part of their shape), over the rest of the transparent surface
+    // as part of their shape), over the rest of the transparent surface. Merged,
+    // they hang from the bar's bottom edge (`edgeY`) and BarBackground draws them
     Item {
         id: menuLayer
         anchors.fill: parent
         property Item activeMenu: null
+        readonly property bool merged: Svc.BarStyle.merged
+        readonly property real edgeY:  win.barH
+        readonly property real inset:  Svc.BarStyle.frame ? 6 : 0
     }
 
     Item {
+        id: barContent
         anchors {
             top:         parent.top
             left:        parent.left
@@ -78,6 +102,7 @@ PanelWindow {
         height: win.barH - 8
 
         Workspaces {
+            id:         workspaces
             win:        win
             barPalette: barPalette
             hyCache:    Svc.Hypr.hyCache
@@ -86,6 +111,7 @@ PanelWindow {
         }
 
         TitleCenter {
+            id:         titleCenter
             barPalette: barPalette
             anchors.centerIn: parent
             opacity: apolloIsland.open ? 0 : 1
@@ -100,6 +126,7 @@ PanelWindow {
         }
 
         Row {
+            id:      rightRow
             spacing: 10
             anchors.right:          parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -110,6 +137,7 @@ PanelWindow {
             }
 
             Tray {
+                barPalette:  barPalette
                 hiddenItems: win.trayHidden
                 overlay:     menuLayer
             }
@@ -130,6 +158,7 @@ PanelWindow {
             Clock {
                 win:        win
                 barPalette: barPalette
+                overlay:    menuLayer
             }
         }
     }

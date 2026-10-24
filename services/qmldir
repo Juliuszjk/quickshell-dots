@@ -6,6 +6,7 @@ singleton Hypr 1.0 Hypr.qml
 singleton NotificationService 1.0 NotificationService.qml
 singleton Network 1.0 Network.qml
 singleton TitleState 1.0 TitleState.qml
+singleton BarStyle 1.0 BarStyle.qml
 singleton AvatarState 1.0 AvatarState.qml
 singleton FocusMode 1.0 FocusMode.qml
 singleton Private 1.0 Private.qml

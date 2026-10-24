@@ -18,7 +18,7 @@ Item {
         anchors.left:           parent.left
         anchors.verticalCenter: parent.verticalCenter
         radius: 17
-        color:  barPalette.bg
+        color:  barPalette.pillBg
         clip:   true
 
         property int hoveredId:   0

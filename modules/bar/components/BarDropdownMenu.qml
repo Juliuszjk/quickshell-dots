@@ -11,6 +11,8 @@ import "../../../utils"
 // sides run into the body through concave fillets. Closed, the shape is exactly
 // the pill, so the owner hides its own pill background while `isVisible` and
 // nothing changes on screen. Content goes into a column inside the body.
+// In the merged bar styles (overlay.merged) the body hangs from the bar's bottom
+// edge instead, and BarBackground draws `bodyPath` as part of its own shape.
 
 Item {
     id: root
@@ -78,6 +80,10 @@ Item {
     onTriggerItemChanged: triggerItem ? cancelClose() : scheduleClose()
 
     // ── GEOMETRY ──────────────────────────────────────────────────────────────
+    readonly property bool merged: overlay ? overlay.merged : false
+    readonly property real edgeL:  merged ? overlay.inset : 0
+    readonly property real edgeR:  root.width - edgeL
+
     // The pill's rectangle in our coordinates; refreshed when it can have moved
     property rect pill: Qt.rect(0, 0, 0, 0)
     function updateGeometry() {
@@ -108,11 +114,15 @@ Item {
     readonly property real contentW:  menuColumn.implicitWidth + 16
     readonly property real menuW:     isCompact ? Math.max(root.minMenuW, contentW) : Math.max(pill.width, contentW)
 
-    // Body: under the pill, left-aligned with it, pushed left if it would leave the screen
-    readonly property real bodyX: Math.max(root.margin, Math.min(pill.x, root.width - root.margin - menuW))
-    readonly property real neckY: pill.y + pill.height
+    // Body: under the pill, left-aligned with it, pushed left if it would leave the
+    // screen. Merged, a body that reaches the margin snaps to the screen side
+    readonly property real clampedX: Math.max(edgeL + root.margin, Math.min(pill.x, edgeR - root.margin - menuW))
+    readonly property bool snapL: merged && clampedX <= edgeL + root.margin + 0.5
+    readonly property bool snapR: merged && !snapL && clampedX + menuW >= edgeR - root.margin - 0.5
+    readonly property real bodyX: snapL ? edgeL : (snapR ? edgeR - menuW : clampedX)
+    readonly property real neckY: merged ? overlay.edgeY : pill.y + pill.height
 
-    readonly property real targetH: root.open ? menuColumn.implicitHeight + (isCompact ? fillet + 12 : 16) : 0
+    readonly property real targetH: root.open ? menuColumn.implicitHeight + (isCompact && !merged ? fillet + 12 : 16) : 0
     property real bodyH: targetH
     Behavior on bodyH { enabled: !root._instant; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -173,9 +183,28 @@ Item {
         return d
     }
 
+    // Merged: just the body, hanging from the bar's edge through inverted corners
+    // (or running into the screen side when snapped); clockwise like the pill
+    readonly property string bodyPath: {
+        const h = root.bodyH
+        if (!merged || h < 0.5) return ""
+        const by = neckY, bx = bodyX, br = bodyX + menuW, bb = by + h
+        const f  = Math.min(fillet, h / 2)
+        const cR = Math.min(cornerR, h / 2)
+        const A  = (r, s, x, y) => ` A ${r} ${r} 0 0 ${s} ${x} ${y}`
+
+        let d = ` M ${snapL ? bx : bx - f} ${by} L ${snapR ? br : br + f} ${by}`
+        d += snapR ? ` L ${br} ${bb + f}` + A(f, 0, br - f, bb)
+                   : A(f, 0, br, by + f) + ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
+        d += snapL ? ` L ${bx + f} ${bb}` + A(f, 0, bx, bb + f) + ` L ${bx} ${by}`
+                   : ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR) + ` L ${bx} ${by + f}` + A(f, 0, bx - f, by)
+        return d + " Z"
+    }
+
     // GeometryRenderer: the CurveRenderer drew the pill subpath but dropped the
     // overlapping body subpath
     Shape {
+        visible: !root.merged
         anchors.fill: parent
         preferredRendererType: Shape.GeometryRenderer
         antialiasing: true
@@ -209,7 +238,7 @@ Item {
 
         ColumnLayout {
             id: menuColumn
-            y:       root.isCompact ? root.fillet + 4 : 8
+            y:       root.isCompact && !root.merged ? root.fillet + 4 : 8
             x:       8
             width:   parent.width - 16
             spacing: 4

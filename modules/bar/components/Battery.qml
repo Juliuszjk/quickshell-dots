@@ -29,7 +29,7 @@ IconTextButton {
 
     icon:        logic.getBatIcon(cap, isCharging)
     text:        showTime ? logic.timeText : (cap + "%")
-    bgColor:     barPalette.bg
+    bgColor:     barPalette.pillBg
     iconColor:   battColor
     textColor:   battColor
     borderWidth: 0; borderColor: "transparent"; hoverColor: barPalette.hoverSpotlight

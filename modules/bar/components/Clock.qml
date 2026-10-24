@@ -1,14 +1,26 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import ".."
 import "../../../theme.js" as Theme
 import "../../../components/effects"
 
-// Clock
+// Clock — date and time; a click opens the bar style menu (BarStyleMenu).
 Item {
     id: clockContainer
     required property var win
     required property var barPalette
+    property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
+    property bool menuOpen: false
+
+    BarStyleMenu {
+        id: styleMenu
+        barPalette:  clockContainer.barPalette
+        overlay:     clockContainer.overlay
+        anchorItem:  clockContainer
+        triggerItem: clockContainer.menuOpen ? clockContainer : null
+        onRequestClose: clockContainer.menuOpen = false
+    }
 
     height: 34
     width:  clockRow.implicitWidth + 30
@@ -25,7 +37,8 @@ Item {
         layer.enabled: true
         layer.effect: OpacityMask { maskSource: clockMask }
 
-        Rectangle { anchors.fill: parent; color: barPalette.bg }
+        // While the dropdown is shown it draws this background as part of its shape
+        Rectangle { anchors.fill: parent; color: barPalette.pillBg; visible: !styleMenu.isVisible }
 
         Shimmer {
             id: clockShimmer
@@ -70,6 +83,8 @@ Item {
         id:           clockArea
         anchors.fill: parent
         hoverEnabled: true
-        onEntered:  clockShimmer.trigger()
+        onEntered:  { clockShimmer.trigger(); styleMenu.cancelClose() }
+        onExited:   if (clockContainer.menuOpen) styleMenu.scheduleClose()
+        onClicked:  clockContainer.menuOpen = !clockContainer.menuOpen
     }
 }

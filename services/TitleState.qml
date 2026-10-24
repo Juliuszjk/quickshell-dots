@@ -3,7 +3,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// TitleState — remembers whether the bar title uses the accent colour.
+// TitleState — remembers whether the bar title uses the accent colour (else the
+// plain text colour).
 
 Singleton {
     id: root
