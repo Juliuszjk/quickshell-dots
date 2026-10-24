@@ -3,19 +3,19 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 import "../../../components/effects"
 
 // Clock — date and time; a click opens the bar style menu (BarStyleMenu).
 Item {
     id: clockContainer
-    required property var win
-    required property var barPalette
+    readonly property string dateFmt: "ddd, MMM d"
+    readonly property string timeFmt: "hh:mm"
     property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
     property bool menuOpen: false
 
     BarStyleMenu {
         id: styleMenu
-        barPalette:  clockContainer.barPalette
         overlay:     clockContainer.overlay
         anchorItem:  clockContainer
         triggerItem: clockContainer.menuOpen ? clockContainer : null
@@ -42,7 +42,7 @@ Item {
         layer.effect: OpacityMask { maskSource: clockMask }
 
         // While the dropdown is shown it draws this background as part of its shape
-        Rectangle { anchors.fill: parent; radius: 17; color: barPalette.pillBg; visible: !styleMenu.isVisible }
+        Rectangle { anchors.fill: parent; radius: 17; color: Svc.BarStyle.pillBg; visible: !styleMenu.isVisible }
 
         Shimmer {
             id: clockShimmer
@@ -65,22 +65,22 @@ Item {
         anchors.centerIn: parent
         spacing: 8
 
-        Text { id: dateText; font.family: Theme.textFont; font.pixelSize: 14; font.weight: 600; color: barPalette.accent }
-        Text { text: "•"; font.pixelSize: 12; color: barPalette.textSecondary }
-        Text { id: timeText; font.family: Theme.textFont; font.pixelSize: 15; font.weight: 800; color: barPalette.textPrimary }
+        Text { id: dateText; font.family: Theme.textFont; font.pixelSize: 14; font.weight: 600; color: Theme.accent }
+        Text { text: "•"; font.pixelSize: 12; color: Theme.fgMuted }
+        Text { id: timeText; font.family: Theme.textFont; font.pixelSize: 15; font.weight: 800; color: Theme.fgMain }
 
         Timer {
             interval: 1000; running: true; repeat: true
             onTriggered: {
                 const n = new Date()
-                dateText.text = Qt.formatDateTime(n, win.clockDateFmt)
-                timeText.text = Qt.formatDateTime(n, win.clockTimeFmt)
+                dateText.text = Qt.formatDateTime(n, clockContainer.dateFmt)
+                timeText.text = Qt.formatDateTime(n, clockContainer.timeFmt)
             }
         }
         Component.onCompleted: {
             const n = new Date()
-            dateText.text = Qt.formatDateTime(n, win.clockDateFmt)
-            timeText.text = Qt.formatDateTime(n, win.clockTimeFmt)
+            dateText.text = Qt.formatDateTime(n, clockContainer.dateFmt)
+            timeText.text = Qt.formatDateTime(n, clockContainer.timeFmt)
         }
     }
 

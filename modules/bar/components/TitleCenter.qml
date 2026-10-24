@@ -10,9 +10,8 @@ import "../../../services" as Svc
 
 Item {
     id: centerGroup
-    required property var barPalette
 
-    readonly property color textColor: Svc.TitleState.useAccentColor ? Theme.accent : barPalette.textPrimary
+    readonly property color textColor: Svc.TitleState.useAccentColor ? Theme.accent : Theme.fgMain
 
     height: 34
 
@@ -27,7 +26,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color:  barPalette.pillBg
+        color:  Svc.BarStyle.pillBg
     }
 
     // Active window title

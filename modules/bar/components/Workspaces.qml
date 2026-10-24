@@ -2,14 +2,12 @@ import QtQuick
 import Quickshell.Hyprland
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
+import "../../../utils"
 
 // Workspaces — the bar's ten workspace slots with one glyph per window, the
 // sliding active pill and hover/press pills; windows come from Svc.Hypr.wsMap.
 Item {
     id: wsRoot
-    required property var win
-    required property var barPalette
-    required property var hyCache
 
     implicitWidth:  wsContainer.width
     implicitHeight: wsContainer.height
@@ -21,7 +19,7 @@ Item {
         anchors.left:           parent.left
         anchors.verticalCenter: parent.verticalCenter
         radius: 17
-        color:  barPalette.pillBg
+        color:  Svc.BarStyle.pillBg
         clip:   true
 
         property int hoveredId:   0
@@ -34,14 +32,14 @@ Item {
             property bool ready: false
             property var targetItem: {
                 const _dep = wsRepeater.count
-                return wsRepeater.itemAt(win.activeWsId - 1)
+                return wsRepeater.itemAt(Svc.Hypr.activeWsId - 1)
             }
             x:      targetItem ? wsRow.x + targetItem.x : 0
             width:  targetItem ? targetItem.width : 0
             height: 22
             anchors.verticalCenter: parent.verticalCenter
             radius: 13
-            color:  barPalette.activePill
+            color:  Theme.accent
 
             onTargetItemChanged: {
                 if (!ready && targetItem) ready = true
@@ -54,7 +52,7 @@ Item {
         Item {
             id: hoverPillLayer
             anchors.fill: parent
-            visible: wsContainer.hoveredId > 0 && wsContainer.hoveredId !== win.activeWsId
+            visible: wsContainer.hoveredId > 0 && wsContainer.hoveredId !== Svc.Hypr.activeWsId
             opacity: visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             Rectangle {
@@ -65,9 +63,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 radius: 13
                 gradient: Gradient {
-                    GradientStop { position: 0.0;  color: barPalette.hoverPillG0 }
-                    GradientStop { position: 0.45; color: barPalette.hoverPillG1 }
-                    GradientStop { position: 1.0;  color: barPalette.hoverPillG2 }
+                    GradientStop { position: 0.0;  color: Colors.hoverPill }
+                    GradientStop { position: 0.45; color: Colors.hoverPillStrong }
+                    GradientStop { position: 1.0;  color: Colors.hoverPill }
                 }
                 Behavior on x     { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.10 } }
                 Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.08 } }
@@ -87,7 +85,7 @@ Item {
                 height: 25
                 anchors.verticalCenter: parent.verticalCenter
                 radius: 13
-                color:  Qt.rgba(barPalette.textPrimary.r, barPalette.textPrimary.g, barPalette.textPrimary.b, 1)
+                color:  Theme.fgMain
                 opacity: 0.10
                 Behavior on x     { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                 Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -106,8 +104,8 @@ Item {
                 Item {
                     id: wsDelegate
                     property int  wsId:       index + 1
-                    property bool isActive:   win.activeWsId === wsId
-                    property var  wsWindows:  hyCache.wsMap[wsId] ?? []
+                    property bool isActive:   Svc.Hypr.activeWsId === wsId
+                    property var  wsWindows:  Svc.Hypr.wsMap[wsId] ?? []
                     property int  winCount:   wsWindows.length
                     property bool hasWindows: winCount > 0
 
@@ -167,7 +165,7 @@ Item {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text:           win.getIcon(parent.safeClass, parent.safeTitle)
+                                    text:           Svc.Hypr.getIcon(parent.safeClass, parent.safeTitle)
                                     font.family:    Theme.iconFont
                                     font.pixelSize: 20
                                     lineHeight:     0.8

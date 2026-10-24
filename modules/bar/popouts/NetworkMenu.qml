@@ -14,10 +14,8 @@ import "../../../components/widgets"
 BarDropdownMenu {
     id: root
 
-    required property var barPalette
 
     signal requestSettingsOpen()
-    menuBgColor: barPalette.bg
 
     property var activeNetworkItem: null
 

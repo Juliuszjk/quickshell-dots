@@ -12,7 +12,6 @@ import "../../../theme.js" as Theme
 Item {
     id: root
 
-    required property var barPalette
     property Item overlay: null   // Bar's menu layer, where the dropdowns are drawn
 
     signal requestSettingsOpen(int tabIndex)
@@ -40,14 +39,14 @@ Item {
     }
 
     readonly property color networkColor: {
-        if (Svc.Network.hotspotActive || hasEthernet) return barPalette.accent
-        if (ethernetConnecting) return barPalette.textPrimary   // plain until it's up
+        if (Svc.Network.hotspotActive || hasEthernet) return Theme.accent
+        if (ethernetConnecting) return Theme.fgMain   // plain until it's up
         if (!Svc.Network.wifiEnabled) return Theme.fgMuted
-        return Svc.Network.active ? barPalette.accent : barPalette.textPrimary
+        return Svc.Network.active ? Theme.accent : Theme.fgMain
     }
 
     readonly property color btColor: !btEnabled ? Theme.fgMuted
-        : (btConnected ? barPalette.accent : barPalette.textPrimary)
+        : (btConnected ? Theme.accent : Theme.fgMain)
 
 
     implicitWidth:  pillContainer.width
@@ -55,8 +54,7 @@ Item {
 
     NetworkMenu {
         id: networkMenu
-        barPalette:  root.barPalette
-        overlay:     root.overlay
+                overlay:     root.overlay
         anchorItem:  pillContainer
         triggerItem: root.activeMenu === "network" ? pillContainer : null
         onRequestClose: if (root.activeMenu === "network") root.activeMenu = ""
@@ -66,8 +64,7 @@ Item {
 
     BluetoothMenu {
         id: bluetoothMenu
-        barPalette:  root.barPalette
-        overlay:     root.overlay
+                overlay:     root.overlay
         anchorItem:  pillContainer
         triggerItem: root.activeMenu === "bt" ? pillContainer : null
         onRequestClose: if (root.activeMenu === "bt") root.activeMenu = ""
@@ -85,7 +82,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius:  height / 2
-            color:   root.barPalette.pillBg
+            color:   Svc.BarStyle.pillBg
             visible: !networkMenu.isVisible && !bluetoothMenu.isVisible
         }
 

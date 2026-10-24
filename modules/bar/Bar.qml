@@ -35,33 +35,10 @@ PanelWindow {
     WlrLayershell.exclusiveZone: win.barH
     WlrLayershell.namespace:     "shell-bar"
 
-    readonly property int batWarnLow:      Svc.Battery.batWarnLow
-    readonly property int batWarnCritical: Svc.Battery.batWarnCritical
-    readonly property var trayHidden:      ["spotify"]
-    readonly property string clockDateFmt:  "ddd, MMM d"
-    readonly property string clockTimeFmt:  "hh:mm"
-
-    property int activeWsId: Svc.Hypr.activeWsId
-    function getIcon(cls, title) { return Svc.Hypr.getIcon(cls, title) }
-
-    QtObject {
-        id: barPalette
-        property color bg:             Colors.bg
-        property color pillBg:         Svc.BarStyle.merged ? "transparent" : Colors.bg
-        property color textPrimary:    Colors.textPrimary
-        property color textSecondary:  Colors.textSecondary
-        property color accent:         Colors.accent
-        property color activePill:     Colors.activePill
-        property color hoverSpotlight: Colors.hoverSpotlight
-        property color hoverPillG0:    Colors.hoverPillG0
-        property color hoverPillG1:    Colors.hoverPillG1
-        property color hoverPillG2:    Colors.hoverPillG2
-    }
-
     // ── MERGED BACKGROUND ─────────────────────────────────────────────────────
     BarBackground {
         anchors.fill: parent
-        color:     barPalette.bg
+        color:     Colors.bg
         menuLayer: menuLayer
         leftEnd:   barContent.x + workspaces.width + 8
         rightEnd:  barContent.x + rightRow.x - 8
@@ -99,16 +76,12 @@ PanelWindow {
 
         Workspaces {
             id:         workspaces
-            win:        win
-            barPalette: barPalette
-            hyCache:    Svc.Hypr.hyCache
             anchors.left:           parent.left
             anchors.verticalCenter: parent.verticalCenter
         }
 
         TitleCenter {
             id:         titleCenter
-            barPalette: barPalette
             anchors.centerIn: parent
             opacity: apolloIsland.open ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
@@ -127,34 +100,22 @@ PanelWindow {
             anchors.right:          parent.right
             anchors.verticalCenter: parent.verticalCenter
 
-            Updates {
-                barPalette: barPalette
-                logic:      Svc.Updates
-            }
+            Updates {}
 
             Tray {
-                barPalette:  barPalette
-                hiddenItems: win.trayHidden
-                overlay:     menuLayer
+                overlay: menuLayer
             }
 
             ConnectivityPill {
-                barPalette: barPalette
-                overlay:    menuLayer
+                overlay: menuLayer
                 // Bubble signal up to shell.qml
                 onRequestSettingsOpen: (tabIndex) => win.requestSettingsOpen(tabIndex)
             }
 
-            Battery {
-                win:        win
-                barPalette: barPalette
-                logic:      Svc.Battery
-            }
+            Battery {}
 
             Clock {
-                win:        win
-                barPalette: barPalette
-                overlay:    menuLayer
+                overlay: menuLayer
             }
         }
     }

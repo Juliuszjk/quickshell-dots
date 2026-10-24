@@ -4,14 +4,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import ".."
+import "../../../services" as Svc
 
 // Tray — system tray icons (minus `hiddenItems`), sharing one TrayMenu.
 
 Item {
     id: root
     
-    required property var barPalette
-    property var hiddenItems: ["spotify","nm-applet"]
+    property var hiddenItems: ["spotify"]
     property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
 
     implicitWidth: trayContainer.width
@@ -34,7 +34,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius:  height / 2
-            color:   root.barPalette.pillBg
+            color:   Svc.BarStyle.pillBg
             visible: !sharedTrayMenu.isVisible
         }
 

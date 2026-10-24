@@ -14,10 +14,8 @@ import "../../../components/widgets"
 BarDropdownMenu {
     id: root
 
-    required property var barPalette
 
     signal requestSettingsOpen()
-    menuBgColor: barPalette.bg
 
     readonly property var adapter: Svc.BluetoothService.adapter
     readonly property bool btEnabled: Svc.BluetoothService.enabled

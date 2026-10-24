@@ -14,8 +14,6 @@ import "../../../theme.js" as Theme
 BarDropdownMenu {
     id: root
 
-    required property var barPalette
-    menuBgColor: barPalette.bg
     minMenuW:    260
 
     // ── HEADER ────────────────────────────────────────────────────────────────

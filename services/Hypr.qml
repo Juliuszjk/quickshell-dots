@@ -14,7 +14,6 @@ Singleton {
     id: root
 
     property alias wsMap: hyCache.wsMap
-    property alias hyCache: hyCache
     property int activeWsId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1
 
     // Class from the last IPC snapshot, or the Wayland app id
