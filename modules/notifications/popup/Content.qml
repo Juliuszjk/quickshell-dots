@@ -11,7 +11,9 @@ Item {
     readonly property alias count: popupList.count
 
     implicitWidth:  popupWidth
-    implicitHeight: popupList.count > 0 ? popupList.contentHeight + 16 : 0
+    // Follows the content, including a popup that is still rolling up after it was
+    // removed, so the window (and its blur) shrinks with it
+    implicitHeight: popupList.contentHeight > 0 ? popupList.contentHeight + 16 : 0
 
     ListView {
         id:        popupList
@@ -26,6 +28,7 @@ Item {
         reuseItems:              false
 
         delegate: PopupNotification {
+            id: popup
             width: popupList.width
 
             notifId:         model.notifId
@@ -35,6 +38,20 @@ Item {
             snapUrgency:     model.urgency
             snapImage:       model.image
             snapActionsJson: model.actions
+
+            // The last one rolls up and fades out (the delegate stays until then);
+            // the others just fade, see `remove`
+            ListView.onRemove: if (Svc.NotificationService.popupModel.count === 0) rollUp.start()
+            SequentialAnimation {
+                id: rollUp
+                PropertyAction { target: popup; property: "ListView.delayRemove"; value: true }
+                PropertyAction { target: popup; property: "clip"; value: true }
+                ParallelAnimation {
+                    NumberAnimation { target: popup; property: "height";  to: 0; duration: 160; easing.type: Easing.InOutCubic }
+                    NumberAnimation { target: popup; property: "opacity"; to: 0; duration: 130; easing.type: Easing.InCubic }
+                }
+                PropertyAction { target: popup; property: "ListView.delayRemove"; value: false }
+            }
         }
 
         add: Transition {
@@ -42,6 +59,7 @@ Item {
         }
 
         remove: Transition {
+            enabled: Svc.NotificationService.popupModel.count > 0
             NumberAnimation { property: "opacity"; to: 0; duration: 200; easing.type: Easing.InCubic }
         }
 

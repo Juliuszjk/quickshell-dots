@@ -23,9 +23,9 @@ PanelWindow {
     implicitHeight: content.implicitHeight
 
     // Bound to the model, not the hidden ListView (which doesn't update its count
-    // while the window is unmapped); the content is 0 px tall once the last popup
-    // goes, so hiding cuts no fade
-    visible: Svc.NotificationService.popupModel.count > 0
+    // while the window is unmapped), and kept until the last popup has rolled up:
+    // unmapped at once, Hyprland's fade-out left a blurred ghost of the card
+    visible: Svc.NotificationService.popupModel.count > 0 || content.implicitHeight > 0
 
     color: "transparent"
     WlrLayershell.layer:         WlrLayer.Overlay
