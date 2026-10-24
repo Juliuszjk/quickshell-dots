@@ -3,9 +3,10 @@ import QtQuick.Layouts
 import Quickshell
 import ".."
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // TrayMenu — dropdown for a tray icon's DBus menu (QsMenuOpener); submenus open
-// in a TraySubMenu.
+// in a TraySubMenu. The first row pins / unpins the icon (Svc.TrayPins).
 
 BarDropdownMenu {
     id: root
@@ -43,6 +44,55 @@ BarDropdownMenu {
     TraySubMenu {
         id: mainSubmenu
         parentMenu: root
+    }
+
+    // ── PIN ───────────────────────────────────────────────────────────────────
+    readonly property string targetId: currentTarget && currentTarget.modelData ? currentTarget.modelData.id : ""
+    readonly property bool   targetPinned: Svc.TrayPins.isPinned(targetId)
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 32
+        color:  pinMouse.containsMouse ? Theme.bgItemHover : "transparent"
+        radius: 6
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 6
+            spacing: 8
+
+            Text {
+                text:           root.targetPinned ? "󰐄" : "󰐃"
+                color:          Theme.accent
+                font.family:    Theme.iconFont
+                font.pixelSize: 15
+                Layout.preferredWidth: 16
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                text:           root.targetPinned ? "Unpin from bar" : "Pin to bar"
+                color:          Theme.fgMain
+                font.family:    Theme.textFont
+                font.pixelSize: 13
+                Layout.fillWidth: true
+            }
+        }
+
+        MouseArea {
+            id: pinMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onEntered: { root.cancelClose(); mainSubmenu.isOpen = false }
+            onClicked: Svc.TrayPins.toggle(root.targetId)
+        }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 1
+        Layout.leftMargin:  8
+        Layout.rightMargin: 8
+        color: Theme.border
     }
 
     Repeater {

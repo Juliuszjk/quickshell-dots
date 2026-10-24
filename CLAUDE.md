@@ -79,6 +79,9 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      SpotifyLike (heart via scripts/spotify-like),
                      DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
                      scripts/buds-battery, phones over KDE Connect; only while `running`),
+                     Tailscale (read-only: state via `tailscale debug watch-ipn`, own
+                     devices online on demand), TrayPins (tray
+                     icons pinned to the bar, persisted in the state dir),
                      Toasts (state-change pills under the OSD: Caps/Num Lock via the
                      `lockKeys` shortcut, charger, power profile, BT audio, Game Mode,
                      Night Light, USB drives via `udevadm monitor`; no history);
@@ -93,7 +96,9 @@ components/          Shared UI library: controls/ (Toggle, TrackSlider, Vertical
                      effects/ (ClickRipple, Shimmer), widgets/ (Separator, SectionHeader,
                      DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
-  bar/               Top bar: workspaces, title, tray, clock, battery, connectivity + popouts
+  bar/               Top bar: workspaces, title (track with progress ring + equalizer), tray
+                     (pinned icons + "⋯" for the rest), clock (next event on hover), battery
+                     ring, connectivity (dot = Tailscale up) + popouts
                      (dropdowns live in the bar's own surface, see Runtime)
   dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,

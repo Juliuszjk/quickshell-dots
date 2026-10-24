@@ -30,3 +30,5 @@ singleton Cava 1.0 Cava.qml
 singleton Lyrics 1.0 Lyrics.qml
 singleton SpotifyLike 1.0 SpotifyLike.qml
 singleton Toasts 1.0 Toasts.qml
+singleton Tailscale 1.0 Tailscale.qml
+singleton TrayPins 1.0 TrayPins.qml

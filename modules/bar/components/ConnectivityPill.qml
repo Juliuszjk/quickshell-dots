@@ -7,7 +7,8 @@ import "../../../services" as Svc
 import "../../../theme.js" as Theme
 
 // ConnectivityPill — bar pill with the network (Wi-Fi / Ethernet / hotspot) and
-// Bluetooth icons; each opens its dropdown menu.
+// Bluetooth icons; each opens its dropdown menu. A dot on the network icon means
+// Tailscale is up.
 
 Item {
     id: root
@@ -106,11 +107,26 @@ Item {
                 width: 32; height: 34
 
                 Text {
+                    id: netIcon
                     anchors.centerIn: parent
                     text:            root.networkIcon
                     font.family:     Theme.iconFont
                     font.pixelSize:  16
                     color:           root.networkColor
+                }
+
+                // Tailscale is up
+                Rectangle {
+                    x:      netIcon.x + netIcon.width - 5
+                    y:      netIcon.y + netIcon.height - 8
+                    width:  7
+                    height: 7
+                    radius: 3.5
+                    color:  Theme.accent
+                    border.width: 1.5
+                    border.color: Theme.bgCard
+                    scale:  Svc.Tailscale.running ? 1 : 0
+                    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                 }
 
                 scale: networkHover.hovered || root.activeMenu === "network" ? 1.10 : 1.0

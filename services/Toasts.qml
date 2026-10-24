@@ -4,9 +4,9 @@ import Quickshell
 import Quickshell.Io
 
 // Toasts — short state-change messages under the OSD: Caps / Num Lock, the
-// charger, the power profile, Bluetooth audio devices, Game Mode, Night Light
-// and USB drives. They aren't notifications: no history, and a new one replaces
-// the shown one. The OSD window draws `current` (null while nothing is shown).
+// charger, the power profile, Bluetooth audio devices, Game Mode, Night Light,
+// Tailscale and USB drives. They aren't notifications: no history, and a new
+// one replaces the shown one. The OSD window draws `current` (null while nothing is shown).
 // Caps / Num Lock come from Hyprland binds (`quickshell:lockKeys`, see shell.qml),
 // USB drives from one long-running `udevadm monitor`.
 
@@ -95,6 +95,11 @@ Singleton {
         }
         _btKnown = now
     }
+
+    // ── TAILSCALE ─────────────────────────────────────────────────────────────
+    readonly property bool tailnet: Tailscale.running
+    onTailnetChanged: if (armed && Tailscale.available)
+        show(Tailscale.icon, "Tailscale", tailnet ? "Connected" : "Disconnected", tailnet)
 
     // ── CAPS / NUM LOCK ───────────────────────────────────────────────────────
     // A non-consuming Hyprland bind on each key calls checkLockKeys(). Hyprland

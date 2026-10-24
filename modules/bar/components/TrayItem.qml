@@ -1,9 +1,12 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell.Services.SystemTray
+import "../../../services" as Svc
 
-// TrayItem — one tray icon: left click activates the app, right click opens its
-// menu in the shared TrayMenu.
+// TrayItem — one tray icon: left click activates the app, right click its
+// secondary action, middle click pins / unpins it (Svc.TrayPins); hovering opens
+// its menu in the shared TrayMenu. Tray puts every item in both its rows and
+// each shows only in the matching one (`pinnedRow`).
 
 Item {
     id: root
@@ -11,11 +14,12 @@ Item {
     required property var modelData
     property var sharedTrayMenu
     property var hiddenItems: []
+    property bool pinnedRow: false
 
     property bool isHidden: !modelData ? false : hiddenItems.some(item =>
         (modelData.id || "").toLowerCase().includes(item) ||
         (modelData.title || "").toLowerCase().includes(item)
-    )
+    ) || Svc.TrayPins.isPinned(modelData.id) !== pinnedRow
 
     width: isHidden ? 0 : 20
     height: 34
@@ -66,14 +70,12 @@ Item {
     MouseArea {
         id: itemMouse
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: (mouse) => {
             if (!modelData) return
-            if (mouse.button === Qt.LeftButton) {
-                modelData.activate()
-            } else {
-                modelData.secondaryActivate()
-            }
+            if (mouse.button === Qt.LeftButton)        modelData.activate()
+            else if (mouse.button === Qt.MiddleButton) Svc.TrayPins.toggle(modelData.id)
+            else                                       modelData.secondaryActivate()
         }
     }
 }

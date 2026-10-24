@@ -9,7 +9,8 @@ import "../../../services" as Svc
 import "../../../components/widgets"
 
 // NetworkMenu — bar dropdown: Wi-Fi power, Ethernet, hotspot, saved and other
-// networks with an inline password field, link to Settings.
+// networks with an inline password field, link to Settings; the header shows
+// whether Tailscale is up and how many of your devices are online.
 
 BarDropdownMenu {
     id: root
@@ -26,6 +27,7 @@ BarDropdownMenu {
         if (triggerItem) {
             cancelClose()
             Svc.Network.holdScan(root)
+            Svc.Tailscale.refreshPeers()
         } else {
             Svc.Network.releaseScan(root)
         }
@@ -96,16 +98,38 @@ BarDropdownMenu {
         }
     }
 
-    // ── HEADER ────────────────────────────────────────────────────────────────
-    Text {
-        text: qsTr("Wireless")
-        color: Theme.fgMain
-        font.family: Theme.textFont
-        font.pixelSize: 15
-        font.bold: true
+    // ── HEADER (+ Tailscale status; switching it needs sudo, so not here) ─────
+    RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 2
         Layout.leftMargin: 2
+        spacing: 6
+
+        Text {
+            text: qsTr("Wireless")
+            color: Theme.fgMain
+            font.family: Theme.textFont
+            font.pixelSize: 15
+            font.bold: true
+            Layout.fillWidth: true
+        }
+
+        Text {
+            visible: Svc.Tailscale.running
+            text: Svc.Tailscale.icon
+            color: Theme.accent
+            font.family: Theme.iconFont
+            font.pixelSize: 13
+        }
+        Text {
+            visible: Svc.Tailscale.running
+            text: Svc.Tailscale.total > 0 ? qsTr("Tailscale · %1/%2 online").arg(Svc.Tailscale.online).arg(Svc.Tailscale.total)
+                                          : qsTr("Tailscale")
+            color: Theme.accent
+            font.family: Theme.textFont
+            font.pixelSize: 12
+            font.weight: 600
+        }
     }
 
     // ── ENABLED TOGGLE + RESCAN (side by side) ────────────────────────────────

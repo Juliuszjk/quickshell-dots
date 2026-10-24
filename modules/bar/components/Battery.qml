@@ -1,14 +1,19 @@
 import QtQuick
+import QtQuick.Shapes
 import ".."
 import "../../../components/controls"
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
-// Battery — bar pill with charge % from Svc.Battery (click: time remaining for 5 s).
-IconTextButton {
+// Battery — bar pill with the charge as a ring and the percentage from
+// Svc.Battery (click: time remaining for 5 s). A bolt sits in the ring while
+// charging (it pops a few times when the charger goes in); the ring turns red
+// below the low level and the pill blinks at the critical one.
+ButtonBase {
     id: batteryItem
 
-    width: showTime ? 105 : 74
+    height: 34
+    width:  row.implicitWidth + 24
     Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
 
     property bool  showTime:   false
@@ -19,22 +24,82 @@ IconTextButton {
     property bool   isCharging: Svc.Battery.charging
 
     property color battColor: {
-        if (isCharging)                         return Theme.accent
-        if (cap <= Svc.Battery.batWarnCritical) return Theme.accentRed
+        if (isCharging)                    return Theme.accent
+        if (cap < Svc.Battery.batWarnLow)  return Theme.accentRed
         return Theme.fgMain
     }
 
-    icon:        Svc.Battery.getBatIcon(cap, isCharging)
-    text:        showTime ? Svc.Battery.timeText : (cap + "%")
     bgColor:     Svc.BarStyle.pillBg
-    iconColor:   battColor
-    textColor:   battColor
     borderWidth: 0; borderColor: "transparent"; hoverColor: Theme.hoverSpotlight
 
     onClicked: {
         showTime = !showTime
         if (showTime) batTimeTimer.restart()
         else          batTimeTimer.stop()
+    }
+
+    Row {
+        id: row
+        anchors.centerIn: parent
+        spacing: 7
+
+        // ── RING ──────────────────────────────────────────────────────────────
+        Item {
+            anchors.verticalCenter: parent.verticalCenter
+            width:  20
+            height: 20
+
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    fillColor:   "transparent"
+                    strokeColor: Qt.alpha(Theme.fgMain, 0.15)
+                    strokeWidth: 2.4
+                    PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: 0; sweepAngle: 360 }
+                }
+                ShapePath {
+                    fillColor:   "transparent"
+                    strokeColor: batteryItem.battColor
+                    strokeWidth: 2.4
+                    capStyle:    ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: 10; centerY: 10; radiusX: 8; radiusY: 8
+                        startAngle: -90
+                        sweepAngle: 360 * Math.max(0.01, batteryItem.cap / 100)
+                    }
+                }
+            }
+
+            Text {
+                id: bolt
+                anchors.centerIn: parent
+                visible:        batteryItem.isCharging
+                text:           "󱐋"
+                font.family:    Theme.iconFont
+                font.pixelSize: 10
+                color:          batteryItem.battColor
+            }
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text:           batteryItem.showTime ? Svc.Battery.timeText : (batteryItem.cap + "%")
+            font.family:    Theme.textFont
+            font.pixelSize: 15
+            font.weight:    700
+            color:          batteryItem.battColor
+        }
+    }
+
+    // Plugged in: the bolt pops three times, then stays still
+    onIsChargingChanged: if (isCharging) boltPop.restart()
+    SequentialAnimation {
+        id: boltPop
+        loops: 3
+        NumberAnimation { target: bolt; property: "scale"; to: 1.35; duration: 180; easing.type: Easing.OutQuad }
+        NumberAnimation { target: bolt; property: "scale"; to: 1.0;  duration: 260; easing.type: Easing.OutBack }
     }
 
     SequentialAnimation {
