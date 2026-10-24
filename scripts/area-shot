@@ -1,0 +1,83 @@
+#!/bin/bash
+# area-shot — cut a region out of the area picker's frozen frame and act on it.
+# Usage: area-shot <copy|save|edit|text> <frame.png> <x> <y> <w> <h>   (pixels)
+# Each action ends with a notification carrying the shot (copy: Save / Edit,
+# save: Edit / Delete; text: the start of what was read). Notifications with
+# actions wait in the background, so the script itself returns right away.
+
+set -uo pipefail
+
+action=$1 frame=$2 x=$3 y=$4 w=$5 h=$6
+
+readonly APP="Screenshot"
+dir="$(xdg-user-dir PICTURES)/Screenshots"
+stamp="$(date '+%Y-%m-%d_%H-%M-%S')"
+out="$dir/Screenshot_$stamp.png"
+# Copies live here (tmpfs) so the notification keeps its picture until reboot
+tmpdir="${XDG_RUNTIME_DIR:-/tmp}/qs-shots"
+mkdir -p "$tmpdir"
+crop="$tmpdir/Screenshot_$stamp.png"
+
+fail() { notify-send -a "$APP" -u low "$APP" "$1" >/dev/null 2>&1; exit 1; }
+
+# notify-send -w blocks until the user answers, so it runs detached
+ask() {  # <icon> <summary> <body> <then: function name> <actions...>
+    local icon=$1 summary=$2 body=$3 handler=$4; shift 4
+    local args=()
+    for a in "$@"; do args+=(-A "$a"); done
+    ( resp=$(notify-send -w -a "$APP" -i "$icon" -h "string:image-path:$icon" "${args[@]}" "$summary" "$body") && "$handler" "$resp" ) \
+        >/dev/null 2>&1 &
+    disown
+}
+
+on_copied() {
+    case "$1" in
+        save) mkdir -p "$dir" && cp "$crop" "$out" ;;
+        edit) mkdir -p "$dir" && cp "$crop" "$out" && setsid -f satty --filename "$out" --output-filename "$out" ;;
+    esac
+}
+on_saved() {
+    case "$1" in
+        edit) setsid -f satty --filename "$out" --output-filename "$out" ;;
+        del)  rm -f "$out" ;;
+    esac
+}
+
+magick "$frame" -crop "${w}x${h}+${x}+${y}" +repage "$crop" 2>/dev/null || fail "Couldn't cut the region"
+
+case "$action" in
+    copy)
+        wl-copy --type image/png < "$crop" >/dev/null 2>&1
+        ask "$crop" "Screenshot copied" "${w} × ${h} · in the clipboard" on_copied "save=Save" "edit=Edit"
+        ;;
+    save)
+        mkdir -p "$dir" && cp "$crop" "$out" || fail "Couldn't save"
+        wl-copy --type image/png < "$crop" >/dev/null 2>&1
+        ask "$out" "Screenshot saved" "$(basename "$out") · also in the clipboard" on_saved "edit=Edit" "del=Delete"
+        ;;
+    edit)
+        mkdir -p "$dir" && cp "$crop" "$out" || fail "Couldn't save"
+        setsid -f satty --filename "$out" --output-filename "$out" >/dev/null 2>&1
+        ;;
+    text)
+        # Light text on a dark background is inverted first; tesseract binarises
+        # better on its own than with a fixed threshold
+        mean=$(magick "$crop" -colorspace gray -format "%[fx:mean]" info: 2>/dev/null || echo 1)
+        negate=()
+        awk "BEGIN { exit !($mean < 0.5) }" && negate=(-negate)
+        txt=$(magick "$crop" -colorspace gray "${negate[@]}" -resize 250% -bordercolor white -border 20 png:- \
+              | tesseract stdin stdout -l eng+pol --psm 6 2>/dev/null \
+              | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
+        if [[ -z "${txt//[[:space:]]/}" ]]; then
+            notify-send -a "Text" -u low "No text found" "Nothing readable in the selection" >/dev/null 2>&1
+        else
+            printf '%s' "$txt" | wl-copy >/dev/null 2>&1
+            preview=$(printf '%s' "$txt" | tr '\n' ' ' | cut -c1-120)
+            notify-send -a "Text" "Text copied · ${#txt} characters" "$preview" >/dev/null 2>&1
+        fi
+        rm -f "$crop"
+        ;;
+    *)
+        fail "Unknown action"
+        ;;
+esac

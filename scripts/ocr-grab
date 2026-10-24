@@ -1,22 +1,5 @@
 #!/bin/bash
-# ocr-grab — select a screen region, OCR it (tesseract, eng+pol) and copy the
-# text. Run from Spotlight ("ocr", /x).
-SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-iDIR="$SHELL_DIR/assets/icons/notifications"
-TAG="-h string:x-canonical-private-synchronous:ocr-notify"
-
-GEOM=$(slurp) || exit 1
-
-notify-send $TAG -t 2000 -i "$iDIR/scanner.png" "OCR" "Processing..."
-
-grim -g "$GEOM" - | \
-    magick - -resize 300% -negate -threshold 60% -bordercolor white -border 20 png:- | \
-    tesseract stdin stdout -l eng+pol --psm 6 | \
-    wl-copy
-
-RESULT=$(wl-paste)
-if [ -z "$RESULT" ]; then
-    notify-send $TAG -u low -i "$iDIR/error.png" "OCR" "No text detected."
-else
-    notify-send $TAG -t 5000 -i "$iDIR/clipboard.png" "OCR" "Text copied to clipboard!"
-fi
+# ocr-grab — copy text from a screen region: opens the shell's area picker in
+# text mode (select, and the OCR result lands in the clipboard; see
+# scripts/area-shot). Run from Spotlight ("ocr", /x).
+exec qs ipc call picker open text

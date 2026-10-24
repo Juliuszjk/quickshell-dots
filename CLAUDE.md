@@ -121,13 +121,19 @@ modules/
                      BarBackground draws it); shared/PopupFeed keeps leaving cards until animated out
   calendar/          Calendar menu + event editor (data from services/CalendarService)
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
+  areapicker/        Screenshot / OCR area picker (`quickshell:areaPicker`, IPC `picker open
+                     [copy|save|edit|text]`): grim freezes the monitor (PPM, ~35 ms), the window stays loaded
+                     between shots; the selection is cut
+                     from that frame by scripts/area-shot (clipboard, ~/Pictures/Screenshots,
+                     Satty, tesseract) and notifies the result
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
 assets/              Icons, emoji data, profile picture
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
                      bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
                      qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
                      to GalaxyBudsClient's CLI while that app holds the channel),
-                     platform-profile-watch (poll()s the ACPI profile for Fn+Q). They
+                     platform-profile-watch (poll()s the ACPI profile for Fn+Q), area-shot
+                     (the area picker's actions), ocr-grab (opens the picker in text mode). They
                      find the repo through `SHELL_DIR` (resolved via `readlink -f`, so it
                      works through the symlinks)
 setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces

@@ -8,6 +8,7 @@ import "modules/osd" as OsdModule
 import "modules/notifications" as NotificationsModule
 import "modules/dashboard" as DashboardModule
 import "modules/calendar" as CalendarModule
+import "modules/areapicker" as AreaPickerModule
 import "modules/settings"
 
 // shell.qml — entry point: creates every module window and the global shortcuts
@@ -34,6 +35,7 @@ ShellRoot {
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
+    AreaPickerModule.AreaPicker         { id: areaPicker }
 
     // The calendar menu exists only while it's shown, like the wallpaper picker
     Loader {
@@ -81,6 +83,12 @@ ShellRoot {
         name: "focusModeToggle"
         description: "Toggle focus mode (hide bar, flat decorations)"
         onPressed: Svc.FocusMode.toggle()
+    }
+
+    GlobalShortcut {
+        name: "areaPicker"
+        description: "Screenshot / OCR area picker"
+        onPressed: areaPicker.open("")
     }
 
     // Non-consuming Hyprland binds on Caps_Lock / Num_Lock; the toast reads the LEDs

@@ -1,0 +1,4 @@
+module AreaPickerModule
+
+AreaPicker 1.0 AreaPicker.qml
+PickerWindow 1.0 PickerWindow.qml
