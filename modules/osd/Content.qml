@@ -1,15 +1,14 @@
 import QtQuick
 import "./components"
 
-// Content — OSD layout: the main card (volume or brightness slider) and the side
-// card (mic / night light), shown and hidden with one animation.
+// Content — OSD layout: the pill (OsdPill) at the bottom centre, springing up
+// and fading in with osdVisible the same way the toasts do.
 
 Item {
     id: root
 
     required property bool osdVisible
     required property string activeType
-    required property bool isDragging
 
     required property int volume
     required property bool muted
@@ -19,13 +18,9 @@ Item {
     required property int nightMode
 
     required property var sizing
-    required property var opacities
-    required property var timingAnim
     required property var limits
     required property var icons
     required property color volSliderColor
-    required property color mainGlowColor
-    required property color sideGlowColor
     required property var volumeIconFn
     required property var brightnessIconFn
 
@@ -37,67 +32,44 @@ Item {
     signal dragStarted()
     signal dragEnded()
 
-    readonly property alias cards: cards
+    readonly property alias cards: pill
 
     anchors.fill: parent
 
-    AnimatedContainer {
-        id: cards
-        osdVisible: root.osdVisible
-        timingAnim: root.timingAnim
+    // 0 → 1 with osdVisible; overshoots a little on the way in
+    property real a: osdVisible ? 1 : 0
+    Behavior on a { SpringAnimation { spring: 4.8; damping: root.osdVisible ? 0.32 : 0.6; epsilon: 0.002 } }
+
+    OsdPill {
+        id: pill
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom:           parent.bottom
         anchors.bottomMargin:     root.sizing.bottomMargin
 
-        Row {
-            spacing: root.sizing.rowSpacing
+        opacity:   Math.max(0, Math.min(1, root.a * 1.6))
+        scale:     0.9 + 0.1 * root.a
+        transform: Translate { y: (1 - root.a) * 22 }
 
-            MainCard {
-                width:  root.sizing.mainCardW
-                height: root.sizing.mainCardH
+        activeType:       root.activeType
+        volume:           root.volume
+        muted:            root.muted
+        isHeadphones:     root.isHeadphones
+        briPercent:       root.briPercent
+        micMuted:         root.micMuted
+        nightMode:        root.nightMode
+        sliderColor:      root.volSliderColor
+        sizing:           root.sizing
+        limits:           root.limits
+        icons:            root.icons
+        volumeIconFn:     root.volumeIconFn
+        brightnessIconFn: root.brightnessIconFn
 
-                sizing:           root.sizing
-                opacities:        root.opacities
-                timingAnim:       root.timingAnim
-                glowColor:        root.mainGlowColor
-                activeType:       root.activeType
-                volume:           root.volume
-                muted:            root.muted
-                isHeadphones:     root.isHeadphones
-                briPercent:       root.briPercent
-                isDragging:       root.isDragging
-                volMax:           root.limits.volMax
-                briMin:           root.limits.briMin
-                briMax:           root.limits.briMax
-                sliderColor:      root.volSliderColor
-                icons:            root.icons
-                volumeIconFn:     root.volumeIconFn
-                brightnessIconFn: root.brightnessIconFn
-
-                onToggleMute:           root.toggleMute()
-                onSetVolume:            v => root.setVolume(v)
-                onSetBrightness:        v => root.setBrightness(v)
-                onDragStarted:          root.dragStarted()
-                onDragEnded:            root.dragEnded()
-            }
-
-            SideCard {
-                width:  root.sizing.sideCardW
-                height: root.sizing.sideCardH
-
-                sizing:      root.sizing
-                opacities:   root.opacities
-                timingAnim:  root.timingAnim
-                glowColor:   root.sideGlowColor
-                activeType:  root.activeType
-                micMuted:    root.micMuted
-                nightMode:   root.nightMode
-                sliderColor: root.volSliderColor
-                icons:       root.icons
-
-                onToggleMic:   root.toggleMic()
-                onToggleNight: root.toggleNight()
-            }
-        }
+        onToggleMute:    root.toggleMute()
+        onSetVolume:     v => root.setVolume(v)
+        onSetBrightness: v => root.setBrightness(v)
+        onToggleMic:     root.toggleMic()
+        onToggleNight:   root.toggleNight()
+        onDragStarted:   root.dragStarted()
+        onDragEnded:     root.dragEnded()
     }
 }

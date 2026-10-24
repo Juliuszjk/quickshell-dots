@@ -6,10 +6,10 @@ import "../../theme.js" as Theme
 import "."
 import "./components"
 
-// OsdWindow — shell entry point for volume / brightness / mic / night-light OSD,
-// and for the toasts (Svc.Toasts), which sit under the cards or above them while
-// the OSD is up. Backend logic lives here; UI is delegated to Content.qml. Only
-// the cards take input (mask); toasts are click-through.
+// OsdWindow — shell entry point for the volume / brightness OSD pill and for the
+// toasts (Svc.Toasts), which sit where the pill would be, or above it while the
+// OSD is up. Backend logic lives here; UI is delegated to Content.qml. Only the
+// pill takes input (mask); toasts are click-through.
 
 PanelWindow {
     id: root
@@ -47,21 +47,6 @@ PanelWindow {
         const c1 = Qt.color(Theme.accentSlider)
         const c2 = Qt.color(Theme.accentSlider2)
         return Qt.rgba(c1.r + (c2.r - c1.r) * t, c1.g + (c2.g - c1.g) * t, c1.b + (c2.b - c1.b) * t, 1.0)
-    }
-
-    readonly property color mainGlowColor: root._glowForActive(root.activeType)
-    readonly property color sideGlowColor: root._glowForActive(root.activeType)
-
-    function _glowForActive(type) {
-        if (type === "volume") {
-            const c = Qt.color(Theme.accentBlue)
-            return Qt.rgba(c.r, c.g, c.b, root.muted ? 0.0 : (root.volume / 100) * cfg.opacities.volGlowMax)
-        }
-        if (type === "brightness") {
-            const c = Qt.color(Theme.accentSlider)
-            return Qt.rgba(c.r, c.g, c.b, (root.briPercent / 100) * cfg.opacities.briGlowMax)
-        }
-        return "transparent"
     }
 
     function _keepVisible() {
@@ -147,7 +132,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom:           parent.bottom
         anchors.bottomMargin:     toastLift
-        property real toastLift: cfg.sizing.bottomMargin + (root.osdVisible ? cfg.sizing.mainCardH + 14 : 0)
+        property real toastLift: cfg.sizing.bottomMargin + (root.osdVisible ? cfg.sizing.pillH + 14 : 0)
         Behavior on toastLift { SpringAnimation { spring: 4.5; damping: 0.45; epsilon: 0.1 } }
     }
 
@@ -157,7 +142,6 @@ PanelWindow {
 
         osdVisible:       root.osdVisible
         activeType:       root.activeType
-        isDragging:       root.isDragging
         volume:           root.volume
         muted:            root.muted
         isHeadphones:     root.isHeadphones
@@ -165,13 +149,9 @@ PanelWindow {
         micMuted:         root.micMuted
         nightMode:        root.nightMode
         sizing:           cfg.sizing
-        opacities:        cfg.opacities
-        timingAnim:       cfg.timingAnim
         limits:           cfg.limits
         icons:            cfg.icons
         volSliderColor:   root.volSliderColor
-        mainGlowColor:    root.mainGlowColor
-        sideGlowColor:    root.sideGlowColor
         volumeIconFn:     cfg.volumeIcon
         brightnessIconFn: cfg.brightnessIcon
 

@@ -1,14 +1,14 @@
 import QtQuick
 
-// OsdConfig — OSD tunables: timings, limits, sizes, animation and opacity values,
-// icon sets and the volume / brightness icon pickers.
+// OsdConfig — OSD tunables: timings, limits, sizes, icon sets and the volume /
+// brightness icon pickers.
 
 QtObject {
     id: root
 
     readonly property var timing: ({
         osdHide:    2600,
-        windowHide: 350
+        windowHide: 500
     })
 
     readonly property var limits: ({
@@ -18,65 +18,22 @@ QtObject {
     })
 
     readonly property var sizing: ({
-        windowW:          460,
-        windowH:          160,
-        toastRoom:        64,     // above the cards for a toast while the OSD is up
-        bottomMargin:     40,
-        rowSpacing:       16,
-        mainCardW:        300,
-        mainCardH:        110,
-        sideCardW:        110,
-        sideCardH:        110,
-        cardMarginH:      20,
-        cardSpacing:      14,
-        iconColW:         48,
-        iconColH:         60,
-        iconWrapperSize:  34,
-        iconSize:         28,
-        hpImgSize:        30,
-        volLabelSize:     11,
-        trackLabelSize:   13,
-        sliderContainerH: 20,
-        sliderTrackNorm:  8,
-        sliderTrackDrag:  10,
-        sliderThumbNorm:  14,
-        sliderThumbDrag:  18,
-        sliderThumbDot:   7,
-        briLabelSize:     13,
-        briIconBaseSize:  28,
-        briIconBoost:     6,
-        icColSpacing1:    3,
-        icColSpacing2:    2,
-        sliderSpacing:    10,
-        micBtnMargin:     16,
-        micIconSize:      28,
-        glowInset:        1
-    })
-
-    readonly property var timingAnim: ({
-        showOpacity:    80,
-        hideOpacity:    250,
-        showTranslate:  120,
-        hideTranslate:  250,
-        translateY:     22,
-        iconPulse1:     80,
-        iconPulse2:     180,
-        iconPulseScale: 1.22,
-        briPulseScale:  1.18,
-        colorFast:      150,
-        colorMid:       200,
-        micScale:       150,
-        micScaleDown:   0.92
-    })
-
-    readonly property var opacities: ({
-        sliderTrack:  0.80,
-        volGlowMax:   0.05,
-        briGlowMax:   0.06,
-        labelText:    0.7,
-        valueText:    0.85,
-        micMuteBg:    0.15,
-        micHoverBg:   0.06,
+        windowW:      460,
+        windowH:      110,
+        toastRoom:    64,     // above the pill for a toast while the OSD is up
+        bottomMargin: 40,
+        pillH:        56,
+        padH:         8,
+        gap:          12,
+        badge:        40,     // icon badge and side button
+        iconSize:     20,
+        trackW:       200,
+        trackH:       6,
+        trackHActive: 10,
+        thumb:        16,
+        thumbActive:  18,
+        thumbDot:     6,
+        valueW:       40
     })
 
     readonly property var icons: ({
@@ -84,6 +41,7 @@ QtObject {
         volMute: "󰝟",
         bri:     [{ threshold: 75, icon: "󰃠" }, { threshold: 40, icon: "󰃟" }, { threshold: 10, icon: "󰃞" }, { threshold: 0, icon: "󰃝" }],
         mic:     { on: "󰍬", muted: "󰍭" },
+        hp:      "",
         night:   ["󰖨", "󰆉", "󰖔"]
     })
 
