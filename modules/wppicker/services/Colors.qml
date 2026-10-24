@@ -4,7 +4,8 @@ import "../utils"
 
 // Colors — matugen source-colour candidates for the picked wallpaper, from
 // wp-source-colors.sh. It writes JSON to a tmp file that a FileView reads (avoids
-// stdout.onReadyRead).
+// stdout.onReadyRead); the FileView gets its path only after a successful run, so
+// it never tries to read a file that isn't there yet.
 
 Item {
     id: root
@@ -21,14 +22,23 @@ Item {
     Process {
         id:      colorProc
         running: false
-        onExited: colorsFile.reload()
+        onExited: function(code) {
+            if (code !== 0) {
+                root.loadingColors = false
+                root.sources  = root.placeholderSources
+                root.palettes = []
+                return
+            }
+            colorsFile.path = Config.colorsTmpFile
+            colorsFile.reload()
+        }
     }
 
     Process { id: cacheProc; running: false }
 
     FileView {
         id:           colorsFile
-        path:         Config.colorsTmpFile
+        path:         ""
         preload:      false
         watchChanges: false
         onTextChanged: {

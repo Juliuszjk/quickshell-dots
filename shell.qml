@@ -22,7 +22,7 @@ ShellRoot {
         active: false
         source: "modules/wppicker/Picker.qml"
         onLoaded: {
-            item.closed.connect(() => { wpPickerLoader.active = false })
+            item.dismissed.connect(() => { wpPickerLoader.active = false })
         }
     }
 

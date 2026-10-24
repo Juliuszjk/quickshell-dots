@@ -14,7 +14,7 @@ ColumnLayout {
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property string cacheColorsFile: Quickshell.env("HOME") + "/.cache/quickshell/wppicker-colors.json"
-    readonly property string colorsTmpFile:   "/tmp/wppicker-colors.json"
+    readonly property string colorsTmpFile:   (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/wppicker-colors.json"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property var  previewColors:    []

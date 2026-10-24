@@ -86,6 +86,17 @@ Singleton {
         function onValuesChanged() { hyCache.scheduleRebuild() }
     }
 
+    // A window's workspace arrives after the window itself (at startup and on
+    // reload all of them start empty) and changes when it's moved
+    Instantiator {
+        model: Hyprland.toplevels
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onWorkspaceChanged() { hyCache.scheduleRebuild() }
+        }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(ev) {
@@ -95,7 +106,6 @@ Singleton {
                 hyCache.scheduleRebuild()
                 break
             case "closewindow":
-            case "movewindowv2":
                 hyCache.scheduleRebuild()
                 break
             }

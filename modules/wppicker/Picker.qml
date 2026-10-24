@@ -35,10 +35,11 @@ PanelWindow {
     property string pendingPath:       ""
     property int    selectedColorIndex: 0
 
-    signal closed()
+    // Not `closed`: that name is taken by the window's own signal
+    signal dismissed()
 
     function dismiss() {
-        closed()
+        dismissed()
     }
 
     function resetMouseTracking() {
