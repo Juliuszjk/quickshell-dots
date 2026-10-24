@@ -7,7 +7,8 @@ import Quickshell.Io
 // `apollo monitor` prints one JSON line with the whole status on every change:
 // mode (idle, listening, thinking, speaking), the words heard so far, Whisper's
 // transcript, the reply and the current voice level. When the daemon is not
-// running the command exits and is retried every few seconds.
+// running the command exits and is retried every few seconds; when Apollo isn't
+// installed it isn't retried at all.
 
 Singleton {
     id: root
@@ -34,7 +35,10 @@ Singleton {
 
     Process {
         id: monitor
-        command: [root.command, "monitor"]
+        // pdeathsig: the monitor only writes on a change, so it would never notice
+        // the shell is gone and would outlive every restart
+        command: ["sh", "-c", "[ -x \"$1\" ] || exit 127; exec setpriv --pdeathsig TERM \"$1\" monitor",
+                  "apollo", root.command]
         running: true
         stdout: SplitParser {
             onRead: (line) => {
@@ -48,10 +52,10 @@ Singleton {
                 } catch (e) {}
             }
         }
-        onExited: {
+        onExited: code => {
             root.mode = "idle"
             root.level = 0
-            retry.restart()
+            if (code !== 127) retry.restart()
         }
     }
 
