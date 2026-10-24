@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
-import "../../../../components" as Lib
-import "../../../../theme.js" as Theme
+import "../../../components" as Lib
+import "../../../theme.js" as Theme
 
 // Power menu grid — unfolds in the Dashboard's user tile from its power button
 // (the uptime is already on the tile, so the menu has only the actions).

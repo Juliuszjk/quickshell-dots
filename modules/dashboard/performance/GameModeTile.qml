@@ -3,12 +3,12 @@ import QtQuick.Layouts
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // GameModeTile — game mode switch (Svc.GameMode: no animations, blur or gaps)
 // under the battery tank. The whole tile toggles it.
 
-Tiles.Tile {
+Shared.Tile {
     id: root
 
     implicitWidth:  150

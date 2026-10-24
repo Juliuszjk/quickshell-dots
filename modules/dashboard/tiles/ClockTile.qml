@@ -1,10 +1,11 @@
 import QtQuick
 import "../../../theme.js" as Theme
+import "../shared" as Shared
 
 // ClockTile — vertical clock (hours, dots, minutes) with the date below, after
 // Caelestia's dashboard clock. Ticks only while visible.
 
-Tile {
+Shared.Tile {
     id: root
 
     property date now: new Date()

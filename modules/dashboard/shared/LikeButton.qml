@@ -1,6 +1,6 @@
 import QtQuick
-import "../../../../services" as Svc
-import "../../../../theme.js" as Theme
+import "../../../services" as Svc
+import "../../../theme.js" as Theme
 
 // LikeButton — heart for Spotify's current track (Svc.SpotifyLike, Web API).
 // Filled while the track is in Liked Songs; before the first sign-in a click

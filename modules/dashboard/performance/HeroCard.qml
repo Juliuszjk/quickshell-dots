@@ -2,14 +2,14 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // HeroCard — big CPU / GPU card after Caelestia's: a usage ring with the icon,
 // name and model, the temperature with a bar, and the usage percentage on a
 // scalloped shape that gains lobes as the load grows. usage is 0..1, temperature
 // in °C; NaN shows "…" (no reading yet, or the GPU is asleep).
 
-Tiles.Tile {
+Shared.Tile {
     id: root
 
     required property string icon

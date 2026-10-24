@@ -3,12 +3,12 @@ import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // MemoryCard — RAM usage on an open gauge with used / total below, after
 // Caelestia's memory card (SystemStats).
 
-Tiles.Tile {
+Shared.Tile {
     id: root
 
     readonly property color accent: Theme.accentBlue

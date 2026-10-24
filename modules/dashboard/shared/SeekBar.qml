@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Services.Mpris
-import "../../../../components" as Lib
-import "../../../../services" as Svc
+import "../../../components" as Lib
+import "../../../services" as Svc
 
 // SeekBar — wavy progress line with a position handle, used by the Dashboard's
 // media tile and the Media tab. Dragging it previews the new position and seeks on

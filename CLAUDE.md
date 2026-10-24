@@ -84,8 +84,8 @@ utils/               Singletons: Helpers, Colors (derived from theme.js), Icons 
                      Calendars, Dates, Motion (shared 30 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
                      gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
-components/          Shared UI library: controls/ (Toggle, TrackSlider, PillButton,
-                     ExpressiveButton, ExpressiveSlider, Chip…), containers/Card,
+components/          Shared UI library: controls/ (Toggle, TrackSlider, VerticalSlider,
+                     PillButton, ExpressiveButton, ButtonBase…),
                      effects/ (ClickRipple, Shimmer), widgets/ (Separator, SectionHeader,
                      DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
@@ -95,10 +95,10 @@ modules/
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
                      DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,
                      Weather, Notifications; IPC indices 0–4), tiles/ (Weather, User,
-                     Clock, Calendar, Sliders, Controls, Media), media/ + performance/ +
-                     weather/ + notifications/ (those tabs' parts),
-                     cards/ (MediaCard for the Media tab),
-                     components/ (devices, media, power)
+                     Clock, Calendar, Sliders, Controls, Media, plus their parts
+                     DeviceBatteryList and PowerMenuGrid), media/ + performance/ +
+                     weather/ + notifications/ (those tabs' parts), shared/ (used across
+                     the Dashboard: Tile, SeekBar, PlayButton, LikeButton)
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
                      apps, calc, clipboard (cliphist), emoji, ssh (~/.ssh/config), translate
                      (translate-shell), web search/suggest, weather, windows, processes, power,
@@ -154,7 +154,7 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
   QML properties expose `.r/.g/.b`.
 - Reuse `components/` before building new widgets: Toggle (switch), TrackSlider
   (slider), Separator, SectionHeader (variants page/title/section/label), DayGrid
-  (month grid), PillButton, Card, Chip, ClickRipple, Shimmer, popouts/*. If a pattern
+  (month grid), PillButton, VerticalSlider, ClickRipple, Shimmer, popouts/*. If a pattern
   repeats in two or more modules, extract it into `components/`.
 - Controls are **controlled**: Toggle and TrackSlider never change their own value,
   they emit toggled()/moved(v) and the owner (usually a service) updates the state.
@@ -222,8 +222,8 @@ there with the `noted` MCP tools (`set_task_done`). Decisions the user made:
   before committing. `cycle-night` and `GameMode` were deleted (replaced by the
   NightLight and GameMode services). Other `~/.local/bin` scripts (ScreenShot,
   screenrecording, AirplaneMode…) belong to the Hyprland setup, not this repo.
-- **MediaCard is Spotify-only on purpose**, because other players (Vivaldi) were
-  detected badly. Supporting more players is an open TODO, not a bug.
+- **The Dashboard's media tile (MediaTile) is Spotify-only on purpose**, because other
+  players (Vivaldi) were detected badly. Supporting more players is an open TODO, not a bug.
 - **Fonts:** Inter for text (see *Theming*).
 
 Progress (2026-10-19): phases 0 and 1 are done. Phase 2: Audio, Brightness, Battery
@@ -240,8 +240,8 @@ Phase 3 (split large files): Spotlight `Content.qml` is now layout + selection o
 (query routing in `spotlight/services/Search.qml`, input in `components/SearchField.qml`,
 running a result in `utils/Actions.qml`, prefix parsing in `Commands.parsePrefix`);
 Display settings keep values in `DisplayRoot.qml`, the monitor picker in `MonitorModes.qml`
-and config writing in the HyprConfig service; MediaCard uses `dashboard/components/media/`
-(ArtPalette, SeekBar, PlayButton).
+and config writing in the HyprConfig service; the media tile's parts live in
+`dashboard/shared/` (SeekBar, PlayButton, LikeButton).
 
 Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
 rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
@@ -266,8 +266,8 @@ services (`Network.signalIcon`, `BluetoothService.typeIcon` / `batteryIcon`).
   commit `c7aa7e2`). It was a prebuilt Flutter "now playing" overlay (~23 MB: binary +
   `lib/*.so` + `data/`), built by the user from a project in `~/Documents/now_playing`
   (source since deleted, originally based on someone else's repo). Nothing launched it
-  anymore: MediaCard focuses Spotify instead. If the user wants it back, restore it with
-  `git checkout c7aa7e2 -- modules/now_playing` and wire it to MediaCard's click handler.
+  anymore. If the user wants it back, restore it with
+  `git checkout c7aa7e2 -- modules/now_playing` and wire it to MediaTile's click handler.
 - License: **AGPL-3.0-or-later** (`LICENSE`, same text and wording as the user's Noted
   app; decided 2026-10-19). Much of the layout was adapted from other people's Quickshell
   repos and then reworked with AI, and the sources weren't tracked, so README *Credits*
@@ -349,7 +349,7 @@ on the Feb-2026 `/me/library` endpoints with `uris=spotify:track:…` as a query
 No client secret exists; only `spotifyClientId` in private.json; tokens in
 `$XDG_STATE_HOME/quickshell/spotify-token.json` (0600, outside the repo). Service
 `SpotifyLike` (track id from MPRIS `mpris:trackid`, checks only while the Dashboard is
-open), heart = `dashboard/components/media/LikeButton` in MediaTile and the Media tab.
+open), heart = `dashboard/shared/LikeButton` in MediaTile and the Media tab.
 Spotify dev-mode apps need the owner on Premium.
 
 Notifications tab, chosen design ("N3 without app grouping", mockups part 8): the tab has

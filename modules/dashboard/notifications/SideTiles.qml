@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // SideTiles — the fixed right column of the Notifications tab (mockup N3): the
 // counter, the Do-not-disturb tile and the "Mark all read" / "Clear all" buttons.
@@ -17,7 +17,7 @@ ColumnLayout {
     spacing: 6
 
     // ── COUNTER ───────────────────────────────────────────────────────────────
-    Tiles.Tile {
+    Shared.Tile {
         Layout.fillWidth:       true
         Layout.preferredHeight: counter.implicitHeight + Theme.padCard * 2
         radius: Theme.radiusInner
@@ -47,7 +47,7 @@ ColumnLayout {
     }
 
     // ── DO NOT DISTURB ────────────────────────────────────────────────────────
-    Tiles.Tile {
+    Shared.Tile {
         Layout.fillWidth:       true
         Layout.preferredHeight: dnd.implicitHeight + Theme.padCard * 2
         radius: Theme.radiusInner

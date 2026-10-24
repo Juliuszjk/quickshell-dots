@@ -5,14 +5,14 @@ import Qt5Compat.GraphicalEffects
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../components/media" as MediaUi
+import "../shared" as Shared
 
 // MediaTile — the Dashboard's media column (Spotify, see Svc.Media): round cover,
 // title and artist, seek bar and playback buttons, after Caelestia's dashboard
 // media block. Clicking the cover focuses Spotify, the heart likes the track
 // (SpotifyLike); Space toggles playback while the pointer is over the tile.
 
-Tile {
+Shared.Tile {
     id: root
 
     readonly property var    player:   Svc.Media.spotify
@@ -37,7 +37,7 @@ Tile {
     HoverHandler { id: tileHover }
 
     // Like (Spotify Web API) in the tile's top-right corner, above the cover
-    MediaUi.LikeButton {
+    Shared.LikeButton {
         anchors { top: parent.top; right: parent.right; margins: Theme.padCard }
         size: 34
         z:    1
@@ -119,7 +119,7 @@ Tile {
         }
 
         // ── SEEK ──────────────────────────────────────────────────────────────
-        MediaUi.SeekBar {
+        Shared.SeekBar {
             Layout.fillWidth:       true
             Layout.preferredHeight: 20
             visible:  root.hasPlayer
@@ -140,7 +140,7 @@ Tile {
                 icon: "󰒮"; size: 30; tint: Theme.fgMain
                 onClicked: if (root.player?.canGoPrevious) root.player.previous()
             }
-            MediaUi.PlayButton {
+            Shared.PlayButton {
                 id: playBtn
                 Layout.preferredWidth:  46
                 Layout.preferredHeight: 46

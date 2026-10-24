@@ -1,11 +1,12 @@
 import QtQuick
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../shared" as Shared
 
 // WeatherTile — current conditions from the Weather service: a large glyph, the
 // temperature and the description with the felt temperature.
 
-Tile {
+Shared.Tile {
     id: root
 
     readonly property var current: Svc.Weather.current

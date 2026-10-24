@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell.Services.Mpris
-import "../../../../theme.js" as Theme
+import "../../../theme.js" as Theme
 
-// PlayButton — MediaCard's round play/pause button. The icon flips at once on
+// PlayButton — the media tile's round play/pause button. The icon flips at once on
 // click (optimistic), and real MPRIS updates are ignored for a moment so the
 // icon doesn't flicker back while the player catches up.
 

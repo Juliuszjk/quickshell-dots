@@ -3,13 +3,13 @@ import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../components/widgets"
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // StorageCard — root filesystem usage on an open gauge with used / total next to
 // it, after Caelestia's storage card (SystemStats, df every 30 s). Caelestia's
 // disk picker is left out: this machine has one disk.
 
-Tiles.Tile {
+Shared.Tile {
     id: root
 
     readonly property color accent: Theme.accent

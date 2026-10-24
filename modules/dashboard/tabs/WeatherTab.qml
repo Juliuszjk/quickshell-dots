@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../tiles" as Tiles
+import "../shared" as Shared
 import "../weather" as Weather
 
 // WeatherTab — layout "M1" from the weather mockups: the current conditions in a
@@ -27,7 +27,7 @@ RowLayout {
     }
 
     // ── NOW ───────────────────────────────────────────────────────────────────
-    Tiles.Tile {
+    Shared.Tile {
         Layout.preferredWidth: 300
         Layout.fillHeight:     true
 
@@ -139,7 +139,7 @@ RowLayout {
     }
 
     // ── FORECAST ──────────────────────────────────────────────────────────────
-    Tiles.Tile {
+    Shared.Tile {
         Layout.fillWidth:       true
         Layout.fillHeight:      true
         Layout.preferredHeight: 290

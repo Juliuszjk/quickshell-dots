@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import "../../../../services" as Svc
-import "../../../../theme.js" as Theme
+import "../../../services" as Svc
+import "../../../theme.js" as Theme
 
 // DeviceBatteryList — one row per accessory from Svc.DeviceBattery: icon, name and
 // a small bar per part (Galaxy Buds: L / R / Case); phones get a "Send file" button

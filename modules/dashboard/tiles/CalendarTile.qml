@@ -4,6 +4,7 @@ import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../utils"
 import "../../../components/widgets"
+import "../shared" as Shared
 
 // CalendarTile — month grid with event dots (CalendarService), after Caelestia's
 // dashboard calendar, and the selected day's events below it (the next upcoming
@@ -11,7 +12,7 @@ import "../../../components/widgets"
 // on a day asks for the full calendar menu on that day. Chevrons or the wheel
 // change the month, the title returns to today.
 
-Tile {
+Shared.Tile {
     id: root
 
     property bool   active:       true

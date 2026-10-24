@@ -1,5 +1,4 @@
 module dashboard.tiles
-Tile 1.0 Tile.qml
 WeatherTile 1.0 WeatherTile.qml
 UserTile 1.0 UserTile.qml
 ClockTile 1.0 ClockTile.qml
@@ -7,3 +6,5 @@ CalendarTile 1.0 CalendarTile.qml
 SlidersTile 1.0 SlidersTile.qml
 ControlsTile 1.0 ControlsTile.qml
 MediaTile 1.0 MediaTile.qml
+DeviceBatteryList 1.0 DeviceBatteryList.qml
+PowerMenuGrid 1.0 PowerMenuGrid.qml

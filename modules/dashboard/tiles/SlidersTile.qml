@@ -2,11 +2,12 @@ import QtQuick
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../shared" as Shared
 
 // SlidersTile — brightness and volume as two vertical sliders, in the spot
 // where Caelestia's dashboard shows its resource bars.
 
-Tile {
+Shared.Tile {
     id: root
 
     implicitWidth:  row.implicitWidth + Theme.padCard * 2

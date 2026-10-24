@@ -3,12 +3,12 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../components/power" as Power
+import "../shared" as Shared
 
 // UserTile — profile picture, name, OS and uptime (SystemStats), and the power
 // button that unfolds the power menu (PowerMenuGrid) inside the tile.
 
-Tile {
+Shared.Tile {
     id: root
 
     property bool expanded: false
@@ -152,7 +152,7 @@ Tile {
             active:       true
             asynchronous: true
             sourceComponent: Component {
-                Power.PowerMenuGrid {
+                PowerMenuGrid {
                     onCloseRequested:  root.expanded = false
                     onActionRequested: (act, lbl) => {
                         root.expanded = false

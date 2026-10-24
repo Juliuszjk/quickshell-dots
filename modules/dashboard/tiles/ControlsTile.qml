@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../components/devices" as Devices
 
 // ControlsTile — the Dashboard's row of toggles: Wi-Fi, Bluetooth, power profile
 // and Settings. With one accessory the Bluetooth button rings its battery
@@ -97,7 +96,7 @@ ColumnLayout {
         }
     }
 
-    Devices.DeviceBatteryList {
+    DeviceBatteryList {
         Layout.fillWidth:       true
         Layout.preferredHeight: implicitHeight
         expanded:               root.showDevices

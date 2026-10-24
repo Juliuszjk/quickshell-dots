@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Services.Mpris
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../components/media" as MediaUi
+import "../shared" as Shared
 
 // Details — the Media tab's middle column, after Caelestia's: title, artist and
 // album (with the Spotify heart), the wavy seek bar between the position and the
@@ -40,7 +40,7 @@ ColumnLayout {
             color:          Theme.fgMain
         }
         // Liked Songs only exist for Spotify
-        MediaUi.LikeButton {
+        Shared.LikeButton {
             visible: root.player === Svc.Media.spotify && Svc.SpotifyLike.configured && Svc.SpotifyLike.trackId !== ""
         }
     }
@@ -76,7 +76,7 @@ ColumnLayout {
             font.features:  { "tnum": 1 }
             color:          Theme.fgMuted
         }
-        MediaUi.SeekBar {
+        Shared.SeekBar {
             id: seek
             Layout.fillWidth:       true
             Layout.preferredHeight: 20

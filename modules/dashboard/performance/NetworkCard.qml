@@ -2,13 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../tiles" as Tiles
+import "../shared" as Shared
 
 // NetworkCard — download / upload graph with the current speeds and the totals
 // since the shell started, after Caelestia's network card (SystemStats reads
 // /proc/net/dev while the Performance tab is open).
 
-Tiles.Tile {
+Shared.Tile {
     id: root
 
     readonly property color downColour: Theme.accent
