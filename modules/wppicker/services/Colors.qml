@@ -2,8 +2,9 @@ import QtQuick
 import Quickshell.Io
 import "../utils"
 
-// Fetches matugen source-color candidates via wp-source-colors.sh.
-// Writes JSON to a tmp file; FileView reads it (avoids stdout.onReadyRead).
+// Colors — matugen source-colour candidates for the picked wallpaper, from
+// wp-source-colors.sh. It writes JSON to a tmp file that a FileView reads (avoids
+// stdout.onReadyRead).
 
 Item {
     id: root
@@ -12,6 +13,9 @@ Item {
     // palettes: [{bg, accent, accentBlue, accentRed, fgMain, fgOnAccent}, ...]
     property var  sources:      []
     property var  palettes:     []
+
+    // Neutral swatches while the wallpaper's own colours are unknown (data, not theme)
+    readonly property var placeholderSources: ["#555555", "#666666", "#777777", "#888888"]
     property bool loadingColors: false
 
     Process {
@@ -43,11 +47,11 @@ Item {
                     root.sources  = raw
                     root.palettes = []
                 } else {
-                    root.sources  = ["#555555", "#666666", "#777777", "#888888"]
+                    root.sources  = root.placeholderSources
                     root.palettes = []
                 }
             } catch (_) {
-                root.sources  = ["#555555", "#666666", "#777777", "#888888"]
+                root.sources  = root.placeholderSources
                 root.palettes = []
             }
         }

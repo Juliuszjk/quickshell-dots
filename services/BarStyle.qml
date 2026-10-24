@@ -18,6 +18,11 @@ Singleton {
         { id: "frame",  name: "Frame",  hint: "Thin frame around the screen" }
     ]
 
+    // ── SIZES ─────────────────────────────────────────────────────────────────
+    // Shared by the bar, its merged background and the frame's exclusive zones
+    readonly property int barH:   40   // bar strip height, also its exclusive zone
+    readonly property int frameW: 6    // the "frame" style's border width
+
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property string style:  styles.some(s => s.id === adapter.style) ? adapter.style : "pills"
     readonly property bool   merged: style !== "pills"

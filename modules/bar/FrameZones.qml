@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../../services" as Svc
 
 // FrameZones — invisible strips on every edge that reserve the "frame" bar
 // style's border and the bar (exclusive zones), so windows never sit under them.
@@ -11,8 +12,8 @@ Scope {
     id: root
 
     property bool active:  false
-    property int  frameW:  6
-    property int  barH:    40
+    readonly property int frameW: Svc.BarStyle.frameW
+    readonly property int barH:   Svc.BarStyle.barH
 
     Variants {
         model: root.active ? ["top", "left", "right", "bottom"] : []

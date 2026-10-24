@@ -137,8 +137,9 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
 ## Theming & visual consistency (Material 3 Expressive)
 
 - **Colors come only from `theme.js`** (through `Theme.*`, or `Colors.*` for derived
-  alpha variants). No new hardcoded hex colors. About 40 legacy ones exist, mostly in
-  `modules/calendar/` and `wppicker/`; migrate them when touching those files.
+  alpha variants). No new hardcoded hex colors. The only literal colours left are
+  theme-independent on purpose: black scrims over photos (`Qt.rgba(0, 0, 0, …)`), white
+  text on them, and the wallpaper picker's neutral placeholder swatches.
 - `theme.js` is overwritten by matugen on every wallpaper change. **Never hand-edit
   `theme.js`.** Edit the template instead, kept in the repo at `matugen/quickshell-theme.js`
   (the live copy matugen reads is `~/.config/matugen/templates/quickshell-theme.js`; keep both in sync).

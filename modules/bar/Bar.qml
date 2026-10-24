@@ -15,7 +15,7 @@ PanelWindow {
 
     signal requestSettingsOpen(int tabIndex)
 
-    readonly property int barH: 40
+    readonly property int barH: Svc.BarStyle.barH
 
     anchors { top: true; left: true; right: true }
     // As tall as the screen, so the dropdowns and Apollo's card are drawn in this
@@ -33,7 +33,7 @@ PanelWindow {
     WlrLayershell.layer:         WlrLayer.Top
     // "frame": FrameZones reserves every edge, the bar spans the whole screen
     exclusionMode:               Svc.BarStyle.frame ? ExclusionMode.Ignore : ExclusionMode.Normal
-    WlrLayershell.exclusiveZone: Svc.BarStyle.merged ? win.barH : 38
+    WlrLayershell.exclusiveZone: win.barH
     WlrLayershell.namespace:     "shell-bar"
 
     readonly property int batWarnLow:      Svc.Battery.batWarnLow
@@ -65,7 +65,6 @@ PanelWindow {
     BarBackground {
         anchors.fill: parent
         color:     barPalette.bg
-        barH:      win.barH
         menuLayer: menuLayer
         leftEnd:   barContent.x + workspaces.width + 8
         rightEnd:  barContent.x + rightRow.x - 8
@@ -86,7 +85,7 @@ PanelWindow {
         property Item activeMenu: null
         readonly property bool merged: Svc.BarStyle.merged
         readonly property real edgeY:  win.barH
-        readonly property real inset:  Svc.BarStyle.frame ? 6 : 0
+        readonly property real inset:  Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0
     }
 
     Item {

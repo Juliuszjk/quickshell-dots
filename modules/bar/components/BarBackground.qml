@@ -20,8 +20,8 @@ Shape {
     property Item  menuLayer: null // its visible BarDropdownMenus join the shape
     property color color
 
-    property real barH:   40
-    property real frameW: 6
+    readonly property real barH:   Svc.BarStyle.barH
+    readonly property real frameW: Svc.BarStyle.frameW
 
     readonly property string style: Svc.BarStyle.style
     readonly property real   w: width

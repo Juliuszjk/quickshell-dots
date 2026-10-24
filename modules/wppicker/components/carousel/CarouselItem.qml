@@ -95,7 +95,7 @@ Item {
                 Label {
                     anchors.centerIn: parent
                     text:                del.wallpaperName
-                    color:               "#ffffff"
+                    color:               "white"   // on the black scrim over the photo, in any theme
                     font.family:         Theme.textFont
                     font.pixelSize:      18
                     font.weight:         800

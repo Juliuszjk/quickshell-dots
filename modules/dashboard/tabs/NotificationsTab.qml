@@ -44,23 +44,35 @@ RowLayout {
             model:         Svc.NotificationService.historyModel
             boundsBehavior: Flickable.StopAtBounds
 
-            // New entries slide in, removed ones fade out
-            add:            Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: 200 } }
-            remove:         Transition { NumberAnimation { properties: "opacity"; to: 0; duration: 150 } }
-            displaced:      Transition { NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic } }
-
             delegate: Column {
                 id: row
                 required property var model
                 required property int index
 
-                // A header above the first entry of each day
+                // A header above the first entry of each day. During a remove
+                // transition the index can point past the model, hence the ?.
                 readonly property string day: root.dayLabel(model.timeMs)
                 readonly property bool firstOfDay: index === 0
-                    || root.dayLabel(Svc.NotificationService.historyModel.get(index - 1).timeMs) !== day
+                    || root.dayLabel(Svc.NotificationService.historyModel.get(index - 1)?.timeMs) !== day
 
                 width:   ListView.view.width
                 spacing: 6
+
+                // Motion lives in the delegate, not in ListView transitions: an
+                // interrupted add/displaced transition left cards half transparent
+                // or overlapping (a card's height changes when it gains the day
+                // header). A new entry fades in; the rest glide to the y the view
+                // gives them, which is always the current layout.
+                NumberAnimation on opacity {
+                    running:  Date.now() - row.model.timeMs < 1500
+                    from: 0; to: 1; duration: 200
+                }
+                property bool settled: false
+                Component.onCompleted: Qt.callLater(() => row.settled = true)
+                Behavior on y {
+                    enabled: row.settled
+                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                }
 
                 Text {
                     visible:            row.firstOfDay
