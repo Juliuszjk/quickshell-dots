@@ -19,7 +19,6 @@ Item {
     anchors.fill: parent
 
     SpotlightUtil.Commands { id: commands }
-    SpotlightUtil.Icons    { id: icons; commands: commands }
     SpotlightUtil.Actions  { id: actions; spotlight: root.spotlight; search: search }
 
     Engines.Search {
@@ -176,7 +175,7 @@ Item {
                 id:                     inputField
                 Layout.fillWidth:       true
                 Layout.preferredHeight: 64
-                modeIcon:    icons.forMode(root.activeMode)
+                modeIcon:    commands.iconFor(root.activeMode)
                 modeActive:  root.activeMode !== ""
                 tabCaptures: root.isTransMode
 
