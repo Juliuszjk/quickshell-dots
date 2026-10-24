@@ -9,10 +9,10 @@ import "../../theme.js" as Theme
 import "tabs" as Pages
 
 // Dashboard — drawer that slides down from the top edge of the screen, after
-// Caelestia's dashboard: tabs Dashboard, Media, Performance, Weather and
-// Notifications. Pushing the pointer against the top edge above the bar's centre
+// Caelestia's dashboard: tabs Dashboard, Media, Performance, Weather,
+// Notifications and Tools. Pushing the pointer against the top edge above the bar's centre
 // opens it; it closes when the pointer leaves or on Escape. Also reachable over
-// IPC: `qs ipc call dashboard toggle` / `open <tab index 0–4>` / `close`.
+// IPC: `qs ipc call dashboard toggle` / `open <tab index 0–5>` / `close`.
 
 Scope {
     id: root
@@ -28,13 +28,28 @@ Scope {
         { icon: "󰝚", label: "Media"         },
         { icon: "󰓅", label: "Performance"   },
         { icon: "󰖐", label: "Weather"       },
-        { icon: "󰂚", label: "Notifications" }
+        { icon: "󰂚", label: "Notifications" },
+        { icon: "󱁤", label: "Tools"         }
     ]
     readonly property int tabDash:          0
     readonly property int tabMedia:         1
     readonly property int tabPerformance:   2
     readonly property int tabWeather:       3
     readonly property int tabNotifications: 4
+    readonly property int tabTools:         5
+
+    // Tools that pick from the screen run once the drawer is out of the way
+    property var _afterClose: null
+    function runAfterClose(fn) {
+        root._afterClose = fn
+        root.hide()
+        afterCloseTimer.restart()
+    }
+    Timer {
+        id: afterCloseTimer
+        interval: 320
+        onTriggered: { if (root._afterClose) root._afterClose(); root._afterClose = null }
+    }
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool open:       false
@@ -237,6 +252,18 @@ Scope {
                     sourceComponent: Pages.NotificationsTab {
                         active:    root.open
                         maxHeight: body.tabHeight   // the list scrolls past it
+                    }
+                }
+
+                Loader {
+                    active:  root.open && root.currentTab === root.tabTools
+                    visible: active
+                    Layout.preferredWidth:  body.tabWidth
+                    Layout.preferredHeight: item ? item.implicitHeight : 0
+                    sourceComponent: Pages.ToolsTab {
+                        active:    root.open
+                        maxHeight: body.tabHeight
+                        onAfterClose: fn => root.runAfterClose(fn)
                     }
                 }
             }

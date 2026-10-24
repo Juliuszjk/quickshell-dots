@@ -1,0 +1,9 @@
+module dashboard.tools
+Chip 1.0 Chip.qml
+QuickToggle 1.0 QuickToggle.qml
+CaptureCard 1.0 CaptureCard.qml
+RecentShots 1.0 RecentShots.qml
+RecentRecordings 1.0 RecentRecordings.qml
+KeepAwakeTile 1.0 KeepAwakeTile.qml
+SoundTile 1.0 SoundTile.qml
+RefreshTile 1.0 RefreshTile.qml

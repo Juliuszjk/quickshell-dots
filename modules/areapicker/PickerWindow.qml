@@ -23,6 +23,7 @@ PanelWindow {
     required property string framePath
     property string preset: ""   // action to run as soon as there's a selection
     signal finished()
+    signal recordRequested(string region)   // "record": the region to record, global
 
     visible: false
 
@@ -57,7 +58,7 @@ PanelWindow {
 
     // ── OPEN ──────────────────────────────────────────────────────────────────
     // The window stays loaded between shots, so a shot only swaps the frame in
-    function start(action) {
+    function start(action, startMode) {
         preset = action || ""
         mode = "area"; done = false; hasSel = false; selAnim = false; dragging = false
         hover = -1; cx = -1; cy = -1; wins = []
@@ -67,7 +68,10 @@ PanelWindow {
         frame.source = "file://" + framePath
         clients.running = true
         visible = true
+        if (startMode && startMode !== "area") setMode(startMode)
         dim.opacity = 0; dimIn.restart()
+        // Screen with an action: nothing to pick, act at once
+        if (preset !== "" && hasSel) act(preset)
         toolbar.scale = 0.85; toolbarIn.restart()
     }
     function stop() {
@@ -88,7 +92,8 @@ PanelWindow {
     function setMode(m) {
         mode = m
         hover = -1
-        if (m === "screen") select(0, 0, width, height)
+        // The screen's size: right after the window is shown its own isn't known yet
+        if (m === "screen") select(0, 0, screen ? screen.width : width, screen ? screen.height : height)
         else hasSel = false
     }
     function winAt(x, y) {
@@ -117,7 +122,7 @@ PanelWindow {
     }
 
     // ── ACTION ────────────────────────────────────────────────────────────────
-    readonly property var actions: [
+    readonly property var actions: preset === "record" ? [{ id: "record", label: "Record", icon: "󰑋" }] : [
         { id: "copy", label: "Copy", icon: "󰆏" },
         { id: "save", label: "Save", icon: "󰇚" },
         { id: "edit", label: "Edit", icon: "󰏫" },
@@ -132,15 +137,32 @@ PanelWindow {
     function act(id) {
         if (!hasSel || done || sw < 2 || sh < 2) return
         done = true
+        if (id === "record") {
+            const ox = screen ? screen.x : 0, oy = screen ? screen.y : 0
+            recordRequested(Math.round(sw * k) + "x" + Math.round(sh * k) + "+"
+                            + Math.round((sx + ox) * k) + "+" + Math.round((sy + oy) * k))
+            finished()
+            return
+        }
+        shot.isText = id === "text"
         shot.command = [Quickshell.shellDir + "/scripts/area-shot", id, framePath,
                         Math.round(sx * k), Math.round(sy * k), Math.round(sw * k), Math.round(sh * k)]
         shot.running = true
         thumb.fly()
     }
 
-    // area-shot reports through notifications of its own
+    // area-shot notifies image results itself; the OCR result comes back as a
+    // line for a toast
     Process {
         id: shot
+        property bool isText: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!shot.isText) return
+                const line = text.trim().split("\n").pop() || "err Something went wrong"
+                Svc.Toasts.show("󱄺", "Text", line.slice(line.indexOf(" ") + 1), line.startsWith("ok "), 2500)
+            }
+        }
         onExited: win.shotDone = true
     }
 
@@ -323,7 +345,9 @@ PanelWindow {
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: Theme.accent }
                 Text { text: "Frozen"; font.family: Theme.textFont; font.pixelSize: 12; font.weight: 700; color: Theme.fgMain }
                 Text {
-                    text: win.preset === "text" ? "Select the text · Esc cancels" : "Esc cancels · Enter copies"
+                    text: win.preset === "text"   ? "Select the text · Esc cancels"
+                        : win.preset === "record" ? "Select what to record · Esc cancels"
+                        :                           "Esc cancels · Enter copies"
                     font.family: Theme.textFont; font.pixelSize: 12; color: Theme.fgMuted
                 }
             }
@@ -429,8 +453,9 @@ PanelWindow {
             const w = win.sw * s, h = win.sh * s
             flashAnim.restart()
             x = win.sx; y = win.sy; width = win.sw; height = win.sh
-            flyAnim.toX = win.width - w - 24
-            flyAnim.toY = win.height - h - 24
+            // The screen's size: on an instant shot the window's isn't known yet
+            flyAnim.toX = (win.screen ? win.screen.width : win.width) - w - 24
+            flyAnim.toY = (win.screen ? win.screen.height : win.height) - h - 24
             flyAnim.toW = w
             flyAnim.toH = h
             flyAnim.start()
@@ -475,7 +500,7 @@ PanelWindow {
     Item {
         focus: true
         Keys.onEscapePressed: if (!win.done) win.finished()
-        Keys.onReturnPressed: win.act("copy")
-        Keys.onEnterPressed:  win.act("copy")
+        Keys.onReturnPressed: win.act(win.preset || "copy")
+        Keys.onEnterPressed:  win.act(win.preset || "copy")
     }
 }

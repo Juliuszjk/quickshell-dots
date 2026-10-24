@@ -79,7 +79,10 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      SpotifyLike (heart via scripts/spotify-like),
                      DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
                      scripts/buds-battery, phones over KDE Connect; only while `running`),
-                     Tailscale (read-only: state via `tailscale debug watch-ipn`, own
+                     ScreenRecorder (scripts/screen-record, gpu-screen-recorder; state =
+                     a runtime file it watches), KeepAwake (systemd-inhibit, honoured by
+                     hypridle), Laptop (battery care / Fn lock via `sudo tee` on ideapad
+                     sysfs, touchpad), Tailscale (read-only: state via `tailscale debug watch-ipn`, own
                      devices online on demand), TrayPins (tray
                      icons pinned to the bar, persisted in the state dir),
                      Toasts (state-change pills under the OSD: Caps/Num Lock via the
@@ -103,10 +106,10 @@ modules/
   dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
                      window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
                      DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,
-                     Weather, Notifications; IPC indices 0–4), tiles/ (Weather, User,
+                     Weather, Notifications, Tools; IPC indices 0–5), tiles/ (Weather, User,
                      Clock, Calendar, Sliders, Controls, Media, plus their parts
                      DeviceBatteryList and PowerMenuGrid), media/ + performance/ +
-                     weather/ + notifications/ (those tabs' parts), shared/ (used across
+                     weather/ + notifications/ + tools/ (those tabs' parts), shared/ (used across
                      the Dashboard: Tile, SeekBar, PlayButton, LikeButton)
   spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
                      apps, calc, clipboard (cliphist), emoji, ssh (~/.ssh/config), translate
@@ -125,7 +128,8 @@ modules/
                      [copy|save|edit|text]`): grim freezes the monitor (PPM, ~35 ms), the window stays loaded
                      between shots; the selection is cut
                      from that frame by scripts/area-shot (clipboard, ~/Pictures/Screenshots,
-                     Satty, tesseract) and notifies the result
+                     Satty, tesseract) and notifies the result; action "record" hands the
+                     region to ScreenRecorder (`quickshell:recordToggle`)
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
 assets/              Icons, emoji data, profile picture
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
@@ -133,7 +137,8 @@ scripts/             Helper scripts used by the shell and keybinds: volume, brig
                      qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
                      to GalaxyBudsClient's CLI while that app holds the channel),
                      platform-profile-watch (poll()s the ACPI profile for Fn+Q), area-shot
-                     (the area picker's actions), ocr-grab (opens the picker in text mode). They
+                     (the area picker's actions), ocr-grab (opens the picker in text mode),
+                     screen-record (start <screen:OUT|region:WxH+X+Y> <desktop> <mic> | stop). They
                      find the repo through `SHELL_DIR` (resolved via `readlink -f`, so it
                      works through the symlinks)
 setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces

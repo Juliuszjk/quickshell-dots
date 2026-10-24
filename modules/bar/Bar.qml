@@ -126,6 +126,8 @@ PanelWindow {
             anchors.right:          parent.right
             anchors.verticalCenter: parent.verticalCenter
 
+            RecordingPill {}
+
             Updates {}
 
             Tray {

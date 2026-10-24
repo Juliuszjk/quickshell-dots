@@ -1,13 +1,14 @@
 #!/bin/bash
-# picker — pick a colour from the screen (hyprpicker) and copy it. Used by the
-# Spotlight tools ("color", /x).
-SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-iDIR="$SHELL_DIR/assets/icons/notifications"
+# picker — pick a colour from the screen (hyprpicker) and copy it; the
+# notification shows the colour itself. Used by the Spotlight tools ("color",
+# /x) and Dashboard → Tools.
 sleep 0.3
 
 COLOR=$(hyprpicker -a)
 
 if [ -n "$COLOR" ]; then
     echo -n "$COLOR" | wl-copy
-    notify-send -u low -i "$iDIR/eyedropper.png" "Color Picked" "$COLOR"
+    swatch="${XDG_RUNTIME_DIR:-/tmp}/qs-colour-${COLOR#\#}.png"
+    magick -size 96x96 "xc:$COLOR" "$swatch" 2>/dev/null
+    notify-send -a "Colour" -u low -i "$swatch" -h "string:image-path:$swatch" "Colour copied" "$COLOR"
 fi

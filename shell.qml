@@ -85,6 +85,13 @@ ShellRoot {
         onPressed: Svc.FocusMode.toggle()
     }
 
+    // Starts an area recording (picked in the area picker) or stops the running one
+    GlobalShortcut {
+        name: "recordToggle"
+        description: "Start / stop a screen recording"
+        onPressed: Svc.ScreenRecorder.recording ? Svc.ScreenRecorder.stop() : areaPicker.open("record", "area")
+    }
+
     GlobalShortcut {
         name: "areaPicker"
         description: "Screenshot / OCR area picker"

@@ -5,7 +5,8 @@ import Quickshell.Io
 
 // Toasts — short state-change messages under the OSD: Caps / Num Lock, the
 // charger, the power profile, Bluetooth audio devices, Game Mode, Night Light,
-// Tailscale and USB drives. They aren't notifications: no history, and a new
+// Tailscale, USB drives, battery care, Fn lock, the touchpad, airplane mode,
+// the microphone and the headset's music / call mode. They aren't notifications: no history, and a new
 // one replaces the shown one. The OSD window draws `current` (null while nothing is shown).
 // Caps / Num Lock come from Hyprland binds (`quickshell:lockKeys`, see shell.qml),
 // USB drives from one long-running `udevadm monitor`.
@@ -100,6 +101,77 @@ Singleton {
     readonly property bool tailnet: Tailscale.running
     onTailnetChanged: if (armed && Tailscale.available)
         show(Tailscale.icon, "Tailscale", tailnet ? "Connected" : "Disconnected", tailnet)
+
+    // ── LAPTOP (battery care, Fn lock, touchpad) ──────────────────────────────
+    readonly property bool care: Laptop.batteryCare
+    onCareChanged: if (armed && Laptop.hasAcpi)
+        show("󱈏", "Battery care", care ? "Charging stops at ~80%" : "Charges to 100%", care)
+    readonly property bool fnLock: Laptop.fnLock
+    onFnLockChanged: if (armed && Laptop.hasAcpi)
+        show("󰌌", "Fn lock", fnLock ? "On" : "Off", fnLock, durationKeys)
+    readonly property bool touchpad: Laptop.touchpad
+    onTouchpadChanged: if (armed)
+        show("󰝁", "Touchpad", touchpad ? "On" : "Off", touchpad)
+
+    // ── AIRPLANE MODE ─────────────────────────────────────────────────────────
+    // rfkill's event stream: the first lines are the current state, then changes;
+    // airplane = every Wi-Fi radio soft-blocked (what the AirplaneMode key does)
+    property var _wlan: ({})
+    property bool _airplane: false
+    Process {
+        id: rfkill
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "rfkill", "event"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => {
+                const m = line.match(/idx (\d+) type (\d+) op (\d+) soft (\d+)/)
+                if (!m || m[2] !== "1") return
+                const w = root._wlan
+                if (m[3] === "1") delete w[m[1]]; else w[m[1]] = m[4] === "1"
+                root._wlan = w
+                const ids = Object.keys(w)
+                const air = ids.length > 0 && ids.every(k => w[k])
+                if (air !== root._airplane) {
+                    root._airplane = air
+                    if (root.armed) root.show(air ? "󰀝" : "󰀞", "Airplane mode", air ? "On" : "Off", air)
+                }
+            }
+        }
+        onExited: rfkillRestart.start()
+    }
+    Timer { id: rfkillRestart; interval: 5000; onTriggered: rfkill.running = true }
+
+    // ── MICROPHONE ────────────────────────────────────────────────────────────
+    // Muting (key, Tools, Settings) and the mic keys' volume steps
+    readonly property bool micMuted: Audio.micMuted
+    function micToast() {
+        show(micMuted ? "󰍭" : "󰍬", "Microphone", micMuted ? "Muted" : Audio.volumeOf(Audio.source) + "%",
+             !micMuted, durationKeys)
+    }
+    onMicMutedChanged: if (armed) micToast()
+    Connections {
+        target: Audio
+        function onMicStepped() { if (root.armed) root.micToast() }
+    }
+
+    // ── HEADSET MODE ──────────────────────────────────────────────────────────
+    // A Bluetooth sink's profile: A2DP for music, HFP/HSP for calls with its mic
+    readonly property string headsetProfile: {
+        const n = Audio.sink
+        return n && String(n.name).startsWith("bluez_") ? (n.properties["api.bluez5.profile"] ?? "") : ""
+    }
+    // Switching drops the headset's sink for a moment, so the profile is compared
+    // with the last one seen, not with that empty gap
+    property string _lastProfile: ""
+    onHeadsetProfileChanged: {
+        const p = headsetProfile, was = _lastProfile
+        if (p === "") return
+        _lastProfile = p
+        if (!armed || was === "" || p.startsWith("a2dp") === was.startsWith("a2dp")) return
+        const codec = String(Audio.sink.properties["api.bluez5.codec"] ?? "").toUpperCase()
+        if (p.startsWith("a2dp")) show("󰋋", "Music mode", codec ? "High fidelity · " + codec : "High fidelity", true, durationBt)
+        else                      show("󰋋", "Call mode", "Headset microphone on", true, durationBt)
+    }
 
     // ── CAPS / NUM LOCK ───────────────────────────────────────────────────────
     // A non-consuming Hyprland bind on each key calls checkLockKeys(). Hyprland

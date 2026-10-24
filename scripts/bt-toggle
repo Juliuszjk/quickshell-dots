@@ -1,11 +1,10 @@
 #!/bin/bash
 # bt-toggle — switch the Bluetooth headset between A2DP (music) and HFP/HSP
-# (call mode with microphone). Used by Settings → Audio.
+# (call mode with microphone). Used by Settings → Audio and Dashboard → Tools;
+# the shell toasts the new mode, errors still come as notifications.
 TAG="-h string:x-canonical-private-synchronous:bt-notify"
 SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 iDIR="$SHELL_DIR/assets/icons/notifications"
-ICON_MUSIC="$iDIR/music"
-ICON_TALK="$iDIR/music"
 ICON_ERR="$iDIR/error"
 
 # Full "pactl list cards" block of one card (grep -A 50 cut off the profile list)
@@ -25,11 +24,11 @@ CURRENT_PROFILE=$(card_info "$TARGET_CARD" | grep "Active Profile" | head -n 1 |
 
 if [[ "$CURRENT_PROFILE" == *"a2dp"* ]]; then
     if pactl set-card-profile "$TARGET_CARD" headset-head-unit 2>/dev/null; then
-        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (mSBC)"
+        :  # the shell toasts the mode change
     elif pactl set-card-profile "$TARGET_CARD" headset-head-unit-cvsd 2>/dev/null; then
-        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (CVSD)"
+        :  # the shell toasts the mode change
     elif pactl set-card-profile "$TARGET_CARD" handsfree-head-unit 2>/dev/null; then
-        notify-send $TAG -u normal -i "$ICON_TALK" "Call Mode" "Microphone ACTIVE (HFP)"
+        :  # the shell toasts the mode change
     else
         notify-send $TAG -u critical -i "$ICON_ERR" "Bluetooth Error" "Failed to enable microphone"
     fi
@@ -43,9 +42,7 @@ else
         sleep 3
     fi
     if pactl set-card-profile "$TARGET_CARD" a2dp-sink 2>/dev/null; then
-        CODEC=$(card_info "$TARGET_CARD" | grep "Active Profile" | head -n 1 | grep -o 'codec [^)]*' | cut -d ' ' -f 2)
-        [ -z "$CODEC" ] && CODEC="Default"
-        notify-send $TAG -u low -i "$ICON_MUSIC" "Music Mode" "High Fidelity ($CODEC)"
+        :  # the shell toasts the mode change
     else
         notify-send $TAG -u critical -i "$ICON_ERR" "Bluetooth Error" "Failed to switch to A2DP"
     fi

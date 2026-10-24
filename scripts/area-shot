@@ -1,9 +1,10 @@
 #!/bin/bash
 # area-shot — cut a region out of the area picker's frozen frame and act on it.
 # Usage: area-shot <copy|save|edit|text> <frame.png> <x> <y> <w> <h>   (pixels)
-# Each action ends with a notification carrying the shot (copy: Save / Edit,
-# save: Edit / Delete; text: the start of what was read). Notifications with
-# actions wait in the background, so the script itself returns right away.
+# Image actions end with a notification carrying the shot (copy: Save / Edit,
+# save: Edit / Delete); notifications with actions wait in the background, so
+# the script itself returns right away. "text" prints one line instead,
+# "ok <detail>" or "err <detail>", which the picker shows as a toast.
 
 set -uo pipefail
 
@@ -69,11 +70,10 @@ case "$action" in
               | tesseract stdin stdout -l eng+pol --psm 6 2>/dev/null \
               | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
         if [[ -z "${txt//[[:space:]]/}" ]]; then
-            notify-send -a "Text" -u low "No text found" "Nothing readable in the selection" >/dev/null 2>&1
+            echo "err No text found"
         else
             printf '%s' "$txt" | wl-copy >/dev/null 2>&1
-            preview=$(printf '%s' "$txt" | tr '\n' ' ' | cut -c1-120)
-            notify-send -a "Text" "Text copied · ${#txt} characters" "$preview" >/dev/null 2>&1
+            echo "ok Copied · ${#txt} characters"
         fi
         rm -f "$crop"
         ;;

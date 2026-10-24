@@ -17,6 +17,7 @@ Singleton {
     readonly property string cacheDir:  Quickshell.env("HOME") + "/.cache/quickshell"
 
     signal stepped()
+    signal micStepped()   // the mic key (mute / mic volume), shown as a toast
 
     // ── NODES ─────────────────────────────────────────────────────────────────
     readonly property PwNode sink:   Pipewire.defaultAudioSink
@@ -81,12 +82,14 @@ Singleton {
         preload:      true
         printErrors:  false
         onFileChanged: reload()
+        signal stepped()
         onLoaded: {
-            if (ready) root.stepped()
+            if (ready) stepped()
             ready = true
         }
     }
 
-    StepWatcher { path: root.cacheDir + "/volume" }
-    StepWatcher { path: root.cacheDir + "/mic" }
+    StepWatcher { path: root.cacheDir + "/volume"; onStepped: root.stepped() }
+    // The mic key shows a toast (Toasts), not the OSD
+    StepWatcher { path: root.cacheDir + "/mic"; onStepped: root.micStepped() }
 }

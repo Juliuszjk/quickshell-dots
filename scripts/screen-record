@@ -1,0 +1,75 @@
+#!/bin/bash
+# screen-record — screen recording with gpu-screen-recorder, driven by the shell
+# (ScreenRecorder service, Dashboard → Tools, the bar's recording dot).
+# Usage: screen-record start <screen:OUTPUT|region:WxH+X+Y> <desktop 0|1> <mic 0|1>
+#        screen-record stop
+# While it records, $XDG_RUNTIME_DIR/qs-recording holds "<start epoch>\t<file>",
+# which the shell watches. Stopping notifies with Play / Cut / Delete.
+
+set -uo pipefail
+
+readonly DIR="$HOME/Videos/Screen Recordings"
+readonly STATE="${XDG_RUNTIME_DIR:-/tmp}/qs-recording"
+readonly THUMBS="$HOME/.cache/quickshell/rec-thumbs"
+readonly APP="Screen recording"
+
+start() {
+    local target=$1 desktop=${2:-1} mic=${3:-0}
+    [[ -f "$STATE" ]] && exit 0
+    command -v gpu-screen-recorder >/dev/null || { notify-send -a "$APP" -u low "$APP" "gpu-screen-recorder isn't installed"; exit 1; }
+    mkdir -p "$DIR"
+    local file="$DIR/screenrecording-$(date '+%Y-%m-%d_%H-%M-%S').mp4"
+
+    local where=()
+    case "$target" in
+        screen:*) where=(-w "${target#screen:}") ;;
+        region:*) where=(-w region -region "${target#region:}") ;;
+        *) exit 1 ;;
+    esac
+    local audio=()
+    if [[ $desktop == 1 && $mic == 1 ]]; then audio=(-a "default_output|default_input")
+    elif [[ $desktop == 1 ]];             then audio=(-a default_output)
+    elif [[ $mic == 1 ]];                 then audio=(-a default_input)
+    fi
+
+    setsid -f gpu-screen-recorder "${where[@]}" -c mp4 -f 60 -fm cfr -cr limited -k h264 -q high \
+        "${audio[@]}" -ac aac -o "$file" >/dev/null 2>&1
+    printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
+}
+
+on_answer() {
+    local file=$1
+    case "$2" in
+        play) setsid -f mpv "$file" >/dev/null 2>&1 ;;
+        cut)  setsid -f mpv --script-opts=cut-edit=yes "$file" >/dev/null 2>&1 ;;
+        del)  rm -f "$file" ;;
+    esac
+}
+
+stop() {
+    [[ -f "$STATE" ]] || exit 0
+    local file
+    file=$(cut -f2 "$STATE")
+    pkill -SIGINT -f '^gpu-screen-recorder' 2>/dev/null
+    # The file is complete once the recorder has exited
+    for _ in $(seq 50); do pgrep -f '^gpu-screen-recorder' >/dev/null || break; sleep 0.1; done
+    rm -f "$STATE"
+
+    if [[ ! -s "$file" ]]; then
+        notify-send -a "$APP" -u low "Recording not saved" "Something went wrong" >/dev/null 2>&1
+        exit 1
+    fi
+    mkdir -p "$THUMBS"
+    local thumb="$THUMBS/$(basename "$file" .mp4).png"
+    ffmpegthumbnailer -i "$file" -o "$thumb" -s 320 -t 10% >/dev/null 2>&1
+    ( resp=$(notify-send -w -a "$APP" -i "$thumb" -h "string:image-path:$thumb" \
+                 -A play=Play -A cut=Cut -A del=Delete "Recording saved" "$(basename "$file")") \
+        && on_answer "$file" "$resp" ) >/dev/null 2>&1 &
+    disown
+}
+
+case "${1:-}" in
+    start) shift; start "$@" ;;
+    stop)  stop ;;
+    *)     echo "usage: screen-record start <target> <desktop> <mic> | stop" >&2; exit 1 ;;
+esac
