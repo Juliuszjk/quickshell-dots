@@ -25,7 +25,10 @@ Item {
     height: 34
     width:  clockRow.implicitWidth + 30
 
-    scale: clockArea.pressed ? 0.98 : (clockArea.containsMouse ? 1.02 : 1.0)
+    // While the dropdown is shown it owns the pill's shape, so the pill stays put
+    readonly property bool hoverFx: clockArea.containsMouse && !styleMenu.isVisible
+
+    scale: clockArea.pressed ? 0.98 : (clockContainer.hoverFx ? 1.02 : 1.0)
     y:     clockArea.pressed ? 1 : 0
     Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack;  easing.overshoot: 1.05 } }
     Behavior on y     { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -52,7 +55,7 @@ Item {
             anchors.fill: parent
             radius:  17
             color:   Theme.fgMain
-            opacity: clockArea.pressed ? 0.18 : (clockArea.containsMouse ? 0.12 : 0.0)
+            opacity: styleMenu.isVisible ? 0.0 : clockArea.pressed ? 0.18 : (clockArea.containsMouse ? 0.12 : 0.0)
             Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
     }
