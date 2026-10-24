@@ -184,6 +184,13 @@ Singleton {
         root._release(id, false)
     }
 
+    function dismissAllPopups() {
+        const ids = []
+        for (let i = 0; i < popupModel.count; i++) ids.push(popupModel.get(i).notifId)
+        popupModel.clear()
+        for (const id of ids) root._release(id, false)
+    }
+
     function markRead(id) {
         const idx = findInModel(historyModel, "notifId", id)
         if (idx >= 0) historyModel.setProperty(idx, "read", true)

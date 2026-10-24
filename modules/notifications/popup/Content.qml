@@ -1,75 +1,68 @@
 import QtQuick
 import ".."
-import "../../../services" as Svc
 
-// Content — popup stack list bound to NotificationService.popupModel.
+// Content — the pills-style popup stack: the newest three cards in a column,
+// older ones tucked behind the third as a deck (their countdown waits). Cards
+// position themselves from `slots`, which this recomputes when the feed or a
+// card's height changes.
 
 Item {
     id: root
 
-    required property int popupWidth
-    readonly property alias count: popupList.count
+    property bool active: true
 
-    implicitWidth:  popupWidth
-    // Follows the content, including a popup that is still rolling up after it was
-    // removed, so the window (and its blur) shrinks with it
-    implicitHeight: popupList.contentHeight > 0 ? popupList.contentHeight + 16 : 0
+    readonly property int cardW:    340
+    readonly property int edgeGap:  10    // from the screen edge
+    readonly property int gap:      8
+    readonly property int maxShown: 3
+    readonly property int deckStep: 9     // how far each deck card peeks out
+    readonly property int topPad:   8     // room above the first card for the critical glow
 
-    ListView {
-        id:        popupList
-        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 8 }
+    readonly property alias feed: feed
+    property var  heights:  ({})
+    property var  slots:    ({})
+    property real contentH: 0
 
-        height:                  contentHeight
-        model:                   Svc.NotificationService.popupModel
-        spacing:                 6
-        verticalLayoutDirection: ListView.TopToBottom
-        interactive:             false
-        clip:                    false
-        reuseItems:              false
+    implicitWidth: cardW + edgeGap + 30   // room for the unroll's overshoot
 
-        delegate: PopupNotification {
-            id: popup
-            width: popupList.width
+    PopupFeed {
+        id: feed
+        active: root.active
+        onLiveChanged: root.relayout()
+    }
 
-            notifId:         model.notifId
-            snapApp:         model.app
-            snapSummary:     model.summary
-            snapBody:        model.body
-            snapUrgency:     model.urgency
-            snapImage:       model.image
-            snapActionsJson: model.actions
+    function setHeight(uid, h) {
+        if (root.heights[uid] === h) return
+        root.heights[uid] = h
+        root.relayout()
+    }
 
-            // The last one rolls up and fades out (the delegate stays until then);
-            // the others just fade, see `remove`
-            ListView.onRemove: if (Svc.NotificationService.popupModel.count === 0) rollUp.start()
-            SequentialAnimation {
-                id: rollUp
-                PropertyAction { target: popup; property: "ListView.delayRemove"; value: true }
-                PropertyAction { target: popup; property: "clip"; value: true }
-                ParallelAnimation {
-                    NumberAnimation { target: popup; property: "height";  to: 0; duration: 160; easing.type: Easing.InOutCubic }
-                    NumberAnimation { target: popup; property: "opacity"; to: 0; duration: 130; easing.type: Easing.InCubic }
-                }
-                PropertyAction { target: popup; property: "ListView.delayRemove"; value: false }
+    function finish(uid) {
+        delete root.heights[uid]
+        feed.finish(uid)
+    }
+
+    function relayout() {
+        const live = feed.live, s = {}
+        let y = root.topPad, bottom = 0
+        for (let i = 0; i < live.length; i++) {
+            const u = live[i], h = root.heights[u] ?? 72
+            if (i < root.maxShown) {
+                s[u] = { y: y, h: h, dep: 0, idx: i }
+                bottom = y + h
+                y += h + root.gap
+            } else {
+                const top = s[live[root.maxShown - 1]], dep = Math.min(i - root.maxShown + 1, 3)
+                s[u] = { y: top.y + dep * root.deckStep, h: top.h, dep: dep, idx: i }
+                bottom = Math.max(bottom, top.y + top.h + Math.min(dep, 2) * root.deckStep)
             }
         }
+        root.slots = s
+        root.contentH = bottom
+    }
 
-        add: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
-        }
-
-        remove: Transition {
-            enabled: Svc.NotificationService.popupModel.count > 0
-            NumberAnimation { property: "opacity"; to: 0; duration: 200; easing.type: Easing.InCubic }
-        }
-
-        removeDisplaced: Transition {
-            NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic }
-        }
-
-        addDisplaced: Transition {
-            NumberAnimation { properties: "y";       duration: 200; easing.type: Easing.OutCubic }
-            NumberAnimation { property:   "opacity"; to: 1;         duration: 100 }
-        }
+    Repeater {
+        model: feed.cards
+        delegate: PopupNotification { stack: root }
     }
 }

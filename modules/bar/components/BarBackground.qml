@@ -17,6 +17,8 @@ Shape {
     property real  titleL:   0     // the title tab's body; hidden while titleR <= titleL
     property real  titleR:   0
     property real  titleB:   0     // its bottom (Apollo's card grows it); at least barH
+    property real  panelX:   0     // NotificationPanel under the right block: its left edge
+    property real  panelH:   0     // and height; at panelX <= rightEnd it spans the block
     property Item  menuLayer: null // its visible BarDropdownMenus join the shape
     property color color
 
@@ -45,10 +47,21 @@ Shape {
         d += liquid ? ` L ${3 * R} ${H} C 12 ${H} 0 ${H + 22} 0 ${H + 75} Z`
                     : ` L ${R} ${H}` + arc(R, 0, 0, H + R) + " Z"
 
+        // The right block grows down by the notification panel: the screen-side
+        // corner (or liquid tail) moves to the panel's bottom, and a panel narrower
+        // than the block joins it through an inverted corner. Radii shrink with a
+        // short panel, so it grows out of the plain block.
+        const P = Math.max(0, panelH), Hb = H + P, px = panelX, flush = px <= f + 0.5
+        const k = Math.min(R, P * 0.6), ve = Math.min(v, P * 0.4)
         d += ` M ${f - c} 0 L ${w} 0`
-        d += liquid ? ` L ${w} ${H + 75} C ${w} ${H + 22} ${w - 12} ${H} ${w - 3 * R} ${H}`
-                    : ` L ${w} ${H + R}` + arc(R, 0, w - R, H)
-        d += ` L ${f + v} ${H}` + arc(v, 1, f, H - v) + ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
+        d += liquid ? ` L ${w} ${Hb + 75} C ${w} ${Hb + 22} ${w - 12} ${Hb} ${w - 3 * R} ${Hb}`
+                    : ` L ${w} ${Hb + R}` + arc(R, 0, w - R, Hb)
+        if (flush)
+            d += ` L ${f + v} ${Hb}` + arc(v, 1, f, Hb - v)
+        else
+            d += ` L ${px + ve} ${Hb}` + arc(ve, 1, px, Hb - ve) + ` L ${px} ${H + k}` + arc(k, 0, px - k, H)
+               + ` L ${f + v} ${H}` + arc(v, 1, f, H - v)
+        d += ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
 
         if (titleR > titleL) {
             const a = titleL, b = titleR, B = Math.max(H, titleB)
@@ -77,8 +90,17 @@ Shape {
             seg(b, T + c);      seg(b + c, T, c, 1)
         }
         seg(f - c, T);          seg(f, T + c, c, 1)
-        seg(f, H - v);          seg(f + v, H, v, 0)
-        seg(w - T - R, H);      seg(w - T, H + R, R, 1)
+        // The notification panel, as in blocks()
+        const P = Math.max(0, panelH), Hb = H + P, px = panelX
+        const k = Math.min(R, P * 0.6), ve = Math.min(v, P * 0.4)
+        if (px <= f + 0.5) {
+            seg(f, Hb - v);     seg(f + v, Hb, v, 0)
+        } else {
+            seg(f, H - v);      seg(f + v, H, v, 0)
+            seg(px - k, H);     seg(px, H + k, k, 1)
+            seg(px, Hb - ve);   seg(px + ve, Hb, ve, 0)
+        }
+        seg(w - T - R, Hb);     seg(w - T, Hb + R, R, 1)
         seg(w - T, h - T - R);  seg(w - T - R, h - T, R, 1)
         seg(T + R, h - T);      seg(T, h - T - R, R, 1)
 

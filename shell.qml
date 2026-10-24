@@ -28,7 +28,8 @@ ShellRoot {
 
     SpotlightModule.Spotlight           { id: spotlight }
     OsdModule.OsdWindow                 { id: osd }
-    NotificationsModule.NotificationPopup { id: notificationPopup }
+    // Merged bar styles show popups in the bar itself (not while it's hidden or under fullscreen)
+    NotificationsModule.NotificationPopup { id: notificationPopup; active: !mainBar.showsPopups }
     DashboardModule.Dashboard           { id: dashboard }
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }

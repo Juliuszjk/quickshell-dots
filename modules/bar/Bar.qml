@@ -1,8 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import "../../services" as Svc
 import "../../utils"
+import "../notifications" as NotifUi
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
 // the middle (or Apollo's island while the assistant is awake), tray, updates,
@@ -16,6 +18,11 @@ PanelWindow {
 
     readonly property int barH: Svc.BarStyle.barH
 
+    // Merged, the bar shows the notification popups; over a fullscreen window it
+    // can't be seen, so they go back to the pills window (shell.qml)
+    readonly property bool showsPopups: Svc.BarStyle.merged && visible
+                                        && !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
+
     anchors { top: true; left: true; right: true }
     // As tall as the screen, so the dropdowns and Apollo's card are drawn in this
     // same surface (one blur pass with the bar, no popup windows). It stays this
@@ -27,6 +34,7 @@ PanelWindow {
         x: 0; y: 0; width: win.width; height: win.barH
         Region { item: apolloIsland.capsule }
         Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.hitArea : null }
+        Region { item: notifPanel }
     }
 
     WlrLayershell.layer:         WlrLayer.Top
@@ -41,12 +49,30 @@ PanelWindow {
         color:     Colors.bg
         menuLayer: menuLayer
         leftEnd:   barContent.x + workspaces.width + 8
-        rightEnd:  barContent.x + rightRow.x - 8
+        rightEnd:  win.rightEnd
+        panelX:    notifPanel.x
+        panelH:    notifPanel.panelH
         // The title tab; while Apollo is awake it becomes Apollo's tab (and grows
         // with its card)
         titleL:    barContent.x + (apolloIsland.open ? apolloIsland.x + apolloIsland.capsule.x : titleCenter.x)
         titleR:    titleL + (apolloIsland.open ? apolloIsland.capsule.width : titleCenter.width)
         titleB:    apolloIsland.open ? barContent.y + apolloIsland.capsule.height + 4 : 0
+    }
+
+    // ── NOTIFICATIONS ─────────────────────────────────────────────────────────
+    // Merged, popups hang from the right block (pills: NotificationPopup). The
+    // panel is right-aligned to the screen side; if that would leave too little
+    // block beside it for the inverted corner, it takes the block's full width.
+    readonly property real rightEnd: barContent.x + rightRow.x - 8
+    readonly property real sideX:    width - (Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0)
+
+    NotifUi.NotificationPanel {
+        id: notifPanel
+        active:     win.showsPopups
+        suppressed: menuLayer.activeMenu !== null
+        x:     win.sideX - preferredW < win.rightEnd + 40 ? win.rightEnd : win.sideX - preferredW
+        y:     win.barH
+        width: win.sideX - x
     }
 
     // ── MENU LAYER ────────────────────────────────────────────────────────────

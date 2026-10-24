@@ -1,6 +1,13 @@
 module NotificationsModule
 
 NotificationPopup 1.0 NotificationPopup.qml
+NotificationPanel 1.0 panel/NotificationPanel.qml
 
 PopupContent 1.0 popup/Content.qml
 PopupNotification 1.0 popup/Notification.qml
+PanelRow 1.0 panel/PanelRow.qml
+
+PopupFeed 1.0 shared/PopupFeed.qml
+NotifIcon 1.0 shared/NotifIcon.qml
+ActionChip 1.0 shared/ActionChip.qml
+DismissButton 1.0 shared/DismissButton.qml

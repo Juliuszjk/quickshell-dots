@@ -105,7 +105,10 @@ modules/
                      tools (OCR, colour picker, send file to phone),
                      Vivaldi bookmarks/history
   osd/               Volume/brightness OSD; timings in config/OsdConfig.qml
-  notifications/     Popups (the history lives in the Dashboard's Notifications tab)
+  notifications/     Popups (the history lives in the Dashboard's Notifications tab): pills style in
+                     their own window (popup/: pill → card morph, deck behind the third), merged
+                     styles in the bar (panel/: NotificationPanel grows out of the right block,
+                     BarBackground draws it); shared/PopupFeed keeps leaving cards until animated out
   calendar/          Calendar menu + event editor (data from services/CalendarService)
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
