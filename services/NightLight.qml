@@ -12,12 +12,11 @@ Singleton {
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property string stateFile: "/tmp/night_mode_state"
-    readonly property string iconDir:   Quickshell.shellDir + "/assets/icons/notifications"
 
     readonly property var modes: [
-        { label: "Day",     temp: 0,    icon: "clear-sky.png", text: "Day Mode (Disabled)"   },
-        { label: "Evening", temp: 4000, icon: "half-moon.png", text: "Evening Mode (4000K)"  },
-        { label: "Night",   temp: 2500, icon: "full-moon.png", text: "Night Mode (2500K)"    }
+        { label: "Day",     temp: 0    },
+        { label: "Evening", temp: 4000 },
+        { label: "Night",   temp: 2500 }
     ]
 
     // ── STATE ─────────────────────────────────────────────────────────────────
@@ -43,10 +42,7 @@ Singleton {
         const start = m.temp > 0 ? "sleep 0.1; hyprsunset -t " + m.temp + " >/dev/null 2>&1 & disown; " : ""
         Quickshell.execDetached(["bash", "-c",
             "killall -q hyprsunset; " + start
-            + "echo " + target + " > " + root.stateFile + "; "
-            + "notify-send -h string:x-canonical-private-synchronous:night-notify "
-            + "-i \"$1\" 'Night Light' \"$2\"",
-            "night-light", root.iconDir + "/" + m.icon, m.text])
+            + "echo " + target + " > " + root.stateFile])   // Toasts reports it
     }
 
     function cycle() { root.set((root.mode + 1) % root.modes.length) }

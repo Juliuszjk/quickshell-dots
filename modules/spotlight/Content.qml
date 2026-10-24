@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import Quickshell
 import "../../theme.js" as Theme
+import "../../utils"
 import "./services" as Engines
 import "./utils" as SpotlightUtil
 
@@ -147,19 +147,12 @@ Item {
         height: Math.min(820, layout.implicitHeight + 20)
         anchors.centerIn:             parent
         anchors.verticalCenterOffset: root.cardVerticalOffset
-        color:        Theme.bgCard
+        color:        Colors.bg
         radius:       Theme.radiusOuter
         border.width: 1
         border.color: Theme.border
         clip: true
 
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowBlur: 1.0
-            shadowColor: Qt.rgba(0, 0, 0, 0.6)
-            shadowVerticalOffset: 14
-        }
 
         MouseArea {
             anchors.fill: parent

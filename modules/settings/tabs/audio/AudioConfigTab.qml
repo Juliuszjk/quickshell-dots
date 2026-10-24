@@ -112,7 +112,7 @@ Item {
                         radius: 10
                         color: headerHover.containsMouse
                                ? Qt.alpha(Theme.accent, 0.08)
-                               : Theme.bgCard
+                               : Theme.subtleFill
                         border.width: 1
                         border.color: cardCol.isOpen
                                       ? Qt.alpha(Theme.accent, 0.35)
@@ -197,7 +197,7 @@ Item {
                             height: parent.height + radius
                             y: -radius
                             radius: 10
-                            color: Theme.bgCard
+                            color: Theme.subtleFill
                             border.width: 1
                             border.color: Qt.alpha(Theme.accent, 0.35)
                         }

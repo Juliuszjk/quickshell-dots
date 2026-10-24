@@ -2,6 +2,7 @@ import QtQuick
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 import "../../../components" as Lib
+import "../../../utils"
 
 // ApolloIsland — the Apollo voice assistant's capsule in the bar centre. While
 // the assistant is awake it takes TitleCenter's place: a voice wave plus the
@@ -19,7 +20,6 @@ Item {
     readonly property int  expandedW:   620
     readonly property int  waveW:       64
     readonly property int  maxLines:    3
-    readonly property real fillAlpha:   0.80
     readonly property bool merged:      Svc.BarStyle.merged
 
     // ── STATE ─────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ Item {
         height: root.expanded ? Math.max(root.height, body.implicitHeight + heardLine.implicitHeight + 26)
                               : root.height
         radius: root.expanded ? Theme.radiusInner : height / 2
-        color:  root.merged ? "transparent" : Qt.alpha(Theme.bgCard, root.fillAlpha)
+        color:  root.merged ? "transparent" : Colors.bg
         border.color: Qt.alpha(Theme.accent, root.st === "listening" ? 0.35 : 0.12)
         border.width: root.merged ? 0 : 1
         clip: true

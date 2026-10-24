@@ -18,7 +18,7 @@ ColumnLayout {
         Layout.fillWidth: true
         height: 72
         radius: 12
-        color: Theme.bgCard
+        color: Theme.subtleFill
 
         RowLayout {
             anchors { fill: parent; margins: 12 }
@@ -89,7 +89,7 @@ ColumnLayout {
                 radius: 8
                 color: ctx.monitor.monitorName === modelData.name 
                        ? Qt.alpha(Theme.accent, 0.2) 
-                       : Theme.bgCard
+                       : Theme.subtleFill
                 border.width: 1
                 border.color: ctx.monitor.monitorName === modelData.name ? Theme.accent : Theme.border
 
@@ -115,7 +115,7 @@ ColumnLayout {
         Layout.fillWidth: true
         height: 54
         radius: 12
-        color: Theme.bgCard
+        color: Theme.subtleFill
         border.width: ctx.monitor.showModes ? 1 : 0
         border.color: Qt.alpha(Theme.accent, 0.3)
 
@@ -178,7 +178,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: configCol.implicitHeight + 24
         radius: 12
-        color: Theme.bgCard
+        color: Theme.subtleFill
         border.width: 1
         border.color: Theme.border
         visible: ctx.monitor.showModes
@@ -211,7 +211,7 @@ ColumnLayout {
                         height: 28
                         width: resLabel.implicitWidth + 16
                         radius: 6
-                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (resHover.containsMouse ? Qt.darker(Theme.bgCard, 1.2) : "transparent")
+                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (resHover.containsMouse ? Theme.subtleFillHover : "transparent")
                         border.width: 1
                         border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
                         Behavior on color { ColorAnimation { duration: 100 } }
@@ -261,7 +261,7 @@ ColumnLayout {
                         height: 28
                         width: hzLabel.implicitWidth + 16
                         radius: 6
-                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (hzHover.containsMouse ? Qt.darker(Theme.bgCard, 1.2) : "transparent")
+                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (hzHover.containsMouse ? Theme.subtleFillHover : "transparent")
                         border.width: 1
                         border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
                         Behavior on color { ColorAnimation { duration: 100 } }

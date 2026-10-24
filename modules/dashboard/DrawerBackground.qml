@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../../theme.js" as Theme
+import "../../utils"
 
 // DrawerBackground — the Dashboard's outline: a panel hanging from the top edge
 // of the screen with rounded bottom corners and two inverted corners at the top
@@ -28,7 +29,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
 
     ShapePath {
-        fillColor:   Qt.alpha(Theme.bgCard, 0.88)
+        fillColor:   Colors.bg
         strokeColor: "transparent"
         PathSvg { path: root.outline + " Z" }
     }

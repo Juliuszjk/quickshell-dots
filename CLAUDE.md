@@ -72,12 +72,16 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      GameMode (no animations/blur/gaps) and FocusMode (no gaps/borders,
                      bar hidden), both written to theme.lua through HyprOverrides
                      (restores the previous values; originals cached in ~/.cache),
-                     PowerProfileService (profile + ACPI + CPU governor), SystemStats
+                     PowerProfileService (profile + ACPI + CPU governor; follows Fn+Q through
+                     scripts/platform-profile-watch), SystemStats
                      (CPU/RAM from /proc, polls only while `running`; `detailed` adds
                      CPU temp, GPU, disk and network for Performance),
                      SpotifyLike (heart via scripts/spotify-like),
                      DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
-                     scripts/buds-battery, phones over KDE Connect; only while `running`);
+                     scripts/buds-battery, phones over KDE Connect; only while `running`),
+                     Toasts (state-change pills under the OSD: Caps/Num Lock via the
+                     `lockKeys` shortcut, charger, power profile, BT audio, Game Mode,
+                     Night Light, USB drives via `udevadm monitor`; no history);
                      CommandPoll helper
 utils/               Singletons: Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
@@ -104,7 +108,8 @@ modules/
                      (translate-shell), web search/suggest, weather, windows, processes, power,
                      tools (OCR, colour picker, send file to phone),
                      Vivaldi bookmarks/history
-  osd/               Volume/brightness OSD; timings in config/OsdConfig.qml
+  osd/               Volume/brightness OSD and the toasts (components/Toast); timings in
+                     config/OsdConfig.qml; only the cards take input (mask)
   notifications/     Popups (the history lives in the Dashboard's Notifications tab): pills style in
                      their own window (popup/: pill → card morph, deck behind the third), merged
                      styles in the bar (panel/: NotificationPanel grows out of the right block,
@@ -116,7 +121,8 @@ assets/              Icons, emoji data, profile picture
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
                      bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
                      qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
-                     to GalaxyBudsClient's CLI while that app holds the channel). They
+                     to GalaxyBudsClient's CLI while that app holds the channel),
+                     platform-profile-watch (poll()s the ACPI profile for Fn+Q). They
                      find the repo through `SHELL_DIR` (resolved via `readlink -f`, so it
                      works through the symlinks)
 setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces
@@ -140,7 +146,10 @@ setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` re
 ## Theming & visual consistency (Material 3 Expressive)
 
 - **Colors come only from `theme.js`** (through `Theme.*`, or `Colors.*` for derived
-  alpha variants). No new hardcoded hex colors. The only literal colours left are
+  alpha variants). Every shell surface (bar, Dashboard, OSD, toasts, popups, Spotlight,
+  calendar, Settings) is filled with `Colors.bg` (bgCard at 0.88) with a `Theme.border`
+  outline and no drop shadow, so Hyprland's blur looks the same everywhere; a new
+  layer surface also goes into the blur list in `rules.lua`. No new hardcoded hex colors. The only literal colours left are
   theme-independent on purpose: black scrims over photos (`Qt.rgba(0, 0, 0, …)`), white
   text on them, and the wallpaper picker's neutral placeholder swatches.
 - `theme.js` is overwritten by matugen on every wallpaper change. **Never hand-edit

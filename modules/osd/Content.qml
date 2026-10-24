@@ -37,9 +37,12 @@ Item {
     signal dragStarted()
     signal dragEnded()
 
+    readonly property alias cards: cards
+
     anchors.fill: parent
 
     AnimatedContainer {
+        id: cards
         osdVisible: root.osdVisible
         timingAnim: root.timingAnim
         anchors.horizontalCenter: parent.horizontalCenter

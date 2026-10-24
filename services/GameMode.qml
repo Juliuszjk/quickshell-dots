@@ -19,7 +19,6 @@ Singleton {
         "general:gaps_out":          0,
         "general:border_size":       1
     })
-    readonly property string icon: Quickshell.shellDir + "/assets/icons/notifications/controller.png"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property bool active: HyprOverrides.isActive("game")
@@ -27,10 +26,6 @@ Singleton {
     // ── PUBLIC API ────────────────────────────────────────────────────────────
     function toggle() {
         const on = !root.active
-        HyprOverrides.set("game", on ? root.gameValues : null)
-        Quickshell.execDetached(["notify-send",
-            "-h", "string:x-canonical-private-synchronous:gamemode-notify",
-            "-u", "low", "-i", root.icon,
-            "Game Mode", on ? "ON: Max Performance" : "OFF: Normal Mode"])
+        HyprOverrides.set("game", on ? root.gameValues : null)   // Toasts reports it
     }
 }

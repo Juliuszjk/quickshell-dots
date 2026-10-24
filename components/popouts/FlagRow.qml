@@ -23,7 +23,7 @@ Rectangle {
 
     height: 62
     radius: 12
-    color: Theme.bgCard
+    color: Theme.subtleFill
     border.width: 1
     border.color: isOn
                   ? Qt.alpha(Theme.accent, 0.25)

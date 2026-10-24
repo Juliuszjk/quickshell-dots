@@ -24,7 +24,7 @@ Rectangle {
 
     height: 62
     radius: 12
-    color: Theme.bgCard
+    color: Theme.subtleFill
 
     RowLayout {
         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }

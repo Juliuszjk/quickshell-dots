@@ -30,7 +30,7 @@ RowLayout {
 
             color: on
                    ? Qt.alpha(Theme.accent, 0.15)
-                   : (hover.containsMouse ? Theme.bgCard : "transparent")
+                   : (hover.containsMouse ? Theme.subtleFill : "transparent")
             border.width: 1
             border.color: on
                           ? Qt.alpha(Theme.accent, 0.4)

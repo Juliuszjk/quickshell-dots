@@ -4,9 +4,12 @@ import Quickshell.Wayland
 import "../../services" as Svc
 import "../../theme.js" as Theme
 import "."
+import "./components"
 
-// OsdWindow — shell entry point for volume / brightness / mic / night-light OSD.
-// Backend logic lives here; UI is delegated to Content.qml.
+// OsdWindow — shell entry point for volume / brightness / mic / night-light OSD,
+// and for the toasts (Svc.Toasts), which sit under the cards or above them while
+// the OSD is up. Backend logic lives here; UI is delegated to Content.qml. Only
+// the cards take input (mask); toasts are click-through.
 
 PanelWindow {
     id: root
@@ -20,9 +23,11 @@ PanelWindow {
     anchors.bottom: true
     exclusiveZone:  0
     implicitWidth:  cfg.sizing.windowW
-    implicitHeight: cfg.sizing.windowH
+    implicitHeight: cfg.sizing.windowH + cfg.sizing.toastRoom
     color:          "transparent"
     visible:        false
+
+    mask: Region { item: root.osdVisible ? content.cards : null }
 
     property string activeType: "none"
     property bool   osdVisible: false
@@ -119,11 +124,17 @@ PanelWindow {
     Timer {
         id: windowHideTimer
         interval: cfg.timing.windowHide
-        onTriggered: { root.visible = false; root.activeType = "none" }
+        onTriggered: {
+            if (root.anyVisible) return
+            root.visible = false
+            root.activeType = "none"
+        }
     }
 
-    onOsdVisibleChanged: {
-        if (osdVisible) {
+    // Mapped while the OSD or a toast is up, unmapped once both have animated out
+    readonly property bool anyVisible: osdVisible || Svc.Toasts.current !== null || toast.shownNow
+    onAnyVisibleChanged: {
+        if (anyVisible) {
             root.visible = true
             windowHideTimer.stop()
         } else {
@@ -131,7 +142,17 @@ PanelWindow {
         }
     }
 
+    Toast {
+        id: toast
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom:           parent.bottom
+        anchors.bottomMargin:     toastLift
+        property real toastLift: cfg.sizing.bottomMargin + (root.osdVisible ? cfg.sizing.mainCardH + 14 : 0)
+        Behavior on toastLift { SpringAnimation { spring: 4.5; damping: 0.45; epsilon: 0.1 } }
+    }
+
     OsdContent {
+        id: content
         anchors.fill: parent
 
         osdVisible:       root.osdVisible

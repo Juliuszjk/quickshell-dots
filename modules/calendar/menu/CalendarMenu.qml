@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Wayland
 import "../../../theme.js" as Theme
@@ -110,23 +109,12 @@ PanelWindow {
     }
 
     Rectangle {
-        x: root.cardX; y: root.cardY
-        width: root.cardW; height: root.cardH
-        color: Theme.bgCard; radius: 16
-        layer.enabled: true
-        layer.effect: DropShadow {
-            radius: 48; samples: 64; verticalOffset: 20
-            color: Qt.rgba(0, 0, 0, 0.55)
-        }
-    }
-
-    Rectangle {
         id: card
         x: root.cardX
         y: root.cardY
         width: root.cardW
         height: root.cardH
-        color: Theme.bgCard
+        color: Colors.bg
         radius: 16
         border.width: 1
         border.color: Theme.border

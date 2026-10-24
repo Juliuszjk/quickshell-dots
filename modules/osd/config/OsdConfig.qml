@@ -20,14 +20,13 @@ QtObject {
     readonly property var sizing: ({
         windowW:          460,
         windowH:          160,
+        toastRoom:        64,     // above the cards for a toast while the OSD is up
         bottomMargin:     40,
         rowSpacing:       16,
         mainCardW:        300,
         mainCardH:        110,
         sideCardW:        110,
         sideCardH:        110,
-        shadowInset:      2,
-        shadowBorder:     8,
         cardMarginH:      20,
         cardSpacing:      14,
         iconColW:         48,
@@ -71,9 +70,6 @@ QtObject {
     })
 
     readonly property var opacities: ({
-        shadow:       0.6,
-        shadowAlpha:  0.28,
-        cardBg:       0.80,
         sliderTrack:  0.80,
         volGlowMax:   0.05,
         briGlowMax:   0.06,

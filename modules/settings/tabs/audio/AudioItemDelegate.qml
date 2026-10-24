@@ -27,7 +27,7 @@ Rectangle {
     width: ListView.view ? ListView.view.width : 0
     height: 72
     radius: 12
-    color: Theme.bgCard
+    color: Theme.subtleFill
     border.width: 1
     border.color: isDefault
                   ? Qt.alpha(Theme.accent, 0.3)

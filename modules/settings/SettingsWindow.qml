@@ -3,6 +3,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import "../../theme.js" as Theme
+import "../../utils"
 
 // SettingsWindow — the Settings window (title `quickshell-settings`, matched by a
 // Hyprland window rule). `qs ipc call settings open <tab>` / `toggle`. The body is
@@ -37,12 +38,12 @@ Window {
         function toggle(): void       { rootWindow.toggle() }
     }
 
+    // The fill is square on purpose: Hyprland rounds and blurs the window itself
+    // (rules.lua, rounding 20), so fill and blur share one edge; a rounded fill
+    // left a light seam between the two. The outline is drawn on top, on that edge.
     Rectangle {
         anchors.fill: parent
-        color: Theme.bgCard
-        radius: Theme.radiusOuter
-        border.color: Theme.border
-        border.width: 1
+        color: Colors.bg
 
         Loader {
             id: contentLoader
@@ -51,5 +52,13 @@ Window {
             active: rootWindow.visible
             sourceComponent: Content { }
         }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius:       20
+        color:        "transparent"
+        border.width: 1
+        border.color: Theme.border
     }
 }

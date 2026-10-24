@@ -173,9 +173,9 @@ Item {
             id: card
             anchors.fill: parent
             radius:       26 - 4 * root.mm
-            color:        Theme.bgCard
+            color:        Colors.bg
             border.width: 1
-            border.color: root.critical ? Qt.alpha(Theme.accentRed, 0.55) : Qt.alpha(Theme.fgMain, 0.08)
+            border.color: root.critical ? Qt.alpha(Theme.accentRed, 0.55) : Theme.border
             clip:         true
 
             HoverHandler { id: hover; enabled: !root.leaving }

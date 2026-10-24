@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""platform-profile-watch — print the ACPI platform profile, then every change.
+
+The laptop's Fn+Q switches /sys/firmware/acpi/platform_profile in firmware and
+power-profiles-daemon doesn't notice, so PowerProfileService runs this to follow
+it. The kernel signals changes with sysfs_notify, so this waits in poll() instead
+of reading the file on a timer. One line per distinct value.
+"""
+import select
+
+PATH = "/sys/firmware/acpi/platform_profile"
+
+with open(PATH) as f:
+    poller = select.poll()
+    poller.register(f, select.POLLPRI | select.POLLERR)
+    last = None
+    while True:
+        f.seek(0)
+        value = f.read().strip()
+        if value != last:
+            print(value, flush=True)
+            last = value
+        poller.poll()

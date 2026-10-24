@@ -5,3 +5,4 @@ SideCard 1.0 SideCard.qml
 OsdCard 1.0 OsdCard.qml
 VolumePanel 1.0 VolumePanel.qml
 BrightnessPanel 1.0 BrightnessPanel.qml
+Toast 1.0 Toast.qml

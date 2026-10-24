@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 
 // PowerProfileService — the power profile ("balanced" / "performance" /
@@ -9,6 +10,8 @@ import Quickshell.Services.UPower
 // tee and cpupower). The daemon reports some switches (e.g. to power-saver)
 // ~3 s late, so the requested profile is shown right away until it catches up.
 // On battery the system disables "performance", so cycle() skips it there.
+// Fn+Q changes the ACPI profile behind the daemon's back; scripts/
+// platform-profile-watch reports that and set() brings everything in line.
 
 Singleton {
     id: root
@@ -37,6 +40,31 @@ Singleton {
             "power-profile", p, acpiGov, cpuGov])
     }
 
+    // ── FN+Q ──────────────────────────────────────────────────────────────────
+    // Firmware profile → ours; "max-power" and "custom" have no daemon profile
+    // and are left alone
+    readonly property var fromAcpi: ({ "low-power": "power-saver", "balanced": "balanced", "performance": "performance" })
+
+    Process {
+        id: acpiWatch
+        command: ["setpriv", "--pdeathsig", "TERM", "--",
+                  Quickshell.shellDir + "/scripts/platform-profile-watch"]
+        running: true
+        stdout: SplitParser {
+            onRead: line => {
+                const p = root.fromAcpi[line.trim()]
+                if (p && p !== root.profile) root.set(p)
+            }
+        }
+        onExited: acpiRestart.start()
+    }
+    Timer {
+        id: acpiRestart
+        interval: 5000
+        onTriggered: acpiWatch.running = true
+    }
+
+    // ── CYCLE ─────────────────────────────────────────────────────────────────
     // balanced → performance → power-saver → balanced (on battery: balanced ↔ power-saver)
     function cycle() {
         const i = root.order.indexOf(root.profile)
