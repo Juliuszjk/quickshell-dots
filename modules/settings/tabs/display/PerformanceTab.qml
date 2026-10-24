@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../components/widgets"
 
-// PerformanceTab — Display → Performance: VRR mode and rendering flags.
+// PerformanceTab — Display → Performance: VRR, direct scanout and rendering flags.
 
 ColumnLayout {
     required property var ctx
@@ -17,6 +17,14 @@ ColumnLayout {
         model: ctx.vrrModesMap
         currentValue: ctx.vrrMode
         onSelected: function(v) { ctx.setVrr(v) }
+    }
+
+    SectionHeader { variant: "label"; text: "Direct Scanout" }
+    PillSelector {
+        Layout.fillWidth: true
+        model: ctx.scanoutModesMap
+        currentValue: ctx.scanoutMode
+        onSelected: function(v) { ctx.setScanout(v) }
     }
 
     Separator {}

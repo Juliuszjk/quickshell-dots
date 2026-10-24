@@ -1,14 +1,23 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../../components/popouts"
+import "../../../../components/widgets"
 
-// InputTab — Display → Input Devices: mouse sensitivity, touchpad scroll, key
-// repeat, input flags.
+// InputTab — Display → Input Devices: mouse acceleration and sensitivity,
+// touchpad scroll, key repeat, input flags.
 
 ColumnLayout {
     required property var ctx
 
     spacing: 8
+
+    SectionHeader { variant: "label"; text: "Mouse Acceleration" }
+    PillSelector {
+        Layout.fillWidth: true
+        model: ctx.accelMap
+        currentValue: ctx.accelMode
+        onSelected: function(v) { ctx.setAccel(v) }
+    }
 
     ValueSlider {
         label: "Mouse Sensitivity"

@@ -77,6 +77,13 @@ Singleton {
         root.writeConf(path, value, file)
     }
 
+    // A string option (layout, accel_profile…): single quotes for hyprctl eval
+    // (it's inside a double-quoted shell argument), double quotes in the file
+    function setLiveString(path, value, file) {
+        root.run(root.evalCmd(path, "'" + value + "'"))
+        root.writeConf(path, '"' + value + '"', file)
+    }
+
     // hypridle.conf: the `timeout` two lines below the "=== SECTION ===" marker
     function setIdleTimeout(section, value) {
         root.run("sed -i '/" + section + "/{n;n;s/timeout\\s*=.*/timeout = " + value + "/}' \"" + root.idleConf + "\" && killall hypridle 2>/dev/null; hypridle & disown")
