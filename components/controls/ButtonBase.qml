@@ -45,9 +45,10 @@ Item {
         antialiasing: true
     }
 
+    // Masked only while the shimmer sweeps; the rectangles round themselves
     Item {
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: shimmer.running
         layer.smooth: true
         layer.effect: OpacityMask { maskSource: mask }
         

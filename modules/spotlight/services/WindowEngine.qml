@@ -19,8 +19,7 @@ Item {
     // Changes only when a window opens, closes or gets its class, not on title changes
     readonly property string signature: root.windows.map(t => t.address + ":" + root.classOf(t)).join(" ")
 
-    // Class from the last IPC snapshot, or the Wayland app id
-    function classOf(t) { return t.lastIpcObject?.class || t.wayland?.appId || "" }
+    function classOf(t) { return Svc.Hypr.classOf(t) }
 
     // "1" for a normal workspace, "special: magic" for a scratchpad
     function workspaceLabel(ws) {

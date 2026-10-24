@@ -2,7 +2,8 @@ import QtQuick
 
 // Shimmer — diagonal light band that sweeps across its parent once per trigger().
 // Put it inside a clipped (or masked) item and call trigger() on hover, or set
-// `continuous` to keep it sweeping (a "working…" hint).
+// `continuous` to keep it sweeping (a "working…" hint). The band is drawn only
+// while it sweeps, so the parent can enable its mask just for `running`.
 
 Item {
     id: root
@@ -13,6 +14,7 @@ Item {
     property real  intensity:  0.18   // alpha at the band centre
     property color color:      "white"
     property bool  continuous: false
+    readonly property bool running: anim.running
 
     onContinuousChanged: {
         if (continuous) { trigger(); return }
@@ -29,7 +31,7 @@ Item {
 
     Rectangle {
         id: band
-        visible:  root.active
+        visible:  root.active && anim.running
         width:    root.bandWidth
         height:   parent.height * 2
         rotation: 20

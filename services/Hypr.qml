@@ -7,6 +7,8 @@ import "../utils"
 // Hypr — active workspace and the per-workspace window map for the bar, plus the
 // window → glyph rule (class, or the title for terminal apps and web apps;
 // Icons.fallback when nothing matches).
+// Titles, focus, urgency and workspaces are kept live by Quickshell's Hyprland IPC;
+// hyprctl is only asked for a new window's class (lastIpcObject).
 
 Singleton {
     id: root
@@ -15,7 +17,25 @@ Singleton {
     property alias hyCache: hyCache
     property int activeWsId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1
 
+    // Class from the last IPC snapshot, or the Wayland app id
+    function classOf(t) { return t?.lastIpcObject?.class || t?.wayland?.appId || "" }
+
+    // Icons.forApp walks the whole map, so results are cached per class + title
+    property var _iconCache: ({})
+    property int _iconCacheSize: 0
+
     function getIcon(cls, title) {
+        const key = (cls || "") + "\n" + (title || "")
+        const hit = root._iconCache[key]
+        if (hit !== undefined) return hit
+        if (root._iconCacheSize > 500) { root._iconCache = {}; root._iconCacheSize = 0 }
+        const icon = root._resolveIcon(cls, title)
+        root._iconCache[key] = icon
+        root._iconCacheSize++
+        return icon
+    }
+
+    function _resolveIcon(cls, title) {
         const c = (cls || "").toLowerCase()
         // Chromium web apps (class chrome-<site>__-Default): the site, then the title
         const site = c.match(/^chrome-(.+)__/)
@@ -30,8 +50,11 @@ Singleton {
     QtObject {
         id: hyCache
         property var wsMap: ({})
+        property string signature: ""
         property bool pending: false
 
+        // Replaces wsMap only when a window moved, opened or closed, so the bar's
+        // delegates aren't rebuilt for nothing
         function rebuild() {
             const m = {}
             const list = Hyprland.toplevels?.values ?? []
@@ -41,6 +64,9 @@ Singleton {
                 if (!m[id]) m[id] = []
                 m[id].push(tl)
             }
+            const sig = Object.keys(m).map(id => id + ":" + m[id].map(t => t.address).join(",")).join(" ")
+            if (sig === signature) return
+            signature = sig
             wsMap = m
         }
 
@@ -53,16 +79,23 @@ Singleton {
         Component.onCompleted: rebuild()
     }
 
-    Timer { interval: 500; running: true; repeat: false; onTriggered: hyCache.rebuild() }
-    Timer { interval: 2000; running: true; repeat: false; onTriggered: hyCache.rebuild() }
+    Connections {
+        target: Hyprland.toplevels
+        function onValuesChanged() { hyCache.scheduleRebuild() }
+    }
 
     Connections {
         target: Hyprland
         function onRawEvent(ev) {
-            if (!ev?.name) return
-            if (["openwindow", "closewindow", "movewindowv2", "urgent", "activewindowv2", "windowtitlev2"].includes(ev.name)) {
-                Hyprland.refreshToplevels()
+            switch (ev?.name) {
+            case "openwindow":
+                Hyprland.refreshToplevels()   // the new window's class
                 hyCache.scheduleRebuild()
+                break
+            case "closewindow":
+            case "movewindowv2":
+                hyCache.scheduleRebuild()
+                break
             }
         }
     }

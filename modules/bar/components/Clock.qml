@@ -32,13 +32,14 @@ Item {
 
     Rectangle { id: clockMask; anchors.fill: parent; radius: 17; visible: false; antialiasing: true }
 
+    // Masked only while the shimmer sweeps; the rectangles round themselves
     Item {
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: clockShimmer.running
         layer.effect: OpacityMask { maskSource: clockMask }
 
         // While the dropdown is shown it draws this background as part of its shape
-        Rectangle { anchors.fill: parent; color: barPalette.pillBg; visible: !styleMenu.isVisible }
+        Rectangle { anchors.fill: parent; radius: 17; color: barPalette.pillBg; visible: !styleMenu.isVisible }
 
         Shimmer {
             id: clockShimmer
@@ -49,6 +50,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
+            radius:  17
             color:   Theme.fgMain
             opacity: clockArea.pressed ? 0.18 : (clockArea.containsMouse ? 0.12 : 0.0)
             Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }

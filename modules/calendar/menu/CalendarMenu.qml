@@ -86,6 +86,7 @@ PanelWindow {
     onVisibleChanged: {
         if (visible) {
             _resetCalendarState()
+            Svc.CalendarService.ensureFresh()
             Qt.callLater(function() { monthPanel.forceActiveFocus() })
         }
     }

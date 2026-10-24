@@ -1,7 +1,9 @@
 import QtQuick
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
-// Workspaces
+// Workspaces — the bar's ten workspace slots with one glyph per window, the
+// sliding active pill and hover/press pills; windows come from Svc.Hypr.wsMap.
 Item {
     id: wsRoot
     required property var win
@@ -147,15 +149,10 @@ Item {
                                 width:  22
                                 height: 22
 
-                                property string safeClass: {
-                                    const o = modelData?.lastIpcObject
-                                    const c = o?.class ?? o?.initialClass ?? o?.initialTitle ?? modelData?.title ?? ""
-                                    return String(c)
-                                }
-                                property string safeTitle: {
-                                    const o = modelData?.lastIpcObject
-                                    return String(o?.title ?? modelData?.title ?? "")
-                                }
+                                // The title is live; the class comes from the IPC snapshot or the Wayland app id
+                                property string safeClass: Svc.Hypr.classOf(modelData)
+                                                           || String(modelData?.lastIpcObject?.initialClass ?? modelData?.title ?? "")
+                                property string safeTitle: String(modelData?.title ?? "")
 
                                 QtObject {
                                     id: flashColor
@@ -175,7 +172,6 @@ Item {
                                     lineHeight:     0.8
                                     verticalAlignment: Text.AlignVCenter
                                     font.hintingPreference: Font.PreferNoHinting
-                                    layer.enabled: true; layer.smooth: true; layer.mipmap: true
                                     color: wsDelegate.isActive ? Theme.bgItem
                                           : (modelData.urgent  ? flashColor.val
                                           : (wsHover.hovered   ? Theme.fgMain : Theme.fgMuted))

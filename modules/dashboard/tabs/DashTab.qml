@@ -22,9 +22,9 @@ RowLayout {
 
     spacing: Theme.gapCard
 
-    // Calendar and weather refresh when the Dashboard opens (both cache, so it's cheap)
+    // Calendar and weather refresh when the Dashboard opens (only if their data is stale)
     onActiveChanged: if (active) {
-        Svc.CalendarService.refresh()
+        Svc.CalendarService.ensureFresh()
         Svc.Weather.refresh()
     }
 

@@ -4,13 +4,13 @@ import Quickshell
 import Quickshell.Io
 
 // CalendarService — events from gcalcli (Google Calendar), shared by the calendar
-// menu and the Dashboard calendar so gcalcli runs once. Auto-refreshes every 5 minutes;
-// both views also call refresh() when they open.
+// menu and the Dashboard calendar so gcalcli runs once. Fetched once at startup, then
+// only when a view opens and the data is older than maxAge (ensureFresh()); no timer.
 
 Singleton {
     id: root
 
-    readonly property int    refreshInterval: 300000
+    readonly property int    maxAge:          300000
     readonly property int    loadDays:        365
     readonly property string gcalcliBin:      "gcalcli"
     readonly property string eventScript:     Quickshell.shellDir + "/utils/scripts/gcal-event.py"
@@ -152,12 +152,6 @@ Singleton {
         }
     }
 
-    Timer {
-        interval: root.refreshInterval; repeat: true; running: true
-        triggeredOnStart: true
-        onTriggered: root.refresh()
-    }
-
     readonly property string defaultCalendar: Private.calendarEmail
 
     function refresh() {
@@ -165,6 +159,12 @@ Singleton {
         root.loading  = true
         root.errorMsg = ""
         procFetch.running = true
+    }
+
+    // Called by the views when they open: refetches only stale data
+    function ensureFresh() {
+        if (!root.lastRefresh || Date.now() - root.lastRefresh.getTime() > root.maxAge)
+            root.refresh()
     }
 
     function hardRefresh() {
