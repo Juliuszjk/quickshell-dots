@@ -77,12 +77,6 @@ ShellRoot {
     }
 
     GlobalShortcut {
-        name: "settingsToggle"
-        description: "Toggle Settings window"
-        onPressed: settingsWindow.toggle()
-    }
-
-    GlobalShortcut {
         name: "focusModeToggle"
         description: "Toggle focus mode (hide bar, flat decorations)"
         onPressed: Svc.FocusMode.toggle()

@@ -6,7 +6,7 @@ import Quickshell
 // the shell runs on other hardware (see /sys/class/{backlight,net,power_supply,hwmon}).
 
 Singleton {
-    readonly property string backlight: "intel_backlight"   // brightnessctl -d
+    readonly property string backlight: "intel_backlight"   // brightnessctl -d (also in scripts/brightness)
     readonly property string wifiIface: "wlan0"             // nmcli ifname, iw dev
     readonly property string battery:   "BAT0"              // UPower nativePath, sysfs
     readonly property string cpuHwmon:  "coretemp"          // /sys/class/hwmon/*/name

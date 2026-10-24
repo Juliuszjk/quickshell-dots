@@ -15,7 +15,12 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 ## Features
 
 - **Bar** with workspaces (app glyphs per window), window title or the playing track,
-  system tray, clock, battery, connectivity pill with network and Bluetooth menus.
+  system tray, pending updates, clock (click: bar style menu), battery, connectivity
+  pill with network and Bluetooth menus.
+  - Optional: the island of **Apollo**, a local voice assistant (a separate project),
+    takes the title's place while it listens and answers. It reads
+    `~/Documents/Projects/apollo/bin/apollo monitor`; without it the island never
+    shows up and nothing is started.
 - **Dashboard**, a drawer that slides down from the top edge (push the pointer against
   the top of the screen above the bar's centre), modelled on Caelestia's dashboard. Tabs:
   - *Dashboard*: weather, profile with uptime and the power menu, a vertical clock, a
@@ -54,15 +59,16 @@ Packages used by the shell and its scripts (Arch names):
 
 | Purpose | Packages |
 |---|---|
-| Core | `quickshell` `hyprland` `jq` `curl` `python` `perl` `libnotify` |
+| Core | `quickshell` `hyprland` `jq` `curl` `python` `perl` `libnotify` `util-linux` |
 | Audio | `pipewire` `wireplumber` `libpulse` `pamixer` |
-| Network / Bluetooth | `networkmanager` `bluez-utils` `python-dbus` `python-gobject` (Galaxy Buds battery) |
+| Network / Bluetooth | `networkmanager` `iw` (hotspot clients) `bluez-utils` `python-dbus` `python-gobject` (Galaxy Buds battery) |
 | Display | `brightnessctl` `hyprsunset` `hypridle` `hyprlock` `power-profiles-daemon` `cpupower` |
 | Theme / wallpaper | `matugen` `awww` |
 | Clipboard / screen | `wl-clipboard` `cliphist` `grim` `slurp` `hyprpicker` `tesseract` `tesseract-data-eng` `tesseract-data-pol` `imagemagick` |
 | Spotlight extras | `translate-shell` `kitty` |
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
-| Quick actions | `kdeconnect` `zenity` |
+| Quick actions | `kdeconnect` `qt6-tools` (`qdbus6`, the phone's battery) `zenity` |
+| Updates | `pacman-contrib` (`checkupdates`), `yay`, `flatpak`; the update runs in `kitty` with `fish` |
 | Media tab | `cava` (visualiser) |
 | Performance tab | `nvidia-utils` (`nvidia-smi`, optional: the GPU card stays empty without it), `coreutils` (`df`) |
 | Other | `yazi` (open config folder from Settings) |
@@ -96,7 +102,6 @@ cp private/private.example.json private/private.json   # then fill it in
    hl.bind(mainMod .. " + K", hl.dsp.global("quickshell:calendarToggle"))
    hl.bind(mainMod .. " + O", hl.dsp.global("quickshell:wppicker"))
    hl.bind(mainMod .. " + H", hl.dsp.global("quickshell:focusModeToggle"))
-   -- also available: quickshell:settingsToggle
    ```
    The volume and brightness keys call the `volume` and `brightness` scripts
    (`volume --inc|--dec|--toggle|--toggle-mic`, `brightness --inc|--dec`).

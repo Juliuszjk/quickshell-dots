@@ -3,6 +3,8 @@
 # ~/.cache/quickshell/brightness, which pops up the OSD. Bound to the brightness keys.
 
 # ── TUNABLES ──────────────────────────────────────────────────────────────
+# Same device as Hardware.backlight: without -d brightnessctl picks nvidia_0,
+# which doesn't change the panel
 readonly DEVICE="intel_backlight"
 readonly STEP=5
 readonly MIN_BRI=5
