@@ -10,7 +10,9 @@ import "../utils"
 //   • Receives raw notifications from Quickshell's NotificationServer
 //   • Filters OSD noise (volume/brightness popups) from history
 //   • Maintains popupModel (live toasts) and historyModel (notification center)
-//   • Tracks live C++ notification objects to allow action invocation
+//   • Tracks live C++ notification objects to allow action invocation, and closes
+//     them on the server once they leave both models (apps waiting on an action
+//     or on the close, like `notify-send -A`, get their answer)
 //   • Manages DND mode, unread counts, and time-ago labels
 
 Singleton {
@@ -91,6 +93,8 @@ Singleton {
         }
 
         const osd = isOSD(appName, notif.summary)
+        // Transient ones are meant for the popup only
+        const keep = !osd && !notif.transient
 
         let acts = []
         try {
@@ -109,6 +113,8 @@ Singleton {
         let lrefs = root._liveRefs
         lrefs[nid] = notif
         root._liveRefs = lrefs
+        // Closed by the app: the object goes away, the history entry stays
+        notif.closed.connect(() => root._forget(nid, notif))
 
         const entry = {
             notifId: nid,
@@ -123,17 +129,39 @@ Singleton {
             read:    false
         }
 
-        if (!osd) {
+        if (keep) {
             const histIdx = findInModel(historyModel, "notifId", nid)
             if (histIdx >= 0) historyModel.remove(histIdx)
             historyModel.insert(0, entry)
             while (historyModel.count > root.limits.maxHistory) {
+                const old = historyModel.get(historyModel.count - 1).notifId
                 historyModel.remove(historyModel.count - 1)
+                root._release(old, false)
             }
         }
 
-        if (root.dnd && urgency < root.misc.criticalUrg) return
+        if (root.dnd && urgency < root.misc.criticalUrg) { root._release(nid, false); return }
         addPopup(entry)
+    }
+
+    // ── SERVER SIDE ───────────────────────────────────────────────────────────
+    // Closes a notification on the server once neither the popups nor the history
+    // show it: dismissed by the user, or expired when it just went out of view
+    function _release(id, dismissed) {
+        if (findInModel(popupModel, "notifId", id) >= 0 || findInModel(historyModel, "notifId", id) >= 0) return
+        const notif = root._liveRefs[id]
+        if (!notif) return
+        root._forget(id, notif)
+        try { dismissed ? notif.dismiss() : notif.expire() } catch (e) {}
+    }
+
+    // Only drops the reference if it still belongs to this object (an id can be reused
+    // by a replacing notification)
+    function _forget(id, notif) {
+        const lrefs = root._liveRefs
+        if (lrefs[id] !== notif) return
+        delete lrefs[id]
+        root._liveRefs = lrefs
     }
 
     function findInModel(model, key, val) {
@@ -150,7 +178,9 @@ Singleton {
         } else {
             popupModel.insert(0, entry)
             while (popupModel.count > root.limits.maxPopups) {
+                const old = popupModel.get(popupModel.count - 1).notifId
                 popupModel.remove(popupModel.count - 1)
+                root._release(old, false)
             }
         }
     }
@@ -158,6 +188,7 @@ Singleton {
     function dismissPopup(id) {
         const idx = findInModel(popupModel, "notifId", id)
         if (idx >= 0) popupModel.remove(idx)
+        root._release(id, false)
     }
 
     function markRead(id) {
@@ -174,16 +205,16 @@ Singleton {
     function removeFromHistory(id) {
         const idx = findInModel(historyModel, "notifId", id)
         if (idx >= 0) historyModel.remove(idx)
-        dismissPopup(id)
-        let lrefs = root._liveRefs
-        delete lrefs[id]
-        root._liveRefs = lrefs
+        const p = findInModel(popupModel, "notifId", id)
+        if (p >= 0) popupModel.remove(p)
+        root._release(id, true)
     }
 
     function clearHistory() {
+        const ids = Object.keys(root._liveRefs)
         historyModel.clear()
         popupModel.clear()
-        root._liveRefs = {}
+        for (const id of ids) root._release(Number(id), true)
     }
 
     function invokeAction(notifId, actionId) {
@@ -209,8 +240,9 @@ Singleton {
                 if (action.identifier === actionId) {
                     if (typeof action.invoke === "function") {
                         action.invoke()
-                        console.log("invokeAction: OK id=" + notifId + " action=" + actionId)
                         invoked = true
+                        // Done with it, unless the app asked to keep it around
+                        if (!notif.resident) removeFromHistory(notifId)
                     }
                     break
                 }
