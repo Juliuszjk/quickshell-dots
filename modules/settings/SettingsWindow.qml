@@ -5,7 +5,8 @@ import Quickshell.Io
 import "../../theme.js" as Theme
 
 // SettingsWindow — the Settings window (title `quickshell-settings`, matched by a
-// Hyprland window rule). `qs ipc call settings open <tab>` / `toggle`.
+// Hyprland window rule). `qs ipc call settings open <tab>` / `toggle`. The body is
+// created when the window opens and destroyed when it closes.
 
 Window {
     id: rootWindow
@@ -19,8 +20,8 @@ Window {
     // Opens the window on a specific sidebar tab:
     //   0=Quickshell  1=Network  2=Bluetooth  3=Audio  4=Display
     function openTab(index) {
-        contentItem.sidebar.navigateTo(index)
         visible = true
+        contentLoader.item.sidebar.navigateTo(index)
         requestActivate()
     }
 
@@ -43,10 +44,12 @@ Window {
         border.color: Theme.border
         border.width: 1
 
-        Content {
-            id: contentItem
+        Loader {
+            id: contentLoader
             anchors.fill: parent
             anchors.margins: Theme.padCard
+            active: rootWindow.visible
+            sourceComponent: Content { }
         }
     }
 }

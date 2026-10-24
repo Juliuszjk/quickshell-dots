@@ -1,10 +1,12 @@
 import QtQuick
 import Quickshell.Services.Mpris
 import "../../../../components" as Lib
+import "../../../../services" as Svc
 
-// SeekBar — MediaCard's wavy progress line with a position handle. Dragging it
-// previews the new position and seeks on release. The wave moves only while
-// playing and not dragging.
+// SeekBar — wavy progress line with a position handle, used by the Dashboard's
+// media tile and the Media tab. Dragging it previews the new position and seeks on
+// release. The wave moves only while playing and not dragging. While it exists it
+// keeps Svc.Media polling the player's position.
 
 Item {
     id: root
@@ -23,6 +25,9 @@ Item {
         lineWidth: 2.5,
         gap:       6
     })
+
+    Component.onCompleted:   Svc.Media.acquirePosition()
+    Component.onDestruction: Svc.Media.releasePosition()
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property bool hasLength: root.length > 0.5

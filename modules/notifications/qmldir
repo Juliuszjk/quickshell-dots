@@ -2,6 +2,5 @@ module NotificationsModule
 
 NotificationPopup 1.0 NotificationPopup.qml
 
-PopupWrapper 1.0 popup/Wrapper.qml
 PopupContent 1.0 popup/Content.qml
 PopupNotification 1.0 popup/Notification.qml

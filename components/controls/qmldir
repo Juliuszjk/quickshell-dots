@@ -8,3 +8,4 @@ MediaButton 1.0 MediaButton.qml
 Toggle 1.0 Toggle.qml
 PillButton 1.0 PillButton.qml
 TrackSlider 1.0 TrackSlider.qml
+VerticalSlider 1.0 VerticalSlider.qml

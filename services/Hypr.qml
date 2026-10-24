@@ -20,18 +20,20 @@ Singleton {
     // Class from the last IPC snapshot, or the Wayland app id
     function classOf(t) { return t?.lastIpcObject?.class || t?.wayland?.appId || "" }
 
-    // Icons.forApp walks the whole map, so results are cached per class + title
-    property var _iconCache: ({})
-    property int _iconCacheSize: 0
+    // Icons.forApp walks the whole map, so results are cached per class + title.
+    // The object is only mutated, never reassigned: getIcon runs inside bindings, and
+    // writing a property there would be a binding loop.
+    readonly property var _iconCache: ({ size: 0, map: {} })
 
     function getIcon(cls, title) {
+        const c   = root._iconCache
         const key = (cls || "") + "\n" + (title || "")
-        const hit = root._iconCache[key]
+        const hit = c.map[key]
         if (hit !== undefined) return hit
-        if (root._iconCacheSize > 500) { root._iconCache = {}; root._iconCacheSize = 0 }
+        if (c.size > 500) { c.map = {}; c.size = 0 }
         const icon = root._resolveIcon(cls, title)
-        root._iconCache[key] = icon
-        root._iconCacheSize++
+        c.map[key] = icon
+        c.size++
         return icon
     }
 

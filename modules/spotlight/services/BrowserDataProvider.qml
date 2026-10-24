@@ -2,20 +2,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Safely reads Vivaldi Bookmarks (JSON) and History (via an isolated /tmp copy)
-// without ever locking or modifying Vivaldi's original database files.
+// BrowserDataProvider — Vivaldi bookmarks (JSON) and history for the web engine.
+// History is queried on a throwaway copy in $XDG_RUNTIME_DIR (deleted right after),
+// so Vivaldi's own database is never locked or modified. Nothing is read at
+// startup: WebSearchEngine calls refresh() each time Spotlight opens.
+
 Item {
     id: root
 
     readonly property string vivaldiDir:    Quickshell.env("HOME") + "/.config/vivaldi/Default"
     readonly property string bookmarksPath: vivaldiDir + "/Bookmarks"
     readonly property string historyPath:   vivaldiDir + "/History"
-    readonly property string tmpHistoryDb:  "/tmp/qs_vivaldi_history.db"
+    readonly property string runtimeDir:    Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string tmpHistoryDb:  runtimeDir + "/qs_vivaldi_history.db"
 
     property var bookmarksList: []
     property var historyList:   []
 
-    // SQL query executed exclusively on the isolated /tmp copy in read-only mode
+    // Runs read-only on the copy, then removes it
     readonly property string historyCmd:
         "if [ -f '" + root.historyPath + "' ]; then " +
         "cp -f '" + root.historyPath + "' '" + root.tmpHistoryDb + "' 2>/dev/null && " +
@@ -23,9 +27,8 @@ Item {
         "\"SELECT title, url, visit_count, typed_count FROM urls " +
         "WHERE hidden = 0 AND url NOT LIKE 'chrome-extension://%' AND url NOT LIKE 'vivaldi://%' AND url NOT LIKE 'file://%' " +
         "ORDER BY typed_count DESC, visit_count DESC, last_visit_time DESC LIMIT 600;\" 2>/dev/null; " +
+        "rm -f '" + root.tmpHistoryDb + "'; " +
         "fi"
-
-    Component.onCompleted: refresh()
 
     function refresh() {
         bookmarksFile.reload()
@@ -68,7 +71,7 @@ Item {
         id: bookmarksFile
         path: root.bookmarksPath
         watchChanges: false
-        preload: true
+        preload: false
         onTextChanged: {
             try {
                 const data = JSON.parse(text())

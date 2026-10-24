@@ -9,12 +9,18 @@ import Quickshell.Services.Mpris
 // `active` is the Media tab's player: the one picked in its selector while it exists,
 // else the one playing, else Spotify, else the first.
 // Quickshell reports position/length in seconds, but position only updates when
-// asked, so it's refreshed every `tickMs` while a player plays.
+// asked, so it's refreshed every `tickMs` while a player plays and something shows
+// it: views call acquirePosition() while they show it and releasePosition() after.
 
 Singleton {
     id: root
 
     readonly property int tickMs: 500
+
+    property int positionUsers: 0
+
+    function acquirePosition() { root.positionUsers++ }
+    function releasePosition() { root.positionUsers = Math.max(0, root.positionUsers - 1) }
 
     readonly property var players: Mpris.players.values
 
@@ -42,7 +48,7 @@ Singleton {
     Timer {
         interval: root.tickMs
         repeat:   true
-        running:  root.players.some(p => p.isPlaying)
+        running:  root.positionUsers > 0 && root.players.some(p => p.isPlaying)
         onTriggered: {
             for (const p of root.players)
                 if (p.isPlaying) p.positionChanged()

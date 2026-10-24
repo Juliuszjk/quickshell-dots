@@ -30,10 +30,27 @@ ShellRoot {
     OsdModule.OsdWindow                 { id: osd }
     NotificationsModule.NotificationPopup { id: notificationPopup }
     DashboardModule.Dashboard           { id: dashboard }
-    CalendarModule.CalendarMenu         { id: calendarMenu; visible: false }
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
+
+    // The calendar menu exists only while it's shown, like the wallpaper picker
+    Loader {
+        id: calendarMenu
+        active: false
+        sourceComponent: CalendarModule.CalendarMenu {
+            visible: false
+            onVisibleChanged: if (!visible) Qt.callLater(calendarMenu.unloadIfHidden)
+        }
+
+        function unloadIfHidden() { if (item && !item.visible) active = false }
+        function openAt(dateStr)  { active = true; item.openAt(dateStr) }
+        function toggle() {
+            if (active && item.visible) { item.visible = false; return }
+            active = true
+            item.visible = true
+        }
+    }
 
     GlobalShortcut {
         name: "spotlightToggle"
@@ -50,7 +67,7 @@ ShellRoot {
     GlobalShortcut {
         name: "calendarToggle"
         description: "Toggle calendar menu"
-        onPressed: calendarMenu.visible = !calendarMenu.visible
+        onPressed: calendarMenu.toggle()
     }
 
     GlobalShortcut {

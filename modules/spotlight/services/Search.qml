@@ -246,28 +246,29 @@ Item {
     }
 
     // ── RENDER ────────────────────────────────────────────────────────────────
+    // Rows are collected first and appended in one go, so the list updates once per key
     function renderList(keep) {
-        resultsModel.clear()
+        const rows = []
         let hasItems = false
 
         function divider() {
-            if (hasItems) resultsModel.append({ "name": "---", "iconSource": "", "iconText": "", "action": "", "type": "divider", "desc": "", "workspace": "" })
+            if (hasItems) rows.push({ "name": "---", "iconSource": "", "iconText": "", "action": "", "type": "divider", "desc": "", "workspace": "" })
         }
 
         function addSection(arr, mapper) {
             if (!arr || arr.length === 0) return
             divider()
-            for (const item of arr) resultsModel.append(mapper(item))
+            for (const item of arr) rows.push(mapper(item))
             hasItems = true
         }
 
         if (root.currentCalc) {
-            resultsModel.append({ "name": root.currentCalc.name, "iconSource": "", "iconText": "", "action": root.currentCalc.action, "type": "calc", "desc": "", "workspace": "" })
+            rows.push({ "name": root.currentCalc.name, "iconSource": "", "iconText": "", "action": root.currentCalc.action, "type": "calc", "desc": "", "workspace": "" })
             hasItems = true
         }
         if (root.currentTranslate) {
             divider()
-            resultsModel.append({ "name": root.currentTranslate.name, "iconSource": "", "iconText": "", "action": root.currentTranslate.action, "type": root.currentTranslate.type, "desc": "", "workspace": "" })
+            rows.push({ "name": root.currentTranslate.name, "iconSource": "", "iconText": "", "action": root.currentTranslate.action, "type": root.currentTranslate.type, "desc": "", "workspace": "" })
             hasItems = true
         }
 
@@ -282,6 +283,8 @@ Item {
         addSection(root.currentEmojis,    e  => ({ "name": e.name,  "iconSource": "",           "iconText": e.iconText,  "action": e.action,  "type": e.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentWeb,       w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": w.desc || "", "workspace": ""     }))
 
+        resultsModel.clear()
+        if (rows.length > 0) resultsModel.append(rows)
         root.rendered(keep === true)
     }
 }

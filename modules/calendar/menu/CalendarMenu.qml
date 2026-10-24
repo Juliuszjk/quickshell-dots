@@ -39,6 +39,7 @@ PanelWindow {
     property string searchQuery:  ""
     property bool   showEditor:   false
     property var    editingEvent: null
+    property string openDate:     ""   // day requested by openAt(), applied on show
 
     function _prevMonth() {
         const d = new Date(viewMonth)
@@ -74,21 +75,33 @@ PanelWindow {
         editingEvent = null
     }
 
-    // Opens on a given day ("yyyy-MM-dd"); showing resets to today, so the day is
-    // set after that
+    // Opens on a given day ("yyyy-MM-dd"); applied on show, after the reset to today
     function openAt(dateStr) {
-        visible = true
-        const d = Dates.parseDateStr(dateStr)
-        viewMonth    = new Date(d.getFullYear(), d.getMonth(), 1)
-        selectedDate = dateStr
+        openDate = dateStr
+        if (visible) _applyOpenDate()
+        else         visible = true
     }
 
+    function _applyOpenDate() {
+        if (openDate === "") return
+        const d = Dates.parseDateStr(openDate)
+        viewMonth    = new Date(d.getFullYear(), d.getMonth(), 1)
+        selectedDate = openDate
+        openDate     = ""
+    }
+
+    // A freshly created window reports visible=true twice (on show and once it's
+    // mapped), so the reset runs only on the first one
+    property bool _shown: false
+
     onVisibleChanged: {
-        if (visible) {
-            _resetCalendarState()
-            Svc.CalendarService.ensureFresh()
-            Qt.callLater(function() { monthPanel.forceActiveFocus() })
-        }
+        if (!visible) { _shown = false; return }
+        if (_shown) return
+        _shown = true
+        _resetCalendarState()
+        _applyOpenDate()
+        Svc.CalendarService.ensureFresh()
+        Qt.callLater(function() { monthPanel.forceActiveFocus() })
     }
 
     MouseArea {
