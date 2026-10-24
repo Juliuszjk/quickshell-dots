@@ -1,0 +1,9 @@
+#%PAM-1.0
+# qs-lock — PAM config of the Quickshell lock screen (modules/lock): only the
+# password check. No faillock, so the lock screen never locks the account out
+# (sudo, SSH and the TTY keep the system's faillock rules), and none of the
+# systemd-homed / shells / nologin lookups the login stack runs, which made
+# unlocking slow. nodelay drops pam_unix's own wait; unix_chkpwd still pauses
+# a couple of seconds after a wrong password.
+
+auth    required    pam_unix.so     nodelay

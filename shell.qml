@@ -9,6 +9,7 @@ import "modules/notifications" as NotificationsModule
 import "modules/dashboard" as DashboardModule
 import "modules/calendar" as CalendarModule
 import "modules/areapicker" as AreaPickerModule
+import "modules/lock" as LockModule
 import "modules/settings"
 
 // shell.qml — entry point: creates every module window and the global shortcuts
@@ -36,6 +37,7 @@ ShellRoot {
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
     AreaPickerModule.AreaPicker         { id: areaPicker }
+    LockModule.Lock                     { id: lockScreen }
 
     // The calendar menu exists only while it's shown, like the wallpaper picker
     Loader {
@@ -83,6 +85,14 @@ ShellRoot {
         name: "focusModeToggle"
         description: "Toggle focus mode (hide bar, flat decorations)"
         onPressed: Svc.FocusMode.toggle()
+    }
+
+    // hypridle's lock_cmd and Super+L go through `loginctl lock-session` → IPC;
+    // this is the direct route
+    GlobalShortcut {
+        name: "lock"
+        description: "Lock the screen"
+        onPressed: lockScreen.lock()
     }
 
     // Starts an area recording (picked in the area picker) or stops the running one

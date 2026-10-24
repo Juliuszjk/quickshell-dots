@@ -178,6 +178,8 @@ Singleton {
     // updates the LED state a little after the press, so the main keyboard is
     // read every 40 ms until it differs from the last known state (up to 8 tries)
     property var _locks: null
+    readonly property bool capsLock: _locks ? _locks.caps : false   // also for the lock screen
+    readonly property bool numLock:  _locks ? _locks.num  : true
     property int _tries: 0
     function checkLockKeys() {
         root._tries = 8

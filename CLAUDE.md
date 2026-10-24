@@ -123,6 +123,12 @@ modules/
                      styles in the bar (panel/: NotificationPanel grows out of the right block,
                      BarBackground draws it); shared/PopupFeed keeps leaving cards until animated out
   calendar/          Calendar menu + event editor (data from services/CalendarService)
+  lock/              Lock screen (WlSessionLock + PAM with assets/pam.d/qs-lock: pam_unix
+                     only, no faillock, so it never locks the account out): grim frames the
+                     screens before locking, LockSurface blurs them; clock, password, tiles,
+                     power (restart / shut down need the password). Entry: hypridle lock_cmd
+                     → `qs ipc call lock lock` (hyprlock as fallback), `quickshell:lock`.
+                     Hyprland has misc:allow_session_lock_restore so hyprlock can take over
   settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
   areapicker/        Screenshot / OCR area picker (`quickshell:areaPicker`, IPC `picker open
                      [copy|save|edit|text]`): grim freezes the monitor (PPM, ~35 ms), the window stays loaded
@@ -131,7 +137,7 @@ modules/
                      Satty, tesseract) and notifies the result; action "record" hands the
                      region to ScreenRecorder (`quickshell:recordToggle`)
   wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
-assets/              Icons, emoji data, profile picture
+assets/              Icons, emoji data, profile picture, pam.d/ (the lock screen's PAM config)
 scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
                      bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
                      qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
