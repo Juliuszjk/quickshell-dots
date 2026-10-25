@@ -87,16 +87,17 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      icons pinned to the bar, persisted in the state dir),
                      Toasts (state-change pills under the OSD: Caps/Num Lock via the
                      `lockKeys` shortcut, charger, power profile, BT audio, Game Mode,
-                     Night Light, USB drives via `udevadm monitor`; no history);
+                     Night Light, USB drives via `udevadm monitor`; no history),
+                     LockState (session lock up, set by modules/lock so the bar pauses);
                      CommandPoll helper
 utils/               Singletons: Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Dates, Motion (shared 30 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
+                     Dates, Motion (shared 20 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
                      gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
 components/          Shared UI library: controls/ (Toggle, TrackSlider, VerticalSlider,
                      PillButton, ExpressiveButton, ButtonBase…),
-                     effects/ (ClickRipple, Shimmer), widgets/ (Separator, SectionHeader,
+                     effects/ (ClickRipple, Shimmer, SmoothedValue), widgets/ (Separator, SectionHeader,
                      DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
 modules/
   bar/               Top bar: workspaces, title (track with progress ring + equalizer), tray
@@ -371,12 +372,20 @@ Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
 Performance (2026-10-24, measured with /proc/<pid>/stat and QSG_RENDER_TIMING): the monitor
 runs at 240 Hz, so frame-driven animations (FrameAnimation, RotationAnimation) redraw at
 240 fps, and separate timers drift out of phase and each force a frame. Continuous
-motion uses the shared `Motion` clock (utils, 30 fps, acquire()/release()); cava values
+motion uses the shared `Motion` clock (utils, 20 fps, acquire()/release()); cava values
 are published on its tick; WavyProgress slides a prebuilt Shape instead of repainting a
 Canvas. The drawer window is as wide as the drawer but keeps the screen height: resizing
 the surface with an unfolding menu stuttered on the first unfold. Tabs that drive a service through
 `Binding` also reset it in Component.onDestruction (a destroyed Binding doesn't restore).
-Playing music: Dashboard tab ~4–6 % of a core, Media ~9 %, closed ~1 %.
+Re-measured 2026-10-25: every drawer frame costs ~0.3 % of a core in qs and about as
+much in Hyprland (the drawer is 976×1600 and blurred), so Motion went from 30 to 20 fps.
+A `Behavior { NumberAnimation }` also steps at 240 Hz, so values that change all the time
+(gauges, graph scales, lyrics scroll/highlight) ease through `Lib.SmoothedValue` on the
+Motion clock instead (Performance 16 → 2 fps). The bar's track ring and bars pause under
+the lock (`Svc.LockState`; WlSessionLock doesn't signal `locked` going false, so Lock sets
+it by hand). Measure after a full restart: hot-reload experiments gave stale numbers.
+Playing music: closed ~3 %, Dashboard tab ~10–11 %, Media ~12 %, locked ~1.4 %; paused or
+nothing playing ~1 %. Memory 410–500 MB RSS, no growth over repeated open/close.
 
 Spotify like (user picked the Web API over Spicetify, 2026-10-23): `scripts/spotify-like`
 (stdlib Python: `login` with PKCE on http://127.0.0.1:8888/callback, `check|save|remove`

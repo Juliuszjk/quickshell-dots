@@ -35,3 +35,4 @@ singleton TrayPins 1.0 TrayPins.qml
 singleton ScreenRecorder 1.0 ScreenRecorder.qml
 singleton KeepAwake 1.0 KeepAwake.qml
 singleton Laptop 1.0 Laptop.qml
+singleton LockState 1.0 LockState.qml

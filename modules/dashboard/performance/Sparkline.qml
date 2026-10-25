@@ -1,4 +1,5 @@
 import QtQuick
+import "../../../components" as Lib
 
 // Sparkline — two filled line graphs over the same scale (network down / up),
 // standing in for Caelestia's C++ SparklineItem. The scale eases towards the
@@ -16,8 +17,12 @@ Canvas {
     property int   historyLength:  30
     property real  minMax:         1024
 
-    property real maxValue: Math.max(root.minMax, ...root.line1, ...root.line2)
-    Behavior on maxValue { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    readonly property real maxValue: scale.value
+    Lib.SmoothedValue {
+        id: scale
+        target:  Math.max(root.minMax, ...root.line1, ...root.line2)
+        epsilon: 1
+    }
 
     onLine1Changed:    requestPaint()
     onLine2Changed:    requestPaint()

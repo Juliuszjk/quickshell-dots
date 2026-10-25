@@ -21,7 +21,6 @@ Scope {
 
     readonly property string frameDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/qs-lock"
 
-    readonly property bool locked: sessionLock.locked
     property real   lockedAt:     0       // ms; notifications after it count as "while away"
     property bool   unlocking:    false   // surfaces play their exit, then the lock lets go
     property string pendingPower: ""      // "reboot" / "shutdown" waiting for the password
@@ -38,7 +37,8 @@ Scope {
         grab.running = true
     }
 
-    function framePath(screen) { return "file://" + root.frameDir + "/" + (screen ? screen.name : "") + ".ppm" }
+    // Empty until the surface has its screen, so the Image doesn't try "/.ppm"
+    function framePath(screen) { return screen?.name ? "file://" + root.frameDir + "/" + screen.name + ".ppm" : "" }
 
     function submit(password) {
         if (root.checking || root.unlocking || password === "") return
@@ -64,6 +64,8 @@ Scope {
             root.error        = ""
             root.failures     = 0
             sessionLock.locked = true
+            // Set by hand: WlSessionLock doesn't signal `locked` going back to false
+            Svc.LockState.locked = true
         }
     }
 
@@ -115,6 +117,7 @@ Scope {
         interval: 520
         onTriggered: {
             sessionLock.locked = false
+            Svc.LockState.locked = false
             root.unlocking = false
             Quickshell.execDetached(["rm", "-rf", root.frameDir])
         }

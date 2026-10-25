@@ -62,7 +62,7 @@ Item {
         }
     }
 
-    // Called by the Media tab's 30 fps tick; a FrameAnimation would redraw the
+    // Called by the Media tab's Motion tick; a FrameAnimation would redraw the
     // drawer at the monitor's refresh rate (240 Hz here)
     function step(dt) {
         for (let i = 0; i < shapes.count; i++) {

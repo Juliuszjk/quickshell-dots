@@ -106,8 +106,6 @@ Singleton {
         let lrefs = root._liveRefs
         lrefs[nid] = notif
         root._liveRefs = lrefs
-        // Closed by the app: the object goes away, the history entry stays
-        notif.closed.connect(() => root._forget(nid, notif))
 
         const entry = {
             notifId: nid,
@@ -121,6 +119,9 @@ Singleton {
             timeMs:  Date.now(),
             read:    false
         }
+
+        // Closed by the app: the object goes away, the history entry stays
+        notif.closed.connect(() => { root._forget(nid, notif); root._dropImage(nid, entry.image) })
 
         if (keep) {
             const histIdx = findInModel(historyModel, "notifId", nid)
@@ -155,6 +156,14 @@ Singleton {
         if (lrefs[id] !== notif) return
         delete lrefs[id]
         root._liveRefs = lrefs
+    }
+
+    // Image data sent with a notification (image://qsimage/…) lives only as long
+    // as its object, so the history entry falls back to the app icon after that
+    function _dropImage(id, image) {
+        if (!image.startsWith("image://qsimage/")) return
+        const idx = findInModel(historyModel, "notifId", id)
+        if (idx >= 0 && historyModel.get(idx).image === image) historyModel.setProperty(idx, "image", "")
     }
 
     function findInModel(model, key, val) {

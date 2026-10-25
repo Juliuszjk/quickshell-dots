@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
+import "../../../components" as Lib
 import "../../../components/widgets"
 import "../shared" as Shared
 
@@ -86,6 +87,7 @@ Shared.Tile {
         }
 
         Rectangle {
+            id: tempTrack
             Layout.fillWidth:       true
             Layout.preferredHeight: 6
             radius: 3
@@ -94,9 +96,14 @@ Shared.Tile {
             Rectangle {
                 height: parent.height
                 radius: parent.radius
-                width:  isNaN(root.temperature) ? 0 : Math.max(parent.height, parent.width * Math.min(1, root.temperature / 100))
+                width:  tempBar.value
                 color:  root.temperature > 90 ? Theme.accentRed : root.accent
-                Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+
+                Lib.SmoothedValue {
+                    id: tempBar
+                    target:  isNaN(root.temperature) ? 0 : Math.max(tempTrack.height, tempTrack.width * Math.min(1, root.temperature / 100))
+                    epsilon: 0.5
+                }
             }
         }
     }

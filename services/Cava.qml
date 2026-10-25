@@ -15,7 +15,7 @@ Singleton {
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property int bars:      60
-    readonly property int framerate: 30   // the Motion clock publishes at 30 fps anyway
+    readonly property int framerate: Motion.fps   // values are published on its tick anyway
     readonly property int maxRange:  1000
 
     // ── STATE ─────────────────────────────────────────────────────────────────

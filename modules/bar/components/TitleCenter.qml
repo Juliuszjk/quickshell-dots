@@ -9,8 +9,9 @@ import "../../../services" as Svc
 // playing) or, otherwise, the focused window's title, in a pill (merged bar
 // styles: in BarBackground's title tab, which takes this item's bounds). While a
 // track plays, a ring around the note shows its progress and three bars bounce
-// next to it; both step (position every 500 ms, bars ~9 times a second) instead
+// next to it; both step (position every 500 ms, bars 8 times a second) instead
 // of animating smoothly, so the bar isn't redrawn every frame for a whole song.
+// Both pause under the lock screen.
 
 Item {
     id: centerGroup
@@ -28,7 +29,7 @@ Item {
     width: (isPlaying ? mediaRow.implicitWidth : Math.min(titleText.implicitWidth, 500)) + 32
 
     // ── PROGRESS ──────────────────────────────────────────────────────────────
-    readonly property bool tracking: isPlaying && visible
+    readonly property bool tracking: isPlaying && visible && !Svc.LockState.locked
     readonly property real progress: player && player.length > 0 ? Math.min(1, player.position / player.length) : 0
 
     property bool _polling: false
@@ -43,7 +44,7 @@ Item {
 
     property var eq: [0.3, 0.3, 0.3]
     Timer {
-        interval: 110
+        interval: 125
         repeat:   true
         running:  centerGroup.tracking
         onTriggered: centerGroup.eq = [Math.random(), Math.random(), Math.random()]

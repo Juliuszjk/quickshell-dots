@@ -21,7 +21,7 @@ Item {
     implicitHeight: 330
 
     // ── MOTION ────────────────────────────────────────────────────────────────
-    // The cover and the background shapes step on the shared 30 fps Motion clock
+    // The cover and the background shapes step on the shared Motion clock
     readonly property bool ticking: root.active && root.visible && (root.player?.isPlaying ?? false)
     onTickingChanged:        ticking ? Motion.acquire() : Motion.release()
     Component.onCompleted:   { if (ticking) Motion.acquire(); updateLyrics() }

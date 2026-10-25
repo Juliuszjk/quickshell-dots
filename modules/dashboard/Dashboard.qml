@@ -90,7 +90,9 @@ Scope {
     }
 
     // ── HOVER TRIGGER ─────────────────────────────────────────────────────────
-    // A thin strip on the top edge; off while a window is fullscreen (games)
+    // A thin strip on the top edge; off while a window is fullscreen (games), so
+    // nothing sits over it. While the drawer is open it only stops taking input:
+    // hiding it would destroy and recreate the surface on every open and close
     PanelWindow {
         id: trigger
 
@@ -98,15 +100,18 @@ Scope {
         implicitWidth:  root.triggerWidth
         implicitHeight: root.triggerHeight
         color:          "transparent"
-        visible:        !root.open && !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
+        visible:        !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
+        mask:           Region { item: root.open ? null : hoverArea }
 
         exclusionMode:           ExclusionMode.Ignore
         WlrLayershell.layer:     WlrLayer.Overlay
         WlrLayershell.namespace: "shell-dashboard-trigger"
 
         MouseArea {
+            id: hoverArea
             anchors.fill: parent
             hoverEnabled: true
+            enabled:      !root.open
             onEntered:    root.show()
         }
     }

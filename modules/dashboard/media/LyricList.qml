@@ -2,10 +2,13 @@ import QtQuick
 import Qt5Compat.GraphicalEffects
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../../../components" as Lib
 
 // LyricList — scrolling lyrics after Caelestia's: the line being sung is
 // highlighted and kept in the middle, the edges fade out. Clicking a synced line
-// seeks there. Shows "Loading…" / "No lyrics found" otherwise.
+// seeks there. Shows "Loading…" / "No lyrics found" otherwise. The scroll and
+// the highlight ease on the Motion clock (SmoothedValue): ListView's highlight
+// move and a ColorAnimation would redraw the drawer at 240 Hz on every line.
 
 Item {
     id: root
@@ -47,13 +50,29 @@ Item {
         interactive: !Svc.Lyrics.synced
 
         currentIndex: Svc.Lyrics.synced ? Svc.Lyrics.indexForTime(Svc.Media.active?.position ?? 0) : -1
-        highlightRangeMode:      Svc.Lyrics.synced ? ListView.ApplyRange : ListView.NoHighlightRange
-        highlightMoveDuration:   400
-        highlightMoveVelocity:   -1
-        preferredHighlightBegin: (height - (currentItem?.height ?? 0)) / 2
-        preferredHighlightEnd:   (height + (currentItem?.height ?? 0)) / 2
 
-        onModelChanged: Qt.callLater(() => list.positionViewAtIndex(Math.max(0, list.currentIndex), ListView.Center))
+        // The sung line in the middle, as far as the ends of the list allow
+        Lib.SmoothedValue {
+            id: scroll
+            target: {
+                const item = list.currentItem
+                if (!item) return list.originY
+                const centred = item.y + item.height / 2 - list.height / 2
+                return Math.max(list.originY, Math.min(centred, list.originY + list.contentHeight - list.height))
+            }
+            epsilon: 0.5
+        }
+        Binding {
+            target:   list
+            property: "contentY"
+            value:    scroll.value
+            when:     Svc.Lyrics.synced
+        }
+
+        onModelChanged: Qt.callLater(() => {
+            if (Svc.Lyrics.synced) scroll.jump()
+            else list.positionViewAtBeginning()
+        })
 
         delegate: Text {
             id: line
@@ -67,10 +86,11 @@ Item {
             font.family:    Theme.textFont
             font.pixelSize: 14
             font.weight:    current ? 600 : 400
-            color: current ? Theme.accent : lineMouse.containsMouse && Svc.Lyrics.synced ? Theme.fgMain : Theme.fgMuted
-            opacity: current || !Svc.Lyrics.synced ? 1 : 0.6
-            Behavior on color   { ColorAnimation  { duration: 200 } }
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            color:   Qt.tint(lineMouse.containsMouse && Svc.Lyrics.synced ? Theme.fgMain : Theme.fgMuted,
+                             Qt.alpha(Theme.accent, glow.value))
+            opacity: Svc.Lyrics.synced ? 0.6 + 0.4 * glow.value : 1
+
+            Lib.SmoothedValue { id: glow; target: line.current ? 1 : 0; duration: 200 }
 
             MouseArea {
                 id: lineMouse

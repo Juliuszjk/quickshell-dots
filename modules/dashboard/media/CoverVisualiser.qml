@@ -26,7 +26,7 @@ Item {
     property string lastArtUrl: ""
     onArtUrlChanged: if (artUrl.length > 0) lastArtUrl = artUrl
 
-    // One turn every 23.5 s, driven by the Media tab's 30 fps tick
+    // One turn every 23.5 s, driven by the Media tab's Motion tick
     function step(dt) { frame.rotation = (frame.rotation - dt * 360 / 23.5) % 360 }
 
     // ── BARS ──────────────────────────────────────────────────────────────────

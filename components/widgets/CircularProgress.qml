@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
 import "../../theme.js" as Theme
+import "../effects"
 
 // CircularProgress — round gauge after Caelestia's: a track arc and a value arc
 // with round caps and a small gap between them. Full circle by default; set
 // startAngle / sweepAngle for an open gauge (e.g. -225 / 270). Content placed
-// inside it is centred by the owner. value is 0..1 and animates.
+// inside it is centred by the owner. value is 0..1 and eases on the Motion clock.
 
 Item {
     id: root
@@ -20,8 +21,8 @@ Item {
     property int   implicitSize: 100
 
     readonly property real clampedVal: isNaN(value) ? 0 : Math.max(0, Math.min(1, value))
-    property real shownVal: clampedVal
-    Behavior on shownVal { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+    readonly property real shownVal: smooth.value
+    SmoothedValue { id: smooth; target: root.clampedVal }
 
     implicitWidth:  implicitSize
     implicitHeight: implicitSize
