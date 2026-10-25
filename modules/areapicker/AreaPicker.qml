@@ -11,7 +11,9 @@ import "../../services" as Svc
 // of that frame; the window cuts the selection out of it through
 // scripts/area-shot, so the result is exactly what was on screen. `action`
 // ("copy", "save", "edit", "text", "record") runs right after the selection;
-// empty leaves the choice to the toolbar. "record" hands the region to
+// empty leaves the choice to the toolbar, which also switches between a
+// screenshot and a recording (it opens on the screenshot side unless the
+// action is "record"). "record" hands the region to
 // Svc.ScreenRecorder once the picker is gone, so it isn't in the recording.
 // Mode "screen" without an action copies the whole monitor right away, still
 // through the window for its flash and thumbnail (Dashboard → Tools → Screen).

@@ -13,7 +13,9 @@ import "../../utils"
 // screen dims, a crosshair follows the pointer, windows light up under it. Drag
 // for a rectangle or click a window to take it whole (Window mode only takes
 // windows, Screen takes the monitor); then Copy / Save / Edit / Text from the
-// toolbar, or Enter to copy. After an action the frame and the chrome fade
+// toolbar, or Enter to copy. The toolbar's first switch (or Tab) turns the
+// picker into a recorder: Record with desktop audio / mic chips, Enter records.
+// After an action the frame and the chrome fade
 // away, the window stops taking input, and a thumbnail of the shot springs to
 // the bottom-right corner while scripts/area-shot runs (it notifies the result).
 
@@ -40,6 +42,7 @@ PanelWindow {
     readonly property real radius: 10
 
     // ── STATE ─────────────────────────────────────────────────────────────────
+    property string kind:     "shot"   // "shot" or "record"
     property string mode:     "area"
     property bool   done:     false
     property bool   hasSel:   false
@@ -60,6 +63,7 @@ PanelWindow {
     // The window stays loaded between shots, so a shot only swaps the frame in
     function start(action, startMode) {
         preset = action || ""
+        kind = preset === "record" ? "record" : "shot"
         mode = "area"; done = false; hasSel = false; selAnim = false; dragging = false
         hover = -1; cx = -1; cy = -1; wins = []
         landed = false; shotDone = false
@@ -88,6 +92,12 @@ PanelWindow {
         selAnim = hasSel
         sx = x; sy = y; sw = w; sh = h
         hasSel = true
+    }
+    // A switch by hand drops the preset, so the selection waits for a click
+    function setKind(k) {
+        if (done || kind === k) return
+        kind = k
+        preset = ""
     }
     function setMode(m) {
         mode = m
@@ -122,7 +132,8 @@ PanelWindow {
     }
 
     // ── ACTION ────────────────────────────────────────────────────────────────
-    readonly property var actions: preset === "record" ? [{ id: "record", label: "Record", icon: "󰑋" }] : [
+    readonly property string defaultAction: kind === "record" ? "record" : "copy"
+    readonly property var actions: kind === "record" ? [{ id: "record", label: "Record", icon: "󰑋" }] : [
         { id: "copy", label: "Copy", icon: "󰆏" },
         { id: "save", label: "Save", icon: "󰇚" },
         { id: "edit", label: "Edit", icon: "󰏫" },
@@ -136,6 +147,7 @@ PanelWindow {
 
     function act(id) {
         if (!hasSel || done || sw < 2 || sh < 2) return
+        if (id === "record" && Svc.ScreenRecorder.recording) return
         done = true
         if (id === "record") {
             const ox = screen ? screen.x : 0, oy = screen ? screen.y : 0
@@ -346,8 +358,9 @@ PanelWindow {
                 Text { text: "Frozen"; font.family: Theme.textFont; font.pixelSize: 12; font.weight: 700; color: Theme.fgMain }
                 Text {
                     text: win.preset === "text"   ? "Select the text · Esc cancels"
-                        : win.preset === "record" ? "Select what to record · Esc cancels"
-                        :                           "Esc cancels · Enter copies"
+                        : win.kind === "record"   ? (Svc.ScreenRecorder.recording ? "Already recording · stop it from the bar"
+                                                                                  : "Enter records · Tab for a screenshot · Esc cancels")
+                        :                           "Enter copies · Tab to record · Esc cancels"
                     font.family: Theme.textFont; font.pixelSize: 12; color: Theme.fgMuted
                 }
             }
@@ -367,42 +380,37 @@ PanelWindow {
             scale: 0.85
             SpringAnimation on scale { id: toolbarIn; running: false; to: 1; spring: 4.5; damping: 0.35; epsilon: 0.002 }
 
+            // The whole bar is out of the picker's reach: no crosshair, window
+            // highlight or new selection between the buttons
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled:    true
+                acceptedButtons: Qt.AllButtons
+                cursorShape:     Qt.ArrowCursor
+            }
+
             Row {
                 id: toolRow
                 anchors.centerIn: parent
                 spacing: 6
 
+                // Screenshot / recording
+                Segmented {
+                    model: [{ id: "shot", label: "Screenshot", icon: "󰄀" },
+                            { id: "record", label: "Record", icon: "󰑋" }]
+                    current: win.kind
+                    onPicked: key => win.setKind(key)
+                }
+
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 22; color: Theme.border }
+
                 // Modes
-                Rectangle {
-                    width: modeRow.implicitWidth
-                    height: 34
-                    radius: 17
-                    color: Theme.subtleFill
-                    Row {
-                        id: modeRow
-                        Repeater {
-                            model: [{ id: "area", label: "Area", icon: "󰩭" },
-                                    { id: "window", label: "Window", icon: "󰖯" },
-                                    { id: "screen", label: "Screen", icon: "󰍹" }]
-                            delegate: Rectangle {
-                                required property var modelData
-                                readonly property bool on: win.mode === modelData.id
-                                width: modeContent.implicitWidth + 26
-                                height: 34
-                                radius: 17
-                                color: on ? Theme.accent : (modeMouse.containsMouse ? Theme.subtleFillHover : "transparent")
-                                Behavior on color { ColorAnimation { duration: 140 } }
-                                Row {
-                                    id: modeContent
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.icon; font.family: Theme.iconFont; font.pixelSize: 14; color: parent.parent.on ? Theme.fgOnAccent : Theme.fgMain }
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.family: Theme.textFont; font.pixelSize: 12; font.weight: 700; color: parent.parent.on ? Theme.fgOnAccent : Theme.fgMain }
-                                }
-                                MouseArea { id: modeMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.setMode(modelData.id) }
-                            }
-                        }
-                    }
+                Segmented {
+                    model: [{ id: "area", label: "Area", icon: "󰩭" },
+                            { id: "window", label: "Window", icon: "󰖯" },
+                            { id: "screen", label: "Screen", icon: "󰍹" }]
+                    current: win.mode
+                    onPicked: key => win.setMode(key)
                 }
 
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 22; color: Theme.border }
@@ -412,7 +420,7 @@ PanelWindow {
                     model: win.actions
                     delegate: Rectangle {
                         required property var modelData
-                        readonly property bool usable: win.hasSel
+                        readonly property bool usable: win.hasSel && !(modelData.id === "record" && Svc.ScreenRecorder.recording)
                         width: actContent.implicitWidth + 24
                         height: 34
                         radius: 17
@@ -427,6 +435,37 @@ PanelWindow {
                             Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.family: Theme.textFont; font.pixelSize: 12; font.weight: 700; color: Theme.fgMain }
                         }
                         MouseArea { id: actMouse; anchors.fill: parent; hoverEnabled: true; enabled: parent.usable; cursorShape: Qt.PointingHandCursor; onClicked: win.act(modelData.id) }
+                    }
+                }
+
+                // Recording options, the same ones as Dashboard → Tools
+                Repeater {
+                    model: win.kind === "record"
+                        ? [{ id: "desktop", label: "Audio", icon: "󰕾" }, { id: "mic", label: "Mic", icon: "󰍬" }] : []
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool on: modelData.id === "mic" ? Svc.ScreenRecorder.mic : Svc.ScreenRecorder.desktopAudio
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: optContent.implicitWidth + 22
+                        height: 30
+                        radius: 15
+                        color: on ? Qt.alpha(Theme.accent, 0.18) : (optMouse.containsMouse ? Theme.subtleFillHover : Theme.subtleFill)
+                        Behavior on color { ColorAnimation { duration: 140 } }
+                        Row {
+                            id: optContent
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.icon; font.family: Theme.iconFont; font.pixelSize: 13; color: parent.parent.on ? Theme.accent : Theme.fgMuted }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.family: Theme.textFont; font.pixelSize: 11; font.weight: 700; color: parent.parent.on ? Theme.fgMain : Theme.fgMuted }
+                        }
+                        MouseArea {
+                            id: optMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: if (modelData.id === "mic") Svc.ScreenRecorder.mic = !Svc.ScreenRecorder.mic
+                                       else Svc.ScreenRecorder.desktopAudio = !Svc.ScreenRecorder.desktopAudio
+                        }
                     }
                 }
             }
@@ -496,11 +535,48 @@ PanelWindow {
         ScriptAction { script: win.finished() }
     }
 
+    // ── SEGMENTED SWITCH ──────────────────────────────────────────────────────
+    component Segmented: Rectangle {
+        id: seg
+        property var    model:   []
+        property string current: ""
+        signal picked(string key)
+
+        width: segRow.implicitWidth
+        height: 34
+        radius: 17
+        color: Theme.subtleFill
+        Row {
+            id: segRow
+            Repeater {
+                model: seg.model
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool on: seg.current === modelData.id
+                    width: segContent.implicitWidth + 26
+                    height: 34
+                    radius: 17
+                    color: on ? Theme.accent : (segMouse.containsMouse ? Theme.subtleFillHover : "transparent")
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Row {
+                        id: segContent
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.icon; font.family: Theme.iconFont; font.pixelSize: 14; color: parent.parent.on ? Theme.fgOnAccent : Theme.fgMain }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.label; font.family: Theme.textFont; font.pixelSize: 12; font.weight: 700; color: parent.parent.on ? Theme.fgOnAccent : Theme.fgMain }
+                    }
+                    MouseArea { id: segMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.id) }
+                }
+            }
+        }
+    }
+
     // ── KEYS ──────────────────────────────────────────────────────────────────
     Item {
         focus: true
         Keys.onEscapePressed: if (!win.done) win.finished()
-        Keys.onReturnPressed: win.act(win.preset || "copy")
-        Keys.onEnterPressed:  win.act(win.preset || "copy")
+        Keys.onReturnPressed: win.act(win.preset || win.defaultAction)
+        Keys.onEnterPressed:  win.act(win.preset || win.defaultAction)
+        Keys.onTabPressed:    win.setKind(win.kind === "record" ? "shot" : "record")
     }
 }

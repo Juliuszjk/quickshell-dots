@@ -256,8 +256,9 @@ there with the `noted` MCP tools (`set_task_done`). Decisions the user made:
 - **Helper scripts live in the repo** (`scripts/`, linked by `setup.sh`), so the repo is
   the single source of truth. A new script goes there too; read it for private data
   before committing. `cycle-night` and `GameMode` were deleted (replaced by the
-  NightLight and GameMode services). Other `~/.local/bin` scripts (ScreenShot,
-  screenrecording, AirplaneMode…) belong to the Hyprland setup, not this repo.
+  NightLight and GameMode services). Other `~/.local/bin` scripts (AirplaneMode, TouchPad,
+  CameraToggle, Dropterminal…; ScreenShot and screenrecording were deleted, the area
+  picker and scripts/screen-record replace them) belong to the Hyprland setup, not this repo.
 - **The Dashboard's media tile (MediaTile) is Spotify-only on purpose**, because other
   players (Vivaldi) were detected badly. Supporting more players is an open TODO, not a bug.
 - **Fonts:** Inter for text (see *Theming*).

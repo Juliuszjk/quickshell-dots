@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sounds — play a short freedesktop sound: --volume, --screenshot or --error.
-# Used by volume, ScreenShot and screenrecording.
+# Used by scripts/volume.
 theme="freedesktop"
 mute=false
 muteScreenshots=false
