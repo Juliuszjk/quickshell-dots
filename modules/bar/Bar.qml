@@ -86,6 +86,7 @@ PanelWindow {
         readonly property bool merged: Svc.BarStyle.merged
         readonly property real edgeY:  win.barH
         readonly property real inset:  Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0
+        readonly property real blockL: win.rightEnd   // the right block's inner edge
     }
 
     Item {

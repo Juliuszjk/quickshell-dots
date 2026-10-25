@@ -104,6 +104,7 @@ BarDropdownMenu {
             
             Layout.fillWidth: true
             Layout.preferredHeight: entry.isSeparator ? 1 : 32
+            implicitWidth: entry.isSeparator ? 0 : itemRow.implicitWidth + 12
             color: itemMouse.containsMouse && !entry.isSeparator ? Theme.bgItemHover : "transparent"
             radius: 6
 
@@ -116,6 +117,7 @@ BarDropdownMenu {
             }
 
             RowLayout {
+                id: itemRow
                 anchors.fill: parent
                 anchors.margins: 6
                 visible: !entry.isSeparator
@@ -135,6 +137,7 @@ BarDropdownMenu {
                     font.family: Theme.textFont
                     font.pixelSize: 13
                     Layout.fillWidth: true
+                    Layout.maximumWidth: 360
                     elide: Text.ElideRight
                 }
 

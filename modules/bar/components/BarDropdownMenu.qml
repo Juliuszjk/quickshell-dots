@@ -119,7 +119,11 @@ Item {
     readonly property real clampedX: Math.max(edgeL + root.margin, Math.min(pill.x, edgeR - root.margin - menuW))
     readonly property bool snapL: merged && clampedX <= edgeL + root.margin + 0.5
     readonly property bool snapR: merged && !snapL && clampedX + menuW >= edgeR - root.margin - 0.5
-    readonly property real bodyX: snapL ? edgeL : (snapR ? edgeR - menuW : clampedX)
+    // A body this close to the right block's inner edge has no bar above its
+    // left fillet, so it lines up with the block and its side runs into it
+    readonly property real blockL: merged ? overlay.blockL : 0
+    readonly property bool snapB:  merged && !snapL && Math.abs(clampedX - blockL) < fillet + cornerR
+    readonly property real bodyX: snapL ? edgeL : (snapR ? edgeR - menuW : (snapB ? blockL : clampedX))
     readonly property real neckY: merged ? overlay.edgeY : pill.y + pill.height
 
     readonly property real targetH: root.open ? menuColumn.implicitHeight + (isCompact && !merged ? fillet + 12 : 16) : 0
@@ -193,10 +197,14 @@ Item {
         const cR = Math.min(cornerR, h / 2)
         const A  = (r, s, x, y) => ` A ${r} ${r} 0 0 ${s} ${x} ${y}`
 
-        let d = ` M ${snapL ? bx : bx - f} ${by} L ${snapR ? br : br + f} ${by}`
+        // Snapped to the block, the top starts inside it to cover its convex corner
+        const tr = snapR ? br : br + f
+        let d = snapB ? ` M ${bx} ${by - cR} L ${tr} ${by - cR} L ${tr} ${by}`
+                      : ` M ${snapL ? bx : bx - f} ${by} L ${tr} ${by}`
         d += snapR ? ` L ${br} ${bb + f}` + A(f, 0, br - f, bb)
                    : A(f, 0, br, by + f) + ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
         d += snapL ? ` L ${bx + f} ${bb}` + A(f, 0, bx, bb + f) + ` L ${bx} ${by}`
+           : snapB ? ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR)
                    : ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR) + ` L ${bx} ${by + f}` + A(f, 0, bx - f, by)
         return d + " Z"
     }

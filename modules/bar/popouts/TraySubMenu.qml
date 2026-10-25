@@ -75,6 +75,7 @@ PopupWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: isSep ? 1 : 32
                     Layout.minimumWidth: 180
+                    implicitWidth: isSep ? 0 : childRow.implicitWidth + 12
                     color: itemMouse.containsMouse && !isSep ? Theme.bgItemHover : "transparent"
                     radius: 6
                     visible: entry !== null
@@ -88,6 +89,7 @@ PopupWindow {
                     }
 
                     RowLayout {
+                        id: childRow
                         anchors.fill: parent
                         anchors.margins: 6
                         visible: !parent.isSep
@@ -107,6 +109,7 @@ PopupWindow {
                             font.family: Theme.textFont
                             font.pixelSize: 13
                             Layout.fillWidth: true
+                            Layout.maximumWidth: 360
                             elide: Text.ElideRight
                         }
 
