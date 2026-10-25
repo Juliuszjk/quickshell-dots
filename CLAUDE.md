@@ -92,7 +92,7 @@ services/            Singletons for system state: Audio (Pipewire), Brightness, 
                      CommandPoll helper
 utils/               Singletons: Colors (derived from theme.js), Icons (the one
                      app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Dates, Motion (shared 20 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
+                     Dates, Motion (shared 60 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
                      gcal-event.py: delete one event by id
                      through the Calendar API with gcalcli's credentials)
 components/          Shared UI library: controls/ (Toggle, TrackSlider, VerticalSlider,
@@ -373,13 +373,13 @@ Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
 Performance (2026-10-24, measured with /proc/<pid>/stat and QSG_RENDER_TIMING): the monitor
 runs at 240 Hz, so frame-driven animations (FrameAnimation, RotationAnimation) redraw at
 240 fps, and separate timers drift out of phase and each force a frame. Continuous
-motion uses the shared `Motion` clock (utils, 20 fps, acquire()/release()); cava values
+motion uses the shared `Motion` clock (utils, 60 fps, acquire()/release()); cava values
 are published on its tick; WavyProgress slides a prebuilt Shape instead of repainting a
 Canvas. The drawer window is as wide as the drawer but keeps the screen height: resizing
 the surface with an unfolding menu stuttered on the first unfold. Tabs that drive a service through
 `Binding` also reset it in Component.onDestruction (a destroyed Binding doesn't restore).
 Re-measured 2026-10-25: every drawer frame costs ~0.3 % of a core in qs and about as
-much in Hyprland (the drawer is 976×1600 and blurred), so Motion went from 30 to 20 fps.
+much in Hyprland (the drawer is 976×1600 and blurred), so Motion went from 30 to 20 fps; on 2026-10-25 it went to 60 fps because 20 looked choppy in Media and Performance (only the Dashboard and popups use it, briefly).
 A `Behavior { NumberAnimation }` also steps at 240 Hz, so values that change all the time
 (gauges, graph scales, lyrics scroll/highlight) ease through `Lib.SmoothedValue` on the
 Motion clock instead (Performance 16 → 2 fps). The bar's track ring and bars pause under
