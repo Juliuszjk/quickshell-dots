@@ -1,412 +1,143 @@
 # CLAUDE.md
 
-Personal Quickshell desktop shell for Hyprland on CachyOS. My job here: understand the
-code, customize it on request, keep it visually and structurally consistent, and keep
-private data out of git so the repo can be published on GitHub.
+Personal Quickshell desktop shell for Hyprland on CachyOS. Keep it visually and
+structurally consistent, and keep private data out of git (the repo will go public).
 
 ## Working agreement
 
-- **Talk to the user in Polish.** Everything that lands in the repo (code comments, commit
-  messages, README, this file) is in **English**.
-- **Never commit or push without explicit approval.** Flow for every change:
-  1. Make the change and verify it (see *Verifying changes*).
-  2. Show a short summary and the diff (`git diff --stat` + relevant hunks). **Always end
-     with a "Co przetestować" list:** concrete clicks/shortcuts the user can do to see
-     each change working, especially parts I couldn't verify myself (lazy-loaded
-     windows, anything that touches real data).
-  3. Wait for the user to approve.
-  4. Then commit straight to `main` and push. No branches or PRs unless the user asks.
-- Approval covers only the change that was shown. A new change needs new approval.
-- Ask when a request is ambiguous; the user prefers questions over guesses.
-- Don't create `*.bak*` / backup copies of files. Git history is the backup.
-- Before every commit, run the privacy check (see *Private data*). A leak blocks the commit.
+- Talk to the user in **Polish**; everything in the repo (code, comments, commits, docs)
+  is in **English**.
+- **Never commit or push without explicit approval.** Flow: make the change → verify it →
+  show `git diff --stat` + relevant hunks, ending with a **"Co przetestować"** list
+  (concrete clicks/shortcuts, especially what I couldn't verify) → wait for approval →
+  commit straight to `main` and push. Approval covers only the change shown.
+- Ask when a request is ambiguous. No `*.bak*` copies (git is the backup).
+- Run the privacy check (*Private data*) before every commit; a leak blocks it.
+- Tasks are tracked in the Noted note **"TODO quickshell"** (notebook Linux); tick done
+  items with `set_task_done` after the commit.
 
 ## Runtime
 
-- Binary: `quickshell` / `qs` is the official **Quickshell 0.3.2** (Arch package
-  `quickshell`; switched from the noctalia-qs fork on 2026-10-19). Docs:
-  quickshell.org/docs. Windows created by it have class `org.quickshell`.
-- Started by Hyprland: `~/.config/hypr/autostart.lua` (`quickshell &`).
-- Keybinds live outside this repo in `~/.config/hypr/keybinds.lua` and call
-  `hl.dsp.global("quickshell:<name>")`, which maps to `GlobalShortcut { name: ... }` in
-  `shell.qml`. When adding or renaming a shortcut, update both places and tell the user,
-  because the Hyprland side isn't in this repo.
-- Window rules (e.g. `quickshell-settings`, matched by class `org.quickshell` + title) are
-  in `~/.config/hypr/rules.lua`, and so is the blur list of layer namespaces
-  (`shell-bar`, `shell-dashboard`, `osd`…). A new or renamed layer namespace needs it updated.
-  The bar's dropdowns (Wi-Fi, Bluetooth, tray) are drawn inside the `shell-bar` surface
-  (screen-tall, masked; `BarDropdownMenu` draws pill + menu as one shape), so they share
-  the bar's blur. In the merged bar styles (`Svc.BarStyle`: docked, liquid, frame) the
-  bar is one `BarBackground` shape and open dropdowns join that same path. The "frame"
-  style reserves the edges through invisible `shell-frame` layers (`FrameZones`, not
-  blurred) while the bar ignores exclusive zones. Only tray submenus are still xdg-popups, blurred by the separate
-  `blur_popups = true` layer rule there (`decoration.blur.popups` covers window popups only).
-- Other apps are themed by matugen templates outside this repo
-  (`~/.config/matugen/templates/`, e.g. `qt-colors.conf` → qt6ct/qt5ct palette).
-  Polkit prompts come from `hyprpolkitagent` (started in `autostart.lua`).
+- Official **Quickshell 0.3.2** (`quickshell` / `qs`, docs: quickshell.org/docs), window
+  class `org.quickshell`, started from `~/.config/hypr/autostart.lua`.
+- Outside the repo (tell the user when they need changing):
+  - `~/.config/hypr/keybinds.lua`: `hl.dsp.global("quickshell:<name>")` ↔
+    `GlobalShortcut { name }` in `shell.qml`.
+  - `~/.config/hypr/rules.lua`: window rules and the **blur list of layer namespaces**
+    (`shell-bar`, `shell-dashboard`, `osd`…); a new/renamed layer must be added there.
+  - matugen templates in `~/.config/matugen/templates/` theme other apps.
+- Bar dropdowns (Wi-Fi, Bluetooth, tray) are drawn inside the `shell-bar` surface, so
+  they share its blur; in merged bar styles (`Svc.BarStyle`: docked, liquid, frame) they
+  join the single `BarBackground` path. Only tray submenus are xdg-popups (blurred by
+  `blur_popups = true`).
 
 ## Verifying changes
 
-- Allowed: restarting the shell and reading its logs.
-  - Restart: `qs-theme-reload` (`scripts/`, linked into `~/.local/bin`; kills quickshell,
-    clears `.qmlc` caches, starts it again), or `pkill -x quickshell; quickshell >/dev/null 2>&1 & disown`.
-  - Logs: `qs log` (or run `quickshell` in the foreground briefly) and look for QML
-    errors/warnings from the files I touched.
-- Not allowed without asking: screenshots of the user's screen.
-- Quickshell hot-reloads on file save, so a broken edit can blank the bar right away.
-  Check the log after each edit.
+- Restart: `qs-theme-reload` (kills qs, clears `.qmlc`, restarts). Logs: `qs log`; check
+  for QML errors from touched files after every edit (hot-reload can blank the bar).
+- No screenshots of the user's screen without asking.
+- Measure performance only after a full restart (hot-reload numbers are stale).
 
 ## Architecture
 
 ```
-shell.qml            Root: instantiates every module + GlobalShortcuts, wires bar/Dashboard → settings/calendar
-theme.js             GENERATED by matugen. Colors, radii, paddings, fonts (.pragma library)
-services/            Singletons for system state: Audio (Pipewire), Brightness, Battery (UPower),
-                     BluetoothService, Media (Mpris), Network, PowerActions, Hypr, Updates,
-                     NotificationService, FocusMode, TitleState, BarStyle (bar look:
-                     pills/docked/liquid/frame, persisted), AvatarState, Private,
-                     Hardware (device names: backlight, Wi-Fi interface, battery),
-                     CalendarService (gcalcli), Weather (weather.sh), Cava (spectrum for
-                     the Media tab), Lyrics (lrclib.net, synced LRC), NightLight
-                     (hyprsunset), HyprConfig (Hyprland config paths + `getn` reader),
-                     GameMode (no animations/blur/gaps) and FocusMode (no gaps/borders,
-                     bar hidden), both written to theme.lua through HyprOverrides
-                     (restores the previous values; originals cached in ~/.cache),
-                     PowerProfileService (profile + ACPI + CPU governor; follows Fn+Q through
-                     scripts/platform-profile-watch), SystemStats
-                     (CPU/RAM from /proc, polls only while `running`; `detailed` adds
-                     CPU temp, GPU, disk and network for Performance),
-                     SpotifyLike (heart via scripts/spotify-like),
-                     DeviceBattery (accessory battery: BlueZ, Galaxy Buds L/R/case through
-                     scripts/buds-battery, phones over KDE Connect; only while `running`),
-                     ScreenRecorder (scripts/screen-record, gpu-screen-recorder; state =
-                     a runtime file it watches), KeepAwake (systemd-inhibit, honoured by
-                     hypridle), Laptop (battery care / Fn lock via `sudo tee` on ideapad
-                     sysfs, touchpad), Tailscale (read-only: state via `tailscale debug watch-ipn`, own
-                     devices online on demand), TrayPins (tray
-                     icons pinned to the bar, persisted in the state dir),
-                     Toasts (state-change pills under the OSD: Caps/Num Lock via the
-                     `lockKeys` shortcut, charger, power profile, BT audio, Game Mode,
-                     Night Light, USB drives via `udevadm monitor`; no history),
-                     LockState (session lock up, set by modules/lock so the bar pauses);
-                     CommandPoll helper
-utils/               Singletons: Colors (derived from theme.js), Icons (the one
-                     app→glyph map: Icons.forApp(text, fallback), Icons.forCli(title)),
-                     Dates, Motion (shared 60 fps animation clock); scripts/ (weather.sh, wp-source-colors.sh,
-                     gcal-event.py: delete one event by id
-                     through the Calendar API with gcalcli's credentials)
-components/          Shared UI library: controls/ (Toggle, TrackSlider, VerticalSlider,
-                     PillButton, ExpressiveButton, ButtonBase…),
-                     effects/ (ClickRipple, Shimmer, SmoothedValue), widgets/ (Separator, SectionHeader,
-                     DayGrid, WavyProgress, CircularProgress, ScallopShape), popouts/ (ValueSlider, FlagRow, PillSelector)
-modules/
-  bar/               Top bar: workspaces, title (track with progress ring + equalizer), tray
-                     (pinned icons + "⋯" for the rest), clock (next event on hover), battery
-                     ring, connectivity (dot = Tailscale up) + popouts
-                     (dropdowns live in the bar's own surface, see Runtime)
-  dashboard/         Drawer from the top edge (Caelestia-style): Dashboard.qml (hover strip,
-                     window, slide, IPC `qs ipc call dashboard toggle|open <i>|close`), Tabs,
-                     DrawerBackground (inverted corners); tabs/ (Dash, Media, Performance,
-                     Weather, Notifications, Tools; IPC indices 0–5), tiles/ (Weather, User,
-                     Clock, Calendar, Sliders, Controls, Media, plus their parts
-                     DeviceBatteryList and PowerMenuGrid), media/ + performance/ +
-                     weather/ + notifications/ + tools/ (those tabs' parts), shared/ (used across
-                     the Dashboard: Tile, SeekBar, PlayButton, LikeButton)
-  spotlight/         Launcher. Prefix commands (Commands.qml) route to engines in services/:
-                     apps, calc, clipboard (cliphist), emoji, ssh (~/.ssh/config), translate
-                     (translate-shell), web search/suggest, weather, windows, processes, power,
-                     tools (OCR, colour picker, send file to phone),
-                     Vivaldi bookmarks/history
-  osd/               Volume/brightness OSD and the toasts (components/Toast); timings in
-                     config/OsdConfig.qml; only the cards take input (mask)
-  notifications/     Popups (the history lives in the Dashboard's Notifications tab): pills style in
-                     their own window (popup/: pill → card morph, deck behind the third), merged
-                     styles in the bar (panel/: NotificationPanel grows out of the right block,
-                     BarBackground draws it); shared/PopupFeed keeps leaving cards until animated out
-  calendar/          Calendar menu + event editor (data from services/CalendarService)
-  lock/              Lock screen (WlSessionLock + PAM with assets/pam.d/qs-lock: pam_unix
-                     only, no faillock, so it never locks the account out): grim frames the
-                     screens before locking, LockSurface blurs them; clock, password, tiles,
-                     power (restart / shut down need the password). Entry: hypridle lock_cmd
-                     → `qs ipc call lock lock` (hyprlock as fallback), `quickshell:lock`.
-                     Hyprland has misc:allow_session_lock_restore so hyprlock can take over
-  settings/          Settings window with tabs: audio, display, network, bluetooth, quickshell
-  areapicker/        Screenshot / OCR area picker (`quickshell:areaPicker`, IPC `picker open
-                     [copy|save|edit|text]`): grim freezes the monitor (PPM, ~35 ms), the window stays loaded
-                     between shots; the selection is cut
-                     from that frame by scripts/area-shot (clipboard, ~/Pictures/Screenshots,
-                     Satty, tesseract) and notifies the result; action "record" hands the
-                     region to ScreenRecorder (`quickshell:recordToggle`)
-  wppicker/          Wallpaper picker (~/Pictures/Wallpapers, awww) + matugen color selection
-assets/              Icons, emoji data, profile picture, pam.d/ (the lock screen's PAM config)
-scripts/             Helper scripts used by the shell and keybinds: volume, brightness, Sounds,
-                     bt-toggle, set-monitor-mode, share-to-phone, ocr-grab, picker,
-                     qs-theme-reload, buds-battery (Samsung RFCOMM protocol; falls back
-                     to GalaxyBudsClient's CLI while that app holds the channel),
-                     platform-profile-watch (poll()s the ACPI profile for Fn+Q), area-shot
-                     (the area picker's actions), ocr-grab (opens the picker in text mode),
-                     screen-record (start <screen:OUT|region:WxH+X+Y> <desktop> <mic> | stop). They
-                     find the repo through `SHELL_DIR` (resolved via `readlink -f`, so it
-                     works through the symlinks)
-setup.sh             Links scripts/* into ~/.local/bin (idempotent; `--force` replaces
-                     differing files). The shell itself calls scripts by repo path.
+shell.qml      Root: instantiates modules + GlobalShortcuts
+theme.js       GENERATED by matugen (colors, radii, paddings, fonts)
+services/      One singleton per system domain (Audio, Network, Media, …)
+utils/         Colors, Icons (app→glyph map), Dates, Motion (shared animation clock)
+components/    Shared UI: controls/, effects/, widgets/, popouts/
+modules/       bar, dashboard (top-edge drawer, IPC `qs ipc call dashboard …`),
+               spotlight, osd, notifications, calendar, lock, settings, areapicker, wppicker
+scripts/       Helper scripts, linked into ~/.local/bin by setup.sh; they find the repo
+               through SHELL_DIR (readlink -f)
+private/       private.json (git-ignored) + private.example.json
 ```
 
-- Modules are QML directories with a `qmldir`. Singletons are declared there as
-  `singleton Name 1.0 File.qml`. **A new file must be registered in its `qmldir`**,
-  otherwise imports fail.
-- Imports are relative, with one alias per target:
-  `theme.js` → `as Theme`, root `services` → `as Svc` (always, so singletons read as
-  `Svc.Audio`), root `components` → `as Lib`, root `utils` → no alias (`Dates`, `Icons`…).
-  Module-local folders are imported without an alias or with a short descriptive one
-  (Spotlight engines `as Engines`, dashboard media parts `as MediaUi`).
-- Every singleton has `pragma Singleton` and a `Singleton { }` root (from `Quickshell`),
-  and is registered once, in its own folder's qmldir; never re-export it from another
-  module's qmldir (that creates a second instance).
-- External tools that are called: hyprctl, nmcli, bluetoothctl, pactl/wpctl, brightnessctl,
-  cliphist, matugen, awww, grim/slurp, trans, gcalcli, jq, curl, python3 (README lists all packages).
+- Every module dir has a `qmldir`; **register every new file there**. Singletons:
+  `pragma Singleton`, `Singleton { }` root, registered once in their own qmldir only.
+- Imports are relative: `theme.js` → `as Theme`, `services` → `as Svc`, `components` →
+  `as Lib`, `utils` → no alias. Module-local folders: no alias or a short one.
+- Native Quickshell services (Pipewire, UPower, Mpris, Bluetooth, Hyprland,
+  DesktopEntries, Networking) over CLI polling; views never spawn their own pollers.
+  Native services start lazily, so read them through bindings, not one-off reads.
+- One source of truth per value: views bind to services. The `volume`/`brightness`
+  scripts' cache files are only an OSD trigger (`stepped()`).
+- Controls are controlled: Toggle/TrackSlider emit `toggled()`/`moved(v)`, the owner
+  updates the state.
+- New helper scripts go in `scripts/`.
 
-## Theming & visual consistency (Material 3 Expressive)
+## Theming (Material 3 Expressive)
 
-- **Colors come only from `theme.js`** (through `Theme.*`, or `Colors.*` for derived
-  alpha variants). Every shell surface (bar, Dashboard, OSD, toasts, popups, Spotlight,
-  calendar, Settings) is filled with `Colors.bg` (bgCard at 0.88) with a `Theme.border`
-  outline and no drop shadow, so Hyprland's blur looks the same everywhere; a new
-  layer surface also goes into the blur list in `rules.lua`. No new hardcoded hex colors. The only literal colours left are
-  theme-independent on purpose: black scrims over photos (`Qt.rgba(0, 0, 0, …)`), white
-  text on them, and the wallpaper picker's neutral placeholder swatches.
-- `theme.js` is overwritten by matugen on every wallpaper change. **Never hand-edit
-  `theme.js`.** Edit the template instead, kept in the repo at `matugen/quickshell-theme.js`
-  (the live copy matugen reads is `~/.config/matugen/templates/quickshell-theme.js`; keep both in sync).
-  A new color token must be added to the template, then regenerated.
-- Sizing tokens: `radiusOuter 24`, `radiusInner 16`, `padCard 12`, `gapCard 10`,
-  `btnH 54`, `sliderH 24`. Reuse them instead of new magic numbers.
-- Fonts: `Theme.textFont` (**Inter**) for text, `Theme.iconFont` (`JetBrainsMono Nerd
-  Font Propo`) for Nerd Font glyphs. Inter has no Nerd glyphs, so a glyph next to text
-  needs its own `Text` with `iconFont`. Never hardcode a font family. The app→icon
-  mapping is in `utils/Icons.qml`.
-- `theme.js` values are **strings**, not `color` objects: `Theme.accent.r` is
-  `undefined`. For transparency use `Qt.alpha(Theme.accent, 0.2)`; only `color`-typed
-  QML properties expose `.r/.g/.b`.
-- Reuse `components/` before building new widgets: Toggle (switch), TrackSlider
-  (slider), Separator, SectionHeader (variants page/title/section/label), DayGrid
-  (month grid), PillButton, VerticalSlider, ClickRipple, Shimmer, popouts/*. If a pattern
-  repeats in two or more modules, extract it into `components/`.
-- Controls are **controlled**: Toggle and TrackSlider never change their own value,
-  they emit toggled()/moved(v) and the owner (usually a service) updates the state.
-- One source of truth per value: views bind to service singletons (`Svc.Audio`,
-  `Svc.Brightness`…), never keep their own copy synced through cache files or polling.
-  The keybind scripts `volume`/`brightness` still write `~/.cache/quickshell/{volume,mic,brightness}`;
-  the services only use those writes as a "pop up the OSD" trigger (`stepped()`).
-- Motion: the default is `Easing.OutCubic`. `OutBack` is for playful pop-ins, `OutQuad`
-  for small fades. Keep durations short (≈120–300 ms).
-- Never stack two height animations (a parent `Behavior on height` chasing a child that
-  already animates): it lags and wobbles. Animate in one place; the Dashboard drawer follows its
-  content directly and its column is anchored to the top, not `fill`.
-- Code style: 4-space indent, aligned property columns where neighbours do it.
-- Comments (unified 2026-10-19, keep it that way):
-  - Every file starts with a header comment right above the root object (after the
-    imports): `// Name — what it does`, one or two lines, plus how it's used if that
-    isn't obvious. Scripts use `# name — …` after the shebang.
-  - Section dividers: `// ── UPPER CASE NAME ───…`, padded with `─` to 81 characters
-    including the indent; an optional `(short note)` after the name, longer notes on
-    the next line as a normal comment.
-  - English only; comments say why or what a block is for, not what each line does.
+- Colors only from `theme.js` (`Theme.*`) or `Colors.*` (derived alphas). No new hex
+  literals (exceptions: black scrims / white text over photos, wppicker placeholders).
+- **Never edit `theme.js`.** Edit `matugen/quickshell-theme.js` and keep
+  `~/.config/matugen/templates/quickshell-theme.js` in sync; new tokens go there.
+- Theme values are strings: use `Qt.alpha(Theme.accent, 0.2)`, not `.r/.g/.b`.
+- Every surface: `Colors.bg` fill, `Theme.border` outline, no drop shadow.
+- Tokens: `radiusOuter 24`, `radiusInner 16`, `padCard 12`, `gapCard 10`, `btnH 54`,
+  `sliderH 24`; no new magic numbers.
+- Fonts: `Theme.textFont` (Inter) for text, `Theme.iconFont` for Nerd glyphs (separate
+  `Text`). Never hardcode a family.
+- Reuse `components/` first; a pattern used in 2+ modules gets extracted there.
+- Motion: `Easing.OutCubic` default, `OutBack` for playful pop-ins, `OutQuad` for fades,
+  ≈120–300 ms. Never stack two height animations.
+- Show variant mockups in theme colours before larger layout work.
+
+## Performance (240 Hz monitor)
+
+- Frame-driven animations redraw at 240 fps. Continuous motion uses the shared `Motion`
+  clock (60 fps, `acquire()`/`release()`); constantly changing values ease through
+  `Lib.SmoothedValue`, not `Behavior { NumberAnimation }`.
+- Pollers (SystemStats, DeviceBattery, Cava, Lyrics, SpotifyLike) run only while their
+  view is shown (`running`/`detailed`). A tab that drives a service through `Binding`
+  resets it in `Component.onDestruction`.
+- The bar pauses under the lock via `Svc.LockState` (set by modules/lock by hand).
+- Don't resize the drawer surface while it animates (it stays screen-tall).
+
+## Code style
+
+- 4-space indent, aligned property columns where neighbours do it.
+- Header comment above the root object: `// Name — what it does` (scripts: `# name — …`).
+- Section dividers: `// ── UPPER CASE NAME ───…` padded with `─` to 81 chars incl. indent.
+- Comments say why, not what each line does.
 
 ## Private data
 
-The repo is private for now and will become public later. Private values must never be committed.
-
-- All secrets and personal values go in **`private/private.json`** (git-ignored). One
-  flat JSON file serves both sides:
-  - QML: the `Private` singleton (`services/Private.qml`, `FileView` + `JsonAdapter`)
-    exposes values as properties with safe defaults, so the shell still runs without the file.
-  - Shell scripts: read keys with `jq` from `"$SHELL_DIR/private/private.json"`, where
-    `SHELL_DIR` is resolved from `BASH_SOURCE` (see `utils/scripts/weather.sh`).
-  - `private/private.example.json` is committed and lists every key with placeholder
-    values. Whenever a key is added, add it to the example and to the `Private` singleton.
-- Treated as private: API keys, e-mail addresses, the user's name/username, any
-  location data (city, lat/lon), `.cache/`.
-- **Not** private: `assets/profile.jpg` (the user is fine with it being public), the
-  GitHub username.
-- Use `Quickshell.shellDir` (or `Quickshell.env("HOME")`) in QML and `$SHELL_DIR`/`$HOME`
-  in scripts. Never write absolute home paths.
-- Pre-commit privacy check (run before showing a diff for approval). It greps the staged
-  diff for every value in the private file, plus the local username and absolute home paths:
+- All secrets/personal values (API keys, e-mails, name/username, any location) live in
+  `private/private.json` (git-ignored), read by `Svc.Private` (safe defaults) and by
+  scripts via `jq` on `"$SHELL_DIR/private/private.json"`. Every new key also goes into
+  `private.example.json` and `Private.qml`.
+- Not private: `assets/profile.jpg`, the GitHub username.
+- No absolute home paths: `Quickshell.shellDir` / `Quickshell.env("HOME")`, `$SHELL_DIR` /
+  `$HOME` in scripts.
+- Privacy check (both must print nothing except explained false positives):
   ```sh
   jq -r '.[] | tostring' private/private.json | grep -v '^0$' > /tmp/qs-private-patterns
   echo "$USER" >> /tmp/qs-private-patterns; echo "/home/" >> /tmp/qs-private-patterns
   git diff --cached | grep -niF -f /tmp/qs-private-patterns
   git status --porcelain --ignored=no | grep -E 'private/private\.json|\.cache/|\.bak'
   ```
-  Both commands must print nothing (apart from obvious false positives, which I explain to the user).
-- If a secret was ever committed, tell the user immediately. It has to be rotated, not
-  just deleted, because git history keeps it.
+- A committed secret must be reported immediately and rotated.
 
-## Refactor decisions (2026-10-19)
+## Decisions to respect
 
-The audit and the phased plan live in the user's Noted app, note **"TODO quickshell"**
-(notebook Linux, linked from "TODO binder"). When a task is done and committed, tick it
-there with the `noted` MCP tools (`set_task_done`). Decisions the user made:
-
-- **Native Quickshell services over CLI polling.** Use `Quickshell.Services.Pipewire`,
-  `UPower`, `Mpris`, `Quickshell.Bluetooth`, `Quickshell.Hyprland`, `DesktopEntries`
-  instead of `pactl`/`upower`/`rfkill`/`hyprctl` loops. One singleton per domain in
-  `services/`; views never spawn their own pollers.
-- **Helper scripts live in the repo** (`scripts/`, linked by `setup.sh`), so the repo is
-  the single source of truth. A new script goes there too; read it for private data
-  before committing. `cycle-night` and `GameMode` were deleted (replaced by the
-  NightLight and GameMode services). Other `~/.local/bin` scripts (AirplaneMode, TouchPad,
-  CameraToggle, Dropterminal…; ScreenShot and screenrecording were deleted, the area
-  picker and scripts/screen-record replace them) belong to the Hyprland setup, not this repo.
-- **The Dashboard's media tile (MediaTile) is Spotify-only on purpose**, because other
-  players (Vivaldi) were detected badly. Supporting more players is an open TODO, not a bug.
-- **Fonts:** Inter for text (see *Theming*).
-
-Progress (2026-10-19): phases 0 and 1 are done. Phase 2: Audio, Brightness, Battery
-(UPower), Bluetooth and hardware names are services everywhere, and the Hub no longer
-polls nmcli/pactl/brightnessctl/rfkill/upower. Network is one service on native
-Quickshell.Networking (Nmcli.qml is gone). Spotlight apps come from DesktopEntries and
-windows from Hyprland.toplevels; Media (Mpris) and PowerActions are shared. Calendar,
-Weather, NightLight and HyprConfig are single services (one gcalcli / weather.sh run for
-all views; the OSD no longer calls `cycle-night`). GameMode is a service too (the Hub no
-longer runs `~/.local/bin/GameMode`, which broke under the Lua config). Phase 2 is done apart from the
-on-campus network test.
-
-Phase 3 (split large files): Spotlight `Content.qml` is now layout + selection only
-(query routing in `spotlight/services/Search.qml`, input in `components/SearchField.qml`,
-running a result in `utils/Actions.qml`, prefix parsing in `Commands.parsePrefix`);
-Display settings keep values in `DisplayRoot.qml`, the monitor picker in `MonitorModes.qml`
-and config writing in the HyprConfig service; the media tile's parts live in
-`dashboard/shared/` (SeekBar, PlayButton, LikeButton).
-
-Phase 4: helper scripts are in `scripts/`; logic moved out of views (the Ethernet→Wi-Fi
-rule lives in Network, the power profile in PowerProfileService, CPU/RAM in SystemStats,
-headphone detection in `Audio.headphones`); one import/singleton style, tidy qmldirs;
-README.md (features, packages, install, screenshots in docs/screenshots/); comments unified. The bar menus' list items are their own files
-(`NetworkMenuItem`, `BluetoothMenuItem`), WeatherView's parts live in
-`spotlight/components/weather/` (SunArc, StatPill, ForecastRow); icon rules shared in
-services (`Network.signalIcon`, `BluetoothService.typeIcon` / `batteryIcon`).
-- **Network safety:** the user is on eduroam (WPA2 Enterprise, TTLS), which is fragile.
-  The shell must never change a connection on its own; only explicit clicks do. Changes
-  to `services/Network.qml` are verified read-only (state, `nmcli -t dev`, ping) and
-  never by connecting, disconnecting or editing profiles.
-- Network keeps nmcli only for what the native API lacks: the hotspot, editing saved
-  profiles (Settings → Advanced, looked up by SSID → UUID) and adding a profile with options.
-- Native services start lazily: `UPower`, `Bluetooth` etc. report empty values until
-  something binds to them, so read them through bindings, not one-off reads at startup.
-
-## Repo hygiene
-
-- `.gitignore`: `private/*` (except the example), `.cache/`, `*.bak*`, `*.qmlc`, `.qmlc/`.
-- `modules/now_playing/` was removed on 2026-10-19 (it stays in git history, first
-  commit `c7aa7e2`). It was a prebuilt Flutter "now playing" overlay (~23 MB: binary +
-  `lib/*.so` + `data/`), built by the user from a project in `~/Documents/now_playing`
-  (source since deleted, originally based on someone else's repo). Nothing launched it
-  anymore. If the user wants it back, restore it with
-  `git checkout c7aa7e2 -- modules/now_playing` and wire it to MediaTile's click handler.
-- License: **AGPL-3.0-or-later** (`LICENSE`, same text and wording as the user's Noted
-  app; decided 2026-10-19). Much of the layout was adapted from other people's Quickshell
-  repos and then reworked with AI, and the sources weren't tracked, so README *Credits*
-  asks authors to open an issue. Add a named credit there whenever a source becomes known.
-
-## Dashboard rework (2026-10-23)
-
-The right-corner Hub became the Dashboard: a Caelestia-style drawer from the top edge
-(`modules/dashboard/`, layout "D5" from the mockups artifact
-https://claude.ai/artifact/9vaBT2VaSZxFumQMqZsAzt). Credits: the shell started from
-snes19xx/surface-dots; the Dashboard is modelled on caelestia-dots/shell (GPL-3.0, credited
-in README). Caelestia's own code depends on its C++ plugin (`Caelestia.*`, `Caelestia.Blobs`)
-and `M3Shapes`, so we **port its QML as a base and swap in our services, theme.js and
-Lib.\***, never vendor it. Clone it fresh into the session scratchpad when needed:
-`git clone --depth 1 https://github.com/caelestia-dots/shell`.
-
-**State at the end of 2026-10-23:** skeleton (hover strip, slide, inverted corners, tabs,
-IPC), the Dashboard tab and "Send file" are done, user-tested and committed (`6463e1b`).
-Also done outside the repo:
-`~/.config/hypr/rules.lua` blur list now has `^shell-dashboard$` instead of `^snes-hub$`.
-
-User decisions: open by pushing the pointer against the top edge only (no keybind; keep
-the IPC handler); stays disabled over fullscreen windows; the bar clock opens nothing;
-it always opens on the Dashboard tab; every tab has the Dashboard tab's width. (Since
-2026-10-24 a click on the bar clock opens the bar style menu.)
-
-**Second pass (late 2026-10-23, committed after a visual check over VNC; functional checks are listed in the Noted note):**
-- Dashboard tab fixes: calendar arrow keys + Enter, the selected day's events (or the
-  upcoming ones) under the grid; the vertical sliders' WheelHandler sits inside the
-  Slider; the user tile fills its row (no gap under it) and its chips wrap, so the power
-  button stays inside the tile instead of overflowing onto the media column; the power
-  menu still unfolds inside the tile (the user rejected an overlay); month names use
-  `Qt.locale("en_GB").toString` (QML's toLocaleDateString ignores the options); the drawer
-  takes the keyboard (Exclusive) while open, because it opens on hover without the click
-  OnDemand needs.
-- Performance tab ported from Caelestia (`dashboard/performance/`): HeroCard (CPU/GPU),
-  Storage, Network (Canvas sparkline), Memory, BatteryTank (health + cycles inside),
-  GameModeTile. M3Shapes → `UsageShape` (scalloped Shape), the gauges →
-  `Lib.CircularProgress`. SystemStats `detailed` (bound to the tab) adds hwmon CPU temp,
-  nvidia-smi (skipped while the dGPU's runtime_status is `suspended`, so it never wakes
-  it), df and /proc/net/dev. No new theme tokens (matugen wasn't re-run).
-- Notifications tab built to mockup part 8 (`dashboard/notifications/`, checked against
-  it with screenshots: uppercase muted day headers, compact cards, 280 px side column
-  with the buttons right under the tiles). File-path images arrive as
-  `image://icon//path` (always 100×100), so the card loads the file itself; the old
-  `notifications/center/` and the service's app grouping are gone. Hovering a card
-  marks it read; opening the tab no longer marks everything read.
-
-Still open from the user's feedback: the Spotify "like" button (MPRIS has no such call;
-options are the Spotify Web API with OAuth and a client id in private.json, or a
-Spicetify extension; Spicetify is installed). Pick the approach with the user.
-
-**Third pass (2026-10-23 night, committed after a visual check; functional checks in Noted):** Media tab (cover in a turning ScallopShape with
-radial cava bars, Details with the wavy SeekBar and MediaIconButtons, LyricsPanel with
-LyricList + PlayerSelector, drifting BackgroundShapes) on `Svc.Media.active`
-(`manualActive` from the selector, else playing, else Spotify; the Dashboard tile stays
-Spotify-only). Cava runs only while the tab is shown and the player plays; lyrics are
-fetched only while it's shown; lrclib's 503s aren't cached and are retried. Weather tab:
-the Caelestia port felt blocky, so it's layout "M1" from the weather mockups
-(https://claude.ai/artifact/LqZMRbzfkA5heHA7PFeH6p): the current conditions in a left
-column, the forecast as a curve (`dashboard/weather/ForecastGraph`) on the right. M3Shapes everywhere → `Lib.ScallopShape`.
-
-Spotlight tools (ToolEngine, prefix `/x`, also found globally by "ocr", "color",
-"send"…) run `scripts/ocr-grab`, `picker` and `share-to-phone` after Spotlight hides.
-
-Performance (2026-10-24, measured with /proc/<pid>/stat and QSG_RENDER_TIMING): the monitor
-runs at 240 Hz, so frame-driven animations (FrameAnimation, RotationAnimation) redraw at
-240 fps, and separate timers drift out of phase and each force a frame. Continuous
-motion uses the shared `Motion` clock (utils, 60 fps, acquire()/release()); cava values
-are published on its tick; WavyProgress slides a prebuilt Shape instead of repainting a
-Canvas. The drawer window is as wide as the drawer but keeps the screen height: resizing
-the surface with an unfolding menu stuttered on the first unfold. Tabs that drive a service through
-`Binding` also reset it in Component.onDestruction (a destroyed Binding doesn't restore).
-Re-measured 2026-10-25: every drawer frame costs ~0.3 % of a core in qs and about as
-much in Hyprland (the drawer is 976×1600 and blurred), so Motion went from 30 to 20 fps; on 2026-10-25 it went to 60 fps because 20 looked choppy in Media and Performance (only the Dashboard and popups use it, briefly).
-A `Behavior { NumberAnimation }` also steps at 240 Hz, so values that change all the time
-(gauges, graph scales, lyrics scroll/highlight) ease through `Lib.SmoothedValue` on the
-Motion clock instead (Performance 16 → 2 fps). The bar's track ring and bars pause under
-the lock (`Svc.LockState`; WlSessionLock doesn't signal `locked` going false, so Lock sets
-it by hand). Measure after a full restart: hot-reload experiments gave stale numbers.
-Playing music: closed ~3 %, Dashboard tab ~10–11 %, Media ~12 %, locked ~1.4 %; paused or
-nothing playing ~1 %. Memory 410–500 MB RSS, no growth over repeated open/close.
-
-Spotify like (user picked the Web API over Spicetify, 2026-10-23): `scripts/spotify-like`
-(stdlib Python: `login` with PKCE on http://127.0.0.1:8888/callback, `check|save|remove`
-on the Feb-2026 `/me/library` endpoints with `uris=spotify:track:…` as a query param).
-No client secret exists; only `spotifyClientId` in private.json; tokens in
-`$XDG_STATE_HOME/quickshell/spotify-token.json` (0600, outside the repo). Service
-`SpotifyLike` (track id from MPRIS `mpris:trackid`, checks only while the Dashboard is
-open), heart = `dashboard/shared/LikeButton` in MediaTile and the Media tab.
-Spotify dev-mode apps need the owner on Premium.
-
-Notifications tab, chosen design ("N3 without app grouping", mockups part 8): the tab has
-the Dashboard tab's width and two columns.
-- Left: one list, newest first, split only by time headers ("Today", "Yesterday", then
-  dates). No app groups and no app filters. Each card: app icon, title ("sender · app"),
-  body, relative time, a dismiss ×. Unread cards carry an accent bar on the left edge.
-  Images and long bodies expand inside their card. The list scrolls inside its column.
-- Right: a fixed column of Dashboard-style tiles: a counter ("N notifications, M unread"),
-  a Do-not-disturb tile with a toggle and a one-line description, then "Mark all read"
-  (NotificationService.markAllRead) and "Clear all" (clearHistory) buttons.
-
-## Open TODO
-
-The full list is in the Noted note "TODO quickshell" (section "Dashboard — stan na 23.10").
+- **Network safety (eduroam, WPA2-Enterprise):** the shell never changes a connection on
+  its own. Verify `services/Network.qml` changes read-only (state, `nmcli -t dev`, ping).
+  nmcli stays only for hotspot and editing/adding profiles.
+- **Dashboard:** modelled on caelestia-dots/shell (GPL-3.0). Port its QML and swap in our
+  services/theme/`Lib.*`; never vendor it (it needs Caelestia's C++ plugin). Clone
+  fresh into the scratchpad when needed. Opens only by pushing the pointer against the
+  top edge (no keybind, keep IPC), disabled over fullscreen, always opens on the
+  Dashboard tab, every tab has the same width.
+- **MediaTile is Spotify-only on purpose**; the Media tab follows `Svc.Media.active`.
+- **Spotify like:** Web API via `scripts/spotify-like` (PKCE, only `spotifyClientId` in
+  private.json, tokens in `$XDG_STATE_HOME/quickshell/`, needs Premium).
+- **Gotchas:** skip nvidia-smi while the dGPU's runtime_status is `suspended` (never wake
+  it); load notification images from the file directly (`image://icon//path` is 100×100);
+  format dates with `Qt.locale("en_GB").toString` (toLocaleDateString ignores options).
+- **Lock screen PAM** (`assets/pam.d/qs-lock`) is pam_unix only, so it never locks the
+  account out.
+- License AGPL-3.0-or-later. Sources weren't tracked; add a named credit to README
+  *Credits* whenever one becomes known (started from snes19xx/surface-dots).
+- `modules/now_playing/` was removed; restore with
+  `git checkout c7aa7e2 -- modules/now_playing` if wanted.
