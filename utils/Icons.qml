@@ -73,7 +73,8 @@ Singleton {
     // Browsers
     { keys: ["vivaldi", "vivaldi-stable"],                           icon: ""  },
     { keys: ["chromium", "chrome", "thorium"],                       icon: ""  },
-    { keys: ["firefox", "zen", "librewolf", "floorp", "waterfox"],   icon: "󰈹"  },
+    { keys: ["zen"],                                                 icon: "󰺕"  },
+    { keys: ["firefox", "librewolf", "floorp", "waterfox"],          icon: "󰈹"  },
     { keys: ["brave"],                                               icon: ""  },
     { keys: ["edge"],                                                icon: "󰇩"  },
     { keys: ["qutebrowser", "epiphany"],                             icon: "󰇧"  },
