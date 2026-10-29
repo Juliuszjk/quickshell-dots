@@ -96,6 +96,8 @@ Singleton {
              "rustrover"],                                           icon: ""  },
     { keys: ["cmake", "cmake-gui"],                                  icon: ""  },
     { keys: ["java", "jconsole", "jshell", "java-java-openjdk"],     icon: "󰅶"  },
+    // Before "github": Faugus' window class is io.github.Faugus.faugus-launcher
+    { keys: ["faugus"],                                              icon: "󰻀"  },
     { keys: ["github"],                                              icon: ""  },
     { keys: ["docker", "portainer", "portainer.io"],                 icon: ""  },
     { keys: ["postman", "insomnia", "dbeaver"],                      icon: "󰆯"  },
@@ -194,7 +196,6 @@ Singleton {
     { keys: ["keepassxc", "bitwarden", "1password", "seahorse"],     icon: "󰌋"  },
     { keys: ["protonvpn", "mullvad", "tailscale", "wireguard"],      icon: "󰦝"  },
     { keys: ["printer", "cups"],                                     icon: "󰐪"  },
-    { keys: ["faugus"],                                              icon: "󰻀"  },
     { keys: ["copyq"],                                               icon: "󰅍"  },
     { keys: ["rofi", "launcher"],                                    icon: "󰀻"  },
     { keys: ["wireshark", "packettracer", "ciscopackettracer"],      icon: "󰌘"  },
