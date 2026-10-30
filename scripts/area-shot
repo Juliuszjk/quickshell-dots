@@ -11,6 +11,10 @@ set -uo pipefail
 action=$1 frame=$2 x=$3 y=$4 w=$5 h=$6
 
 readonly APP="Screenshot"
+# tessdata_best model: the distro's tessdata_fast loses far more Polish diacritics.
+# Without the file OCR falls back to the system data.
+readonly OCR_TESSDATA="$HOME/.local/share/tessdata"
+readonly OCR_LANG="pol"
 dir="$(xdg-user-dir PICTURES)/Screenshots"
 stamp="$(date '+%Y-%m-%d_%H-%M-%S')"
 out="$dir/Screenshot_$stamp.png"
@@ -66,8 +70,10 @@ case "$action" in
         mean=$(magick "$crop" -colorspace gray -format "%[fx:mean]" info: 2>/dev/null || echo 1)
         negate=()
         awk "BEGIN { exit !($mean < 0.5) }" && negate=(-negate)
+        tessdata=()
+        [[ -f "$OCR_TESSDATA/$OCR_LANG.traineddata" ]] && tessdata=(--tessdata-dir "$OCR_TESSDATA")
         txt=$(magick "$crop" -colorspace gray "${negate[@]}" -resize 250% -bordercolor white -border 20 png:- \
-              | tesseract stdin stdout -l eng+pol --psm 6 2>/dev/null \
+              | tesseract "${tessdata[@]}" stdin stdout -l "$OCR_LANG" --psm 6 2>/dev/null \
               | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
         if [[ -z "${txt//[[:space:]]/}" ]]; then
             echo "err No text found"

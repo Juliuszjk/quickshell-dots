@@ -64,7 +64,7 @@ Packages used by the shell and its scripts (Arch names):
 | Network / Bluetooth | `networkmanager` `iw` (hotspot clients) `bluez-utils` `python-dbus` `python-gobject` (Galaxy Buds battery) |
 | Display | `brightnessctl` `hyprsunset` `hypridle` `hyprlock` `power-profiles-daemon` `cpupower` |
 | Theme / wallpaper | `matugen` `awww` |
-| Clipboard / screen | `wl-clipboard` `cliphist` `grim` `slurp` `hyprpicker` `tesseract` `tesseract-data-eng` `tesseract-data-pol` `imagemagick` |
+| Clipboard / screen | `wl-clipboard` `cliphist` `grim` `slurp` `hyprpicker` `tesseract` `tesseract-data-pol` (better: `pol.traineddata` from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) in `~/.local/share/tessdata`) `imagemagick` |
 | Spotlight extras | `translate-shell` `kitty` |
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
 | Quick actions | `kdeconnect` `qt6-tools` (`qdbus6`, the phone's battery) `zenity` |
