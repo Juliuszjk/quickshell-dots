@@ -2,37 +2,54 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// BrowserDataProvider — Vivaldi bookmarks (JSON) and history for the web engine.
-// History is queried on a throwaway copy in $XDG_RUNTIME_DIR (deleted right after),
-// so Vivaldi's own database is never locked or modified. Nothing is read at
-// startup: WebSearchEngine calls refresh() each time Spotlight opens.
+// BrowserDataProvider — Zen bookmarks and history for the web engine.
+// Both live in places.sqlite, queried on a throwaway copy in $XDG_RUNTIME_DIR
+// (deleted right after), so Zen's own database is never locked or modified.
+// Nothing is read at startup: WebSearchEngine calls refresh() each time Spotlight opens.
 
 Item {
     id: root
 
-    readonly property string vivaldiDir:    Quickshell.env("HOME") + "/.config/vivaldi/Default"
-    readonly property string bookmarksPath: vivaldiDir + "/Bookmarks"
-    readonly property string historyPath:   vivaldiDir + "/History"
-    readonly property string runtimeDir:    Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property string tmpHistoryDb:  runtimeDir + "/qs_vivaldi_history.db"
+    // ── TUNABLES ──────────────────────────────────────────────────────────
+    readonly property string zenDir:     Quickshell.env("HOME") + "/.config/zen"
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string tmpPlacesDb: runtimeDir + "/qs_zen_places.db"
+    readonly property int    historyLimit: 600
 
+    // ── STATE ─────────────────────────────────────────────────────────────
     property var bookmarksList: []
     property var historyList:   []
 
-    // Runs read-only on the copy, then removes it
-    readonly property string historyCmd:
-        "if [ -f '" + root.historyPath + "' ]; then " +
-        "cp -f '" + root.historyPath + "' '" + root.tmpHistoryDb + "' 2>/dev/null && " +
-        "sqlite3 -readonly -separator '\t' '" + root.tmpHistoryDb + "' " +
-        "\"SELECT title, url, visit_count, typed_count FROM urls " +
-        "WHERE hidden = 0 AND url NOT LIKE 'chrome-extension://%' AND url NOT LIKE 'vivaldi://%' AND url NOT LIKE 'file://%' " +
-        "ORDER BY typed_count DESC, visit_count DESC, last_visit_time DESC LIMIT 600;\" 2>/dev/null; " +
-        "rm -f '" + root.tmpHistoryDb + "'; " +
-        "fi"
+    // ── QUERIES ───────────────────────────────────────────────────────────
+    // Titles may hold tabs/newlines, which would break the line-based output
+    function _sqlClean(expr) {
+        return "replace(replace(" + expr + ", char(9), ' '), char(10), ' ')"
+    }
 
+    readonly property string placesSql:
+        "SELECT 'Bookmark', " + _sqlClean("COALESCE(b.title, p.title, '')") + ", p.url, p.visit_count, p.typed " +
+        "FROM moz_bookmarks b JOIN moz_places p ON p.id = b.fk " +
+        "WHERE b.type = 1 AND p.url LIKE 'http%' " +
+        "UNION ALL SELECT * FROM (" +
+        "SELECT 'History', " + _sqlClean("COALESCE(title, '')") + ", url, visit_count, typed " +
+        "FROM moz_places WHERE hidden = 0 AND visit_count > 0 AND url LIKE 'http%' " +
+        "ORDER BY frecency DESC LIMIT " + historyLimit + ");"
+
+    // $1 zen dir, $2 temp db, $3 sql. The profile comes from installs.ini because
+    // profiles.ini marks a different, unused one as default. The -wal copy is required:
+    // Zen keeps recent visits there until a checkpoint.
+    readonly property string placesScript:
+        'profile=$(sed -n "s/^Default=//p" "$1/installs.ini" | head -1); ' +
+        'places="$1/$profile/places.sqlite"; ' +
+        '[ -f "$places" ] || exit 0; ' +
+        'trap \'rm -f "$2" "$2-wal" "$2-shm"\' EXIT; ' +
+        'cp -f "$places" "$2" || exit 0; ' +
+        'cp -f "$places-wal" "$2-wal" 2>/dev/null; ' +
+        'sqlite3 -separator "$(printf "\\t")" "$2" "$3" 2>/dev/null'
+
+    // ── HELPERS ───────────────────────────────────────────────────────────
     function refresh() {
-        bookmarksFile.reload()
-        if (!historyProc.running) historyProc.running = true
+        if (!placesProc.running) placesProc.running = true
     }
 
     function cleanDisplayUrl(rawUrl) {
@@ -41,98 +58,61 @@ Item {
             .replace(/\/$/, "")
     }
 
-    function _walkBookmarks(node, out, seen) {
-        if (!node) return
-        if (node.type === "url" && node.url) {
-            const u = String(node.url)
-            if (!u.startsWith("chrome://") && !u.startsWith("vivaldi://") && !seen[u]) {
-                seen[u] = true
-                const shortUrl = root.cleanDisplayUrl(u)
-                const title = String(node.name || shortUrl).trim()
-                out.push({
-                    title:      title,
-                    url:        u,
-                    shortUrl:   shortUrl,
-                    searchText: (title + " " + shortUrl).toLowerCase(),
-                    source:     "Bookmark",
-                    iconText:   "󰃀",
-                    score:      500
-                })
-            }
-        }
-        if (node.children && Array.isArray(node.children)) {
-            for (let i = 0; i < node.children.length; i++) {
-                _walkBookmarks(node.children[i], out, seen)
-            }
+    function _makeEntry(source, rawTitle, url, visits, typed) {
+        const shortUrl = root.cleanDisplayUrl(url)
+        const title = rawTitle !== "" ? rawTitle : shortUrl
+        const isBookmark = source === "Bookmark"
+        return {
+            title:      title,
+            url:        url,
+            shortUrl:   shortUrl,
+            searchText: (title + " " + shortUrl).toLowerCase(),
+            source:     source,
+            iconText:   isBookmark ? "󰃀" : "󰋚",
+            score:      isBookmark ? 500 : Math.min(400, visits * 5 + typed * 25)
         }
     }
 
-    FileView {
-        id: bookmarksFile
-        path: root.bookmarksPath
-        watchChanges: false
-        preload: false
-        onTextChanged: {
-            try {
-                const data = JSON.parse(text())
-                const out = []
-                const seen = {}
-                if (data && data.roots) {
-                    root._walkBookmarks(data.roots.bookmark_bar, out, seen)
-                    root._walkBookmarks(data.roots.other, out, seen)
-                    root._walkBookmarks(data.roots.synced, out, seen)
-                }
-                root.bookmarksList = out
-            } catch (e) {
-                // Ignore transient parse errors if browser is mid-write
-            }
-        }
-    }
-
+    // ── DATA ──────────────────────────────────────────────────────────────
     Process {
-        id: historyProc
-        command: ["bash", "-c", root.historyCmd]
+        id: placesProc
+        command: ["bash", "-c", root.placesScript, "bash", root.zenDir, root.tmpPlacesDb, root.placesSql]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = String(text).trim().split("\n")
-                const out = []
+                const bookmarks = []
+                const history = []
                 const seen = {}
 
                 for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i].trim()
-                    if (!line) continue
-                    const parts = line.split("\t")
-                    if (parts.length < 2) continue
+                    const parts = lines[i].split("\t")
+                    if (parts.length < 3) continue
 
-                    const rawTitle = parts[0].trim()
-                    const url      = parts[1].trim()
-                    const visits   = parseInt(parts[2] || "1", 10) || 1
-                    const typed    = parseInt(parts[3] || "0", 10) || 0
+                    const source = parts[0]
+                    const url    = parts[2].trim()
+                    if (!url) continue
 
-                    if (!url || seen[url]) continue
-                    seen[url] = true
+                    const entry = root._makeEntry(source, parts[1].trim(),
+                        url, parseInt(parts[3] || "0", 10) || 0, parseInt(parts[4] || "0", 10) || 0)
 
-                    const shortUrl = root.cleanDisplayUrl(url)
-                    if ( seen[shortUrl] ) continue
-                    seen[shortUrl] = true
+                    const key = source + " " + entry.shortUrl
+                    if (seen[key]) continue
+                    seen[key] = true
 
-                    const title = rawTitle !== "" ? rawTitle : shortUrl
-                    out.push({
-                        title:      title,
-                        url:        url,
-                        shortUrl:   shortUrl,
-                        searchText: (title + " " + shortUrl).toLowerCase(),
-                        source:     "History",
-                        iconText:   "󰋚",
-                        score:      Math.min(400, visits * 5 + typed * 25)
-                    })
+                    if (source === "Bookmark") bookmarks.push(entry)
+                    else history.push(entry)
                 }
-                root.historyList = out
+
+                // A copy taken mid-checkpoint can fail to open: keep the last good lists
+                if (bookmarks.length === 0 && history.length === 0) return
+                root.bookmarksList = bookmarks
+                root.historyList = history
             }
         }
     }
 
+    // ── QUERY ─────────────────────────────────────────────────────────────
     function queryLocal(query, maxItems) {
         const q = query.trim().toLowerCase()
         if (q === "") return []
