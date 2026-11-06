@@ -70,7 +70,7 @@ private/       private.json (git-ignored) + private.example.json
 ## Theming (Material 3 Expressive)
 
 - Colors only from `theme.js` (`Theme.*`) or `Colors.*` (derived alphas). No new hex
-  literals (exceptions: black scrims / white text over photos, wppicker placeholders).
+  literals (exceptions: black scrims / white text over photos).
 - **Never edit `theme.js`.** Edit `matugen/quickshell-theme.js` and keep
   `~/.config/matugen/templates/quickshell-theme.js` in sync; new tokens go there.
 - Theme values are strings: use `Qt.alpha(Theme.accent, 0.2)`, not `.r/.g/.b`.
