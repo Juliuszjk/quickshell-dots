@@ -1,4 +1,5 @@
 module wppicker.components
+ApplyFx 1.0 ApplyFx.qml
 Backdrop 1.0 Backdrop.qml
 Card 1.0 Card.qml
 Carousel 1.0 Carousel.qml

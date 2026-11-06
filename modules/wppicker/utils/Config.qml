@@ -7,7 +7,8 @@ import Quickshell
 
 Singleton {
     readonly property string symlinkPath:     Quickshell.env("HOME") + "/.config/hypr/current_wallpaper"
-    readonly property string swwwTransition:  "--transition-fps 60 --transition-step 90 --transition-type grow --transition-pos 0.5,0.5"
+    // No transition: the picker draws its own (ApplyFx) and ends on the same picture
+    readonly property string swwwTransition:  "--transition-type none"
     readonly property string indexScript:     Quickshell.shellDir + "/scripts/wp-index"
     readonly property string indexFile:       (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
                                               + "/quickshell/wppicker/index.json"

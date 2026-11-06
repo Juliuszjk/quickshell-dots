@@ -10,7 +10,9 @@ import "./components"
 // Picker — full-screen wallpaper picker. The selected wallpaper fills the screen
 // (blurred, dimmed) behind a carousel; search and colour filters sit above it,
 // the file details and matugen colour schemes below. The picker recolours
-// itself with the previewed scheme; the desktop changes only on Enter.
+// itself with the previewed scheme; the desktop changes only on Enter: the
+// picker fades away and, on a layer under the windows, the card lifts and the
+// blurred wallpaper comes into focus from it (ApplyFx) before awww sets it.
 //
 // Keys:   ← →  wallpaper · ↑ ↓  colour scheme · Enter  apply (awww + matugen)
 //         Esc  close without changes · typing  search
@@ -23,7 +25,7 @@ import "./components"
 PanelWindow {
     id: root
     anchors { top: true; bottom: true; left: true; right: true }
-    color: Qt.rgba(0, 0, 0, 0.65)    // until the backdrop's picture has loaded
+    color: Qt.rgba(0, 0, 0, 0.65 * backdrop.opacity)    // until the backdrop's picture has loaded
 
     WlrLayershell.layer:         WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -40,6 +42,9 @@ PanelWindow {
     property string hue:        ""      // colour filter, "" = all
     property int    vi:         0       // selected virtual index (see Carousel)
     property int    scheme:     0
+    property var    applied:    null    // { path, scheme } taken on Enter
+
+    readonly property bool applying: applied !== null
 
     readonly property string query: search.text.trim().toLowerCase()
     readonly property var results: {
@@ -74,7 +79,7 @@ PanelWindow {
     function dismiss() { dismissed() }
 
     function move(step) {
-        if (count === 0) return
+        if (count === 0 || applying) return
         vi = looping ? vi + step : ((vi + step) % count + count) % count
         scheme = 0
     }
@@ -85,7 +90,7 @@ PanelWindow {
     }
 
     function moveScheme(step) {
-        if (palettes.length === 0) return
+        if (palettes.length === 0 || applying) return
         scheme = ((schemeIndex + step) % palettes.length + palettes.length) % palettes.length
     }
 
@@ -99,20 +104,43 @@ PanelWindow {
     }
 
     function apply() {
-        if (!entry) return
-        const safePath = entry.path.replace(/'/g, "'\\''")
-        const cmd = `
-            if ! pgrep -x "awww-daemon" > /dev/null; then awww-daemon & sleep 0.5; fi && \
-            ln -sf '${safePath}' '${Config.symlinkPath}' && \
-            awww img '${Config.symlinkPath}' ${Config.swwwTransition} & \
-            matugen image '${safePath}' --mode dark --source-color-index ${schemeIndex}
-            '${Config.indexScript}' > /dev/null 2>&1    # next open starts on this one
-        `
-        Quickshell.execDetached(["bash", "-c", cmd])
+        if (!entry || applying) return
+        applied = { path: entry.path, scheme: schemeIndex }
         // Also without schemes: Settings must not keep the last wallpaper's
         colorsCache.setText(JSON.stringify({ sources: palettes.map(p => p.source), palettes: palettes }))
-        dismiss()
+        leave.start()
+        fx.start(Qt.rect(carousel.x + (carousel.width - cardW) / 2, carousel.y + (carousel.height - cardH) / 2,
+                         cardW, cardH),
+                 entry.thumb, entry.path)
     }
+
+    // Once the animation covers the screen: the same picture goes on the desktop
+    // without a transition, and the picker closes when awww has it. A daemon started
+    // here is detached (setsid), so it outlives the picker and qs.
+    function setWallpaper() {
+        setter.command = ["bash", "-c", `
+            if ! pgrep -x "awww-daemon" > /dev/null; then setsid -f awww-daemon > /dev/null 2>&1; sleep 0.5; fi
+            ln -sf '${quoted(applied.path)}' '${Config.symlinkPath}' && \
+            awww img '${Config.symlinkPath}' ${Config.swwwTransition}
+        `]
+        setter.running = true
+    }
+
+    function quoted(path) { return path.replace(/'/g, "'\\''") }
+
+    Process {
+        id: setter
+        // Only now: matugen's hook restarts qs, which would cut a running awww short
+        onExited: {
+            Quickshell.execDetached(["bash", "-c", `
+                matugen image '${root.quoted(root.applied.path)}' --mode dark --source-color-index ${root.applied.scheme}
+                '${Config.indexScript}' > /dev/null 2>&1    # next open starts on this one
+            `])
+            hold.start()
+        }
+    }
+    // awww returns before its first frame is up
+    Timer { id: hold; interval: 150; onTriggered: root.dismiss() }
 
     // A new search or filter starts at the desktop's wallpaper, or the first match.
     // Later in the event loop: `results` and `looping` must have caught up first.
@@ -123,6 +151,7 @@ PanelWindow {
     WpIndex {
         id: wpIndex
         onParsed: data => {
+            if (root.applying) return    // the applied entry must stay put
             // Keep the selection when the indexer brings a changed list, unless it
             // still sits on the old desktop wallpaper: then follow the new one
             const keep = root.entry && root.entry.path !== root.current ? root.entry.path
@@ -145,17 +174,18 @@ PanelWindow {
 
     // ── VIEW ──────────────────────────────────────────────────────────────────
     Backdrop {
+        id: backdrop
         anchors.fill: parent
         source:       root.entry ? root.entry.thumb : ""
     }
 
+    // Closes on a background click and scrolls the carousel. The wheel is taken
+    // here: a WheelHandler on the window never got it past this MouseArea
     MouseArea {
-        anchors.fill: parent
-        onClicked:    root.dismiss()
-    }
-
-    WheelHandler {
         property real acc: 0
+        anchors.fill: parent
+        enabled:      !root.applying    // Enter is final: no closing or browsing under the fade
+        onClicked:    root.dismiss()
         onWheel: e => {
             // Touchpads send small steps: one card per notch's worth
             acc += Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y) ? e.angleDelta.x : -e.angleDelta.y
@@ -170,6 +200,7 @@ PanelWindow {
     Item {
         id: content
         anchors.fill: parent
+        enabled:      !root.applying
         NumberAnimation on opacity { from: 0; to: 1; duration: 180; easing.type: Easing.OutQuad }
 
         Column {
@@ -230,6 +261,46 @@ PanelWindow {
             onSchemeChosen: i => root.scheme = i
             onConfirmed:    root.apply()
         }
+    }
+
+    // The apply animation plays on the wallpaper only: this surface sits under the
+    // windows and over awww's. It shows the same backdrop as the picker, so the
+    // picker can fade off it without a seam.
+    PanelWindow {
+        id: fxWindow
+        visible: root.applying
+        anchors { top: true; bottom: true; left: true; right: true }
+        color:   "black"
+
+        WlrLayershell.layer:         WlrLayer.Bottom
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.exclusiveZone: -1
+        WlrLayershell.namespace:     Config.wpNamespace + "-fx"
+
+        Backdrop {
+            id: fxBackdrop
+            anchors.fill: parent
+            source:       root.entry ? root.entry.thumb : ""    // loaded ahead, while browsing
+        }
+
+        ApplyFx {
+            id: fx
+            anchors.fill: parent
+            pc:           pc
+            backdrop:     fxBackdrop
+            onCovered:    root.setWallpaper()
+        }
+    }
+
+    // Enter: the whole picker fades off the animation's surface, then lets go of
+    // the keyboard
+    SequentialAnimation {
+        id: leave
+        ParallelAnimation {
+            NumberAnimation { target: content;  property: "opacity"; to: 0; duration: 300; easing.type: Easing.OutQuad }
+            NumberAnimation { target: backdrop; property: "opacity"; to: 0; duration: 300; easing.type: Easing.OutQuad }
+        }
+        ScriptAction { script: root.visible = false }
     }
 
     Component.onCompleted: {
