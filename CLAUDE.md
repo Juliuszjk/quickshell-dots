@@ -37,6 +37,7 @@ structurally consistent, and keep private data out of git (the repo will go publ
   for QML errors from touched files after every edit (hot-reload can blank the bar).
 - No screenshots of the user's screen without asking.
 - Measure performance only after a full restart (hot-reload numbers are stale).
+- After a larger change, run `bin/perf-lab check` from `~/Documents/Projects/perf-lab` against the blessed baseline.
 
 ## Architecture
 
