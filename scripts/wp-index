@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# wp-index — build the wallpaper picker's cache: a small thumbnail and matugen's
+# colour schemes (source-colour index 0–3) for every wallpaper, plus file details.
+# Incremental: a wallpaper is redone only when its size or mtime changed, so a
+# run with nothing new takes milliseconds. The picker reads the index first and
+# runs this in the background each time it opens; nothing stays resident.
+#
+# Usage: wp-index [--print]  (writes $XDG_CACHE_HOME/quickshell/wppicker/index.json;
+#                             --print also writes it to stdout, for the picker)
+
+import colorsys
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+from PIL import Image
+
+HOME = os.path.expanduser("~")
+# Resolved, so entries match `current` when the folder is a symlink
+WP_DIR = os.path.realpath(os.path.join(HOME, "Pictures", "Wallpapers"))
+CURRENT = os.path.join(HOME, ".config", "hypr", "current_wallpaper")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"),
+                     "quickshell", "wppicker")
+THUMBS = os.path.join(CACHE, "thumbs")
+INDEX = os.path.join(CACHE, "index.json")
+EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp")
+THUMB_SIZE = (1280, 800)       # covers the largest card and the blurred backdrop
+SCHEMES = 4                    # matugen's --source-color-index 0..3
+
+
+def palette(path, idx):
+    """One matugen scheme, keyed like theme.js so the picker can use it as a theme."""
+    out = subprocess.run(["matugen", "image", path, "--mode", "dark", "--source-color-index",
+                          str(idx), "--dry-run", "--json", "hex"],
+                         capture_output=True, text=True)
+    if out.returncode != 0 or not out.stdout.strip():
+        return None
+    data, _ = json.JSONDecoder().raw_decode(out.stdout)
+    c = {k: v["dark"]["color"].lower() for k, v in data["colors"].items()}
+    return {
+        "source":     c["source_color"],
+        "bg":         c["background"],
+        "bgCard":     c["surface"],
+        "bgItem":     c["surface_container_highest"],
+        "accent":     c["primary"],
+        "accentBlue": c["secondary"],
+        "accentRed":  c["error"],
+        "tertiary":   c["tertiary"],
+        "fgMain":     c["on_surface"],
+        "fgMuted":    c["on_surface_variant"],
+        "fgOnAccent": c["on_primary"],
+        "outline":    c["outline"],
+    }
+
+
+def hue_bucket(hex_color):
+    """The colour filter a wallpaper falls under, from its first source colour."""
+    r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    if s < 0.2 or v < 0.25:
+        return "neutral"
+    h *= 360
+    if h < 20 or h >= 330:
+        return "rose"
+    return "amber" if h < 70 else "green" if h < 170 else "blue" if h < 265 else "violet"
+
+
+def build(path, st):
+    key = hashlib.sha1(path.encode()).hexdigest()[:16]
+    thumb = os.path.join(THUMBS, f"{key}-{int(st.st_mtime)}.jpg")
+    with Image.open(path) as im:
+        w, h = im.size
+        im.draft("RGB", THUMB_SIZE)            # JPEG: decode at a fraction of the size
+        im = im.convert("RGB")
+        scale = max(THUMB_SIZE[0] / im.width, THUMB_SIZE[1] / im.height)
+        if scale < 1:
+            im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        im.save(thumb, "JPEG", quality=88)
+    palettes = []
+    for i in range(SCHEMES):                  # fewer when the image offers fewer colours
+        p = palette(path, i)
+        if p is None:
+            break
+        palettes.append(p)
+    name, ext = os.path.splitext(os.path.basename(path))
+    return {
+        "name": name, "path": path, "ext": ext[1:].lower(), "w": w, "h": h,
+        "size": st.st_size, "mtime": int(st.st_mtime), "thumb": thumb,
+        "palettes": palettes,
+        "bucket": hue_bucket(palettes[0]["source"]) if palettes else "neutral",
+    }
+
+
+def main():
+    os.makedirs(THUMBS, exist_ok=True)
+    old = {}
+    try:
+        with open(INDEX) as f:
+            old = {e["path"]: e for e in json.load(f).get("wallpapers", [])}
+    except (OSError, ValueError):
+        pass
+
+    files = []
+    names = os.listdir(WP_DIR) if os.path.isdir(WP_DIR) else []
+    for name in names:
+        if name.lower().endswith(EXTS):
+            path = os.path.join(WP_DIR, name)
+            try:
+                files.append((path, os.stat(path)))
+            except OSError:    # a dangling symlink, or removed during the scan
+                pass
+
+    todo = [(p, st) for p, st in files
+            if not (p in old and old[p]["size"] == st.st_size and old[p]["mtime"] == int(st.st_mtime)
+                    and os.path.exists(old[p]["thumb"]) and old[p]["palettes"])]
+
+    fresh = {}
+    if todo:
+        # A few at a time: each decodes a full-size image and runs matugen while
+        # the picker animates on screen
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 4)) as pool:
+            for (path, _), entry in zip(todo, pool.map(lambda a: _safe(build, *a), todo)):
+                if entry:
+                    fresh[path] = entry
+
+    entries = [fresh.get(p) or old.get(p) for p, _ in files]
+    entries = [e for e in entries if e]
+    entries.sort(key=lambda e: e["mtime"], reverse=True)
+
+    # Thumbnails of removed or changed wallpapers
+    keep = {os.path.basename(e["thumb"]) for e in entries}
+    for name in os.listdir(THUMBS):
+        if name not in keep:
+            os.remove(os.path.join(THUMBS, name))
+
+    current = os.path.realpath(CURRENT) if os.path.exists(CURRENT) else ""
+    text = json.dumps({"current": current, "wallpapers": entries})
+    tmp = INDEX + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, INDEX)
+    if "--print" in sys.argv[1:]:
+        print(text)
+
+
+def _safe(fn, *args):
+    try:
+        return fn(*args)
+    except Exception as e:  # one broken file must not sink the index
+        print(f"wp-index: {args[0]}: {e}", file=sys.stderr)
+        return None
+
+
+if __name__ == "__main__":
+    main()

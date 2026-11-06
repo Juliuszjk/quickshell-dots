@@ -1,0 +1,8 @@
+module wppicker.components
+Backdrop 1.0 Backdrop.qml
+Card 1.0 Card.qml
+Carousel 1.0 Carousel.qml
+HueChips 1.0 HueChips.qml
+InfoPanel 1.0 InfoPanel.qml
+PickerPalette 1.0 PickerPalette.qml
+SearchBar 1.0 SearchBar.qml

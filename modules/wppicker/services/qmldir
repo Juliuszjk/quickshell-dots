@@ -1,3 +1,2 @@
 module wppicker.services
-WpEngine 1.0 WpEngine.qml
-Colors 1.0 Colors.qml
+WpIndex 1.0 WpIndex.qml

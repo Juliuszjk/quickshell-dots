@@ -46,7 +46,8 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 - **Settings** window: audio, display (monitor modes, Hyprland look, input, performance,
   idle timeouts), network (including a hotspot and saved-profile editing), Bluetooth,
   and the shell itself.
-- **Wallpaper picker** that also regenerates the colour scheme.
+- **Wallpaper picker** with a live preview, search, colour filters and matugen's
+  colour schemes for every wallpaper; applying one regenerates the colour scheme.
 - **Focus mode** (hide the bar, flat windows) and **game mode** (no animations, blur or gaps).
 
 ## Requirements
@@ -63,7 +64,7 @@ Packages used by the shell and its scripts (Arch names):
 | Audio | `pipewire` `wireplumber` `libpulse` `pamixer` |
 | Network / Bluetooth | `networkmanager` `iw` (hotspot clients) `bluez-utils` `python-dbus` `python-gobject` (Galaxy Buds battery) |
 | Display | `brightnessctl` `hyprsunset` `hypridle` `hyprlock` `power-profiles-daemon` `cpupower` |
-| Theme / wallpaper | `matugen` `awww` |
+| Theme / wallpaper | `matugen` `awww` `python-pillow` (picker thumbnails) |
 | Clipboard / screen | `wl-clipboard` `cliphist` `grim` `slurp` `hyprpicker` `tesseract` `tesseract-data-pol` (better: `pol.traineddata` from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) in `~/.local/share/tessdata`) `imagemagick` |
 | Spotlight extras | `translate-shell` `kitty` |
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
