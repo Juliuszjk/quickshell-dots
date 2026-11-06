@@ -6,8 +6,9 @@ import "."
 import "../../services" as Svc
 
 // AreaPicker — screenshot / OCR region picker. open(action) freezes the focused
-// monitor (grim writes an uncompressed frame to the runtime dir: ~35 ms against
-// ~115 ms for PNG), then shows PickerWindow, kept loaded between shots, on top
+// monitor (scripts/screen-grab: grim writes an uncompressed frame to the runtime
+// dir, ~35 ms against ~115 ms for PNG, with inactive windows briefly at full
+// opacity), then shows PickerWindow, kept loaded between shots, on top
 // of that frame; the window cuts the selection out of it through
 // scripts/area-shot, so the result is exactly what was on screen. `action`
 // ("copy", "save", "edit", "text", "record") runs right after the selection;
@@ -34,7 +35,7 @@ Scope {
         root.screen = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0]
         root.preset = action || ""
         root.mode   = mode || "area"
-        grab.command = ["grim", "-t", "ppm", "-o", root.screen.name, root.framePath]
+        grab.command = [Quickshell.shellDir + "/scripts/screen-grab", root.screen.name, root.framePath]
         grab.running = true
     }
 

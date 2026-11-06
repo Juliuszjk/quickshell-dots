@@ -1,0 +1,45 @@
+#!/bin/bash
+# screen-grab — capture one monitor for the area picker as it looks with every
+# window focused: inactive windows get the active opacity (animations off, so
+# the fade doesn't need waiting for). The options come back half a second
+# later, once the picker covers the screen with this frame, so the switch back
+# never shows. The cursor isn't handled here: cursor:hide_on_key_press in the
+# Hyprland config hides it on the shortcut's key press, keeping hover tooltips.
+# Usage: screen-grab <output> <file.ppm>
+
+set -uo pipefail
+
+output=$1 file=$2
+
+# Holds the real values while a restore is pending, so a grab inside that
+# window doesn't take the overridden ones for the originals
+state="${XDG_RUNTIME_DIR:-/tmp}/qs-screen-grab"
+
+if [[ -f $state ]]; then
+    read -r inactive active anims restorer < "$state"
+    kill "$restorer" 2>/dev/null
+else
+    # One round trip: inactive_opacity, active_opacity, animations:enabled
+    read -r inactive active anims < <(
+        hyprctl --batch "getoption decoration:inactive_opacity; getoption decoration:active_opacity; getoption animations:enabled" \
+            | awk '/^(float|bool|int):/ { printf "%s ", $2 }')
+fi
+
+if [[ -z ${anims:-} ]]; then
+    grim -t ppm -o "$output" "$file"
+    exit
+fi
+[[ $anims == 1 || $anims == true ]] && anims=true || anims=false
+
+hyprctl eval "hl.config({ animations = { enabled = false }, decoration = { inactive_opacity = $active } })" >/dev/null
+grim -t ppm -o "$output" "$file"
+code=$?
+(
+    sleep 0.5
+    hyprctl eval "hl.config({ decoration = { inactive_opacity = $inactive } })"
+    hyprctl eval "hl.config({ animations = { enabled = $anims } })"
+    rm -f "$state"
+) >/dev/null 2>&1 &
+echo "$inactive $active $anims $!" > "$state"
+disown
+exit $code
