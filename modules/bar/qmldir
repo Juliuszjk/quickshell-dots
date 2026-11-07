@@ -20,3 +20,4 @@ BarStyleMenu 1.0 popouts/BarStyleMenu.qml
 BarBackground 1.0 components/BarBackground.qml
 FrameZones 1.0 FrameZones.qml
 RecordingPill 1.0 components/RecordingPill.qml
+WorkspacePreview 1.0 popouts/WorkspacePreview.qml

@@ -47,7 +47,7 @@ PanelWindow {
         anchors.fill: parent
         color:     Colors.bg
         menuLayer: menuLayer
-        leftEnd:   barContent.x + workspaces.width + 8
+        leftEnd:   win.leftEnd
         rightEnd:  win.rightEnd
         panelX:    notifPanel.x
         panelH:    notifPanel.panelH
@@ -60,6 +60,7 @@ PanelWindow {
     // panel is right-aligned to the screen side; if that would leave too little
     // block beside it for the inverted corner, it takes the block's full width.
     readonly property real rightEnd: barContent.x + rightRow.x - 8
+    readonly property real leftEnd:  barContent.x + workspaces.width + 8
     readonly property real sideX:    width - (Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0)
 
     NotifUi.NotificationPanel {
@@ -83,6 +84,7 @@ PanelWindow {
         readonly property real edgeY:  win.barH
         readonly property real inset:  Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0
         readonly property real blockL: win.rightEnd   // the right block's inner edge
+        readonly property real blockR: win.leftEnd    // the left block's inner edge
     }
 
     Item {
@@ -99,6 +101,7 @@ PanelWindow {
 
         Workspaces {
             id:         workspaces
+            overlay:    menuLayer
             anchors.left:           parent.left
             anchors.verticalCenter: parent.verticalCenter
         }

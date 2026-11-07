@@ -48,7 +48,11 @@ Item {
             root.updateGeometry()
         } else {
             root._instant = false
-            if (root.overlay.activeMenu === root) root.overlay.activeMenu = null
+            // Another menu may still be shown (opened while this one was), so
+            // hand it the input mask instead of dropping it
+            if (root.overlay.activeMenu === root)
+                root.overlay.activeMenu = Array.from(root.overlay.children)
+                    .find(m => m !== root && m.isVisible && m.hitArea !== undefined) ?? null
         }
     }
 
@@ -112,11 +116,16 @@ Item {
 
     readonly property bool isCompact: pill.width < root.minMenuW - 15
     readonly property real contentW:  menuColumn.implicitWidth + 16
-    readonly property real menuW:     isCompact ? Math.max(root.minMenuW, contentW) : Math.max(pill.width, contentW)
+    readonly property real fitW:      isCompact ? Math.max(root.minMenuW, contentW) : Math.max(pill.width, contentW)
+    // Snapped left, a body ending under the left block's convex corner would
+    // leave a gap beside it, so it runs flush with the block's side instead
+    readonly property real blockR:    merged ? overlay.blockR : 0
+    readonly property real menuW:     snapL && edgeL + fitW > blockR - cornerR - 0.5 && edgeL + fitW < blockR
+                                      ? blockR - edgeL : fitW
 
     // Body: under the pill, left-aligned with it, pushed left if it would leave the
     // screen. Merged, a body that reaches the margin snaps to the screen side
-    readonly property real clampedX: Math.max(edgeL + root.margin, Math.min(pill.x, edgeR - root.margin - menuW))
+    readonly property real clampedX: Math.max(edgeL + root.margin, Math.min(pill.x, edgeR - root.margin - fitW))
     readonly property bool snapL: merged && clampedX <= edgeL + root.margin + 0.5
     readonly property bool snapR: merged && !snapL && clampedX + menuW >= edgeR - root.margin - 0.5
     // A body this close to the right block's inner edge has no bar above its
@@ -197,13 +206,26 @@ Item {
         const cR = Math.min(cornerR, h / 2)
         const A  = (r, s, x, y) => ` A ${r} ${r} 0 0 ${s} ${x} ${y}`
 
+        // Snapped left and wider than the left block, the block's side runs into
+        // the body's top through a concave fillet (the top starts inside the
+        // block to cover its convex corner); flush with it (menuW), the sides
+        // line up; narrower, the inverted corner stays under the block's flat bottom
+        const lb    = blockR
+        const wideL = snapL && br > lb - 0.5
+        const fc    = Math.max(0, Math.min(f, br - lb))
+        const cc    = Math.max(0, Math.min(cR, br - lb - fc))
+        const fn    = snapL ? Math.min(f, Math.max(0, lb - cornerR - br)) : f
+
         // Snapped to the block, the top starts inside it to cover its convex corner
-        const tr = snapR ? br : br + f
-        let d = snapB ? ` M ${bx} ${by - cR} L ${tr} ${by - cR} L ${tr} ${by}`
+        const tr = snapR ? br : br + fn
+        let d = wideL ? ` M ${bx} ${by - cR} L ${lb} ${by - cR} L ${lb} ${by - fc}` + A(fc, 0, lb + fc, by)
+                        + ` L ${br - cc} ${by}` + A(cc, 1, br, by + cc)
+              : snapB ? ` M ${bx} ${by - cR} L ${tr} ${by - cR} L ${tr} ${by}`
                       : ` M ${snapL ? bx : bx - f} ${by} L ${tr} ${by}`
-        d += snapR ? ` L ${br} ${bb + f}` + A(f, 0, br - f, bb)
-                   : A(f, 0, br, by + f) + ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
-        d += snapL ? ` L ${bx + f} ${bb}` + A(f, 0, bx, bb + f) + ` L ${bx} ${by}`
+        d += wideL ? ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
+           : snapR ? ` L ${br} ${bb + f}` + A(f, 0, br - f, bb)
+                   : A(fn, 0, br, by + fn) + ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
+        d += snapL ? ` L ${bx + f} ${bb}` + A(f, 0, bx, bb + f) + ` L ${bx} ${wideL ? by - cR : by}`
            : snapB ? ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR)
                    : ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR) + ` L ${bx} ${by + f}` + A(f, 0, bx - f, by)
         return d + " Z"

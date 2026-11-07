@@ -1,16 +1,82 @@
 import QtQuick
 import Quickshell.Hyprland
+import ".."
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 import "../../../utils"
 
 // Workspaces — the bar's ten workspace slots with one glyph per window, the
 // sliding active pill and hover/press pills; windows come from Svc.Hypr.wsMap.
+// Hovering an inactive workspace opens its miniature (WorkspacePreview).
 Item {
     id: wsRoot
 
+    property var  overlay: null   // Bar's menu layer, where the preview is drawn
+
     implicitWidth:  wsContainer.width
     implicitHeight: wsContainer.height
+
+    // ── HOVER PREVIEW ─────────────────────────────────────────────────────────
+    // Opens after a short hover, so sliding across the strip doesn't flash it;
+    // once open it follows the hovered workspace at once. The active workspace
+    // and empty ones have no preview.
+    property int previewWs: 0
+
+    // The hovered workspace if it can be previewed. A binding, so it follows the
+    // hover, the active workspace (a switch by keybind under a resting pointer)
+    // and the window map whatever order their updates arrive in
+    readonly property int hoverTarget: canPreview(wsContainer.hoveredId) ? wsContainer.hoveredId : 0
+    onHoverTargetChanged: previewHover(hoverTarget)
+
+    Timer {
+        id: previewOpenTimer
+        interval: 200
+        onTriggered: if (wsRoot.hoverTarget > 0) wsRoot.previewWs = wsRoot.hoverTarget
+    }
+
+    // Another open dropdown (e.g. Wi-Fi waiting for a password) keeps the bar's
+    // input mask, so the preview stays shut while one is open
+    function canPreview(id) {
+        const other = overlay ? overlay.activeMenu : null
+        return id > 0 && id !== Svc.Hypr.activeWsId && (Svc.Hypr.wsMap[id] ?? []).length > 0
+            && !(other && other !== preview && other.open)
+    }
+
+    function previewHover(target) {
+        if (target > 0) {
+            preview.cancelClose()
+            if (previewWs > 0) previewWs = target
+            else previewOpenTimer.restart()
+        } else {
+            previewOpenTimer.stop()
+            if (previewWs > 0) preview.scheduleClose()
+        }
+    }
+
+    function closePreview() { previewOpenTimer.stop(); previewWs = 0 }
+
+    Connections {
+        target: Svc.Hypr
+        function onActiveWsIdChanged() {
+            if (wsRoot.previewWs === Svc.Hypr.activeWsId) wsRoot.closePreview()
+        }
+        // The shown workspace lost its last window
+        function onWsMapChanged() {
+            if (wsRoot.previewWs > 0 && (Svc.Hypr.wsMap[wsRoot.previewWs] ?? []).length === 0) wsRoot.closePreview()
+        }
+    }
+
+    WorkspacePreview {
+        id: preview
+        overlay:     wsRoot.overlay
+        anchorItem:  wsContainer
+        triggerItem: wsRoot.previewWs > 0 ? wsContainer : null
+        wsId:        wsRoot.previewWs
+        // Moving from the body onto a workspace, the slot's hover-enter can
+        // arrive before the body's leave, so keep it open over a target
+        onRequestClose: if (wsRoot.hoverTarget === 0) wsRoot.closePreview()
+        onActivated:    wsRoot.closePreview()
+    }
 
     Rectangle {
         id: wsContainer
@@ -19,7 +85,8 @@ Item {
         anchors.left:           parent.left
         anchors.verticalCenter: parent.verticalCenter
         radius: 17
-        color:  Svc.BarStyle.pillBg
+        // While the preview is shown it draws this background as part of its shape
+        color:  preview.isVisible ? "transparent" : Svc.BarStyle.pillBg
         clip:   true
 
         property int hoveredId:   0
@@ -188,7 +255,10 @@ Item {
                         onPressed:  wsContainer.pressedId = wsId
                         onReleased: if (wsContainer.pressedId === wsId) wsContainer.pressedId = 0
                         onCanceled: if (wsContainer.pressedId === wsId) wsContainer.pressedId = 0
-                        onClicked: Hyprland.dispatch(`hl.dsp.focus({ workspace = ${wsId} })`)
+                        onClicked: {
+                            wsRoot.closePreview()
+                            Hyprland.dispatch(`hl.dsp.focus({ workspace = ${wsId} })`)
+                        }
                     }
                 }
             }
