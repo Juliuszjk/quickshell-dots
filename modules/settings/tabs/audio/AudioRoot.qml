@@ -80,7 +80,7 @@ Item {
     }
 
     function getAppIcon(name) {
-        return Icons.forApp(name, ctx.fallbackAppIcon)
+        return Icons.forApp(name, ctx.fallbackAppIcon, true)
     }
 
     function getSinkIcon(name, isOutput) {

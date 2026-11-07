@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- mpv: disc, ring cut around the offset inner disc, play triangle (geometry measured from the mpv icon) -->
+  <path d="M12,128 a116,116 0 1,1 232,0 a116,116 0 1,1 -232,0 z
+           M54,128 a76,76 0 1,0 152,0 a76,76 0 1,0 -152,0 z
+           M74,128 a54,54 0 1,1 108,0 a54,54 0 1,1 -108,0 z
+           M112,98 L112,158 L160,128 z"/>
+</svg>

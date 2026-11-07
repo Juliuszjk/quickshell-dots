@@ -268,7 +268,7 @@ Singleton {
     }
 
     function appIconGlyph(appName) {
-        return Icons.forApp(appName, root.misc.fallbackIcon)
+        return Icons.forApp(appName, root.misc.fallbackIcon, true)
     }
 
     Timer {

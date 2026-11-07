@@ -6,7 +6,8 @@ import "../utils"
 
 // Hypr — active workspace and the per-workspace window map for the bar, plus the
 // window → glyph rule (class, or the title for terminal apps and web apps;
-// Icons.fallback when nothing matches).
+// Icons.fallback when nothing matches). Glyphs prefer the own app-icon font, so
+// draw them with Icons.fontFor(glyph).
 // Titles, focus, urgency and workspaces are kept live by Quickshell's Hyprland IPC;
 // hyprctl is only asked for a new window's class (lastIpcObject).
 
@@ -26,7 +27,9 @@ Singleton {
 
     function getIcon(cls, title) {
         const c   = root._iconCache
-        const key = (cls || "") + "\n" + (title || "")
+        // Keyed on the own font's readiness too, so glyphs resolved before it loaded
+        // are redone (reading it also makes the calling bindings depend on it)
+        const key = (Icons.appFontReady ? "1" : "0") + (cls || "") + "\n" + (title || "")
         const hit = c.map[key]
         if (hit !== undefined) return hit
         if (c.size > 500) { c.map = {}; c.size = 0 }
@@ -40,11 +43,11 @@ Singleton {
         const c = (cls || "").toLowerCase()
         // Chromium web apps (class chrome-<site>__-Default): the site, then the title
         const site = c.match(/^chrome-(.+)__/)
-        if (site) return Icons.forApp(site[1]) || Icons.forApp(title, Icons.webApp)
-        const byClass = Icons.forApp(c)
-        if (byClass === "") return Icons.forApp(title, Icons.fallback)
+        if (site) return Icons.forApp(site[1], "", true) || Icons.forApp(title, Icons.webApp, true)
+        const byClass = Icons.forApp(c, "", true)
+        if (byClass === "") return Icons.forApp(title, Icons.fallback, true)
         if (c.includes("kitty") || c.includes("alacritty") || c.includes("foot"))
-            return Icons.forCli(title) || byClass
+            return Icons.forCli(title, true) || byClass
         return byClass
     }
 

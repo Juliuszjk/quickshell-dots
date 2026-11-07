@@ -2,6 +2,7 @@ import QtQuick
 import Qt5Compat.GraphicalEffects
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
+import "../../../utils"
 
 // NotifIcon — a popup's icon tile: the notification's image or the app's glyph.
 // Theme icons are tinted with the accent (except chat apps, whose image is an
@@ -57,7 +58,7 @@ Rectangle {
         anchors.centerIn: parent
         visible:        !root.ready
         text:           Svc.NotificationService.appIconGlyph(root.app)
-        font.family:    Theme.iconFont
+        font.family:    Icons.fontFor(text)
         font.pixelSize: root.glyphSize
         color:          root.tint
     }

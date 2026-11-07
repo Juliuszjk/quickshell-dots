@@ -1,13 +1,35 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import "../theme.js" as Theme
+import "AppGlyphs.js" as AppGlyphs
 
 // Icons — the one app → Nerd Font glyph map. Keys are matched as lowercase
 // substrings of a window class, window title, notification app name or audio
 // stream name; the first matching entry wins, so specific keys come first.
+// Windows (bar workspaces, Spotlight /w) prefer the own app-icon font: silhouettes
+// traced from the apps' real icons by scripts/gen-app-icons, mapped per key in
+// AppGlyphs.js; keys without one keep their Nerd Font glyph.
 
 Singleton {
     id: root
+
+    // ── OWN APP-ICON FONT ─────────────────────────────────────────────────────
+    FontLoader {
+        id: appFontLoader
+        source: Qt.resolvedUrl("../assets/app-icons/app-icons.otf")
+    }
+
+    // Own glyphs are handed out only once the font is loaded, so a missing font
+    // degrades to the Nerd glyphs instead of empty boxes
+    readonly property bool   appFontReady: appFontLoader.status === FontLoader.Ready
+    readonly property string appFont:      appFontLoader.name
+
+    // Family to draw `glyph` with: the own font for its codepoints (Supplementary
+    // Private Use Area-B), the Nerd Font for everything else
+    function fontFor(glyph) {
+        return String(glyph || "").codePointAt(0) >= 0x100000 ? root.appFont : Theme.iconFont
+    }
 
     // Keys from iconMap that name terminal programs; matched against a terminal
     // window's title so nvim/btop/yazi get their own icon instead of the terminal's
@@ -19,22 +41,30 @@ Singleton {
     readonly property string webApp:   "󰇧"
 
     // ── LOOKUP ────────────────────────────────────────────────────────────────
-    // Glyph for the first entry whose key occurs in `text`, or `fallback`
-    function forApp(text, fallback) {
+    // Glyph of the matched key: its own app icon when `own` and one exists
+    function _glyph(entry, key, own) {
+        return (own && root.appFontReady && AppGlyphs.glyphs[key]) || entry.icon
+    }
+
+    // Glyph for the first entry whose key occurs in `text`, or `fallback`.
+    // `own` prefers the own app-icon font (draw it with fontFor()).
+    function forApp(text, fallback, own) {
         const s = String(text || "").toLowerCase()
         if (s !== "") {
             for (const entry of root.iconMap) {
-                if (entry.keys.some(k => s.includes(k))) return entry.icon
+                const key = entry.keys.find(k => s.includes(k))
+                if (key !== undefined) return root._glyph(entry, key, own)
             }
         }
         return fallback ?? ""
     }
 
     // Glyph for a terminal program named in a window title, or ""
-    function forCli(title) {
+    function forCli(title, own) {
         const t = String(title || "").toLowerCase()
         for (const entry of root.iconMap) {
-            if (entry.keys.some(k => root.cliKeys.includes(k) && t.includes(k))) return entry.icon
+            const key = entry.keys.find(k => root.cliKeys.includes(k) && t.includes(k))
+            if (key !== undefined) return root._glyph(entry, key, own)
         }
         return ""
     }
@@ -135,7 +165,7 @@ Singleton {
 
     // Graphics / Creative
     { keys: ["pinta", "drawing", "gimp", "inkscape", "krita"],       icon: "󰏘"  },
-    { keys: ["imv", "loupe", "eog", "photos", "immich",
+    { keys: ["imv", "loupe", "eog", "immich", "photos",
              "shotwell", "gwenview"],                                icon: "󰋩"  },
     { keys: ["darktable", "rawtherapee", "digikam"],                 icon: "󰄄"  },
     { keys: ["blender"],                                             icon: "󰂫"  },

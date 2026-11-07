@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
+import "../../../utils"
 
 // NotificationCard — one history entry in the Dashboard's Notifications tab
 // (mockup N3): app icon (or the notification's image), "summary · app" in bold,
@@ -108,7 +109,7 @@ Rectangle {
                 anchors.centerIn: parent
                 visible:        !thumb.visible
                 text:           Svc.NotificationService.appIconGlyph(root.entry.app)
-                font.family:    Theme.iconFont
+                font.family:    Icons.fontFor(text)
                 font.pixelSize: 16
                 color:          root.entry.urgency === 2 ? Theme.accentRed : Theme.accent
             }

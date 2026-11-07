@@ -404,7 +404,7 @@ WlSessionLockSurface {
                             Layout.preferredWidth: 36; Layout.preferredHeight: 36
                             radius: 18
                             color: Qt.alpha(Theme.accent, 0.15)
-                            Text { anchors.centerIn: parent; text: Svc.NotificationService.appIconGlyph(modelData.app); font.family: Theme.iconFont; font.pixelSize: 18; color: Theme.accent }
+                            Text { anchors.centerIn: parent; text: Svc.NotificationService.appIconGlyph(modelData.app); font.family: Icons.fontFor(text); font.pixelSize: 18; color: Theme.accent }
                         }
                         Text { text: modelData.app; font.family: Theme.textFont; font.pixelSize: 16; font.weight: 700; color: Theme.fgMain }
                         Text { text: modelData.n + " new"; font.family: Theme.textFont; font.pixelSize: 16; color: Theme.fgMuted }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import "../../../theme.js" as Theme
+import "../../../utils"
 
 // ResultDelegate — single row in the Spotlight results list.
 // Handles all result types: app, emoji, clipboard, window, process, calc,
@@ -28,7 +29,9 @@ Rectangle {
     // Types that use Nerd Font for their icon
     readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help"]
 
-    function getIconFont(type) {
+    // Window glyphs may come from the own app-icon font (Svc.Hypr.getIcon)
+    function getIconFont(type, glyph) {
+        if (type === "window") return Icons.fontFor(glyph)
         return nerdFontTypes.includes(type) ? Theme.iconFont : Theme.textFont
     }
 
@@ -104,7 +107,7 @@ Rectangle {
                 anchors.centerIn: parent
                 text:           model.iconText || ""
                 font.pixelSize: getIconSize(model.type)
-                font.family:    getIconFont(model.type)
+                font.family:    getIconFont(model.type, model.iconText)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
                 visible:        ["emoji", "emoji_tone", "clip_text", "window", "power", "tool",
                                  "web", "process", "ssh", "cmd", "help"].includes(model.type)

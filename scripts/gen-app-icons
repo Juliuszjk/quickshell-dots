@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+# gen-app-icons — trace the apps' real icons into solid one-colour silhouettes and
+# build them into an icon font, so the bar and Spotlight can tint them like glyphs.
+#
+#   gen-app-icons                 trace every icon whose source exists, build the font
+#   gen-app-icons --only a,b      re-trace only these ids (the rest reuse svg/)
+#   gen-app-icons --sheet x.png   also render a review contact sheet
+#
+# Spec: assets/app-icons/icons.json. Each entry names the Icons.qml keys it serves, the
+# real icon (absolute path, "~/" path or icon-theme name) and how to cut it:
+#   shape   which pixels form the silhouette: "alpha" (default) or a condition list
+#   cut     condition list removed from the shape (the logo's inner cut-outs)
+#   holes   "fill" closes every hole of the shape before cutting
+#   seam    [condA, condB, px]: cut a gap where the two colour regions meet
+#   open / close / grow   morphology radii in px on the 512 px raster (specks, gaps,
+#           cut-outs thickened so they survive at 20 px)
+#   scale   optical size against the 860-unit box (1.0 = fit)
+# A condition is {"lum": ">0.8", "sat": "<0.2", "hue": [lo, hi], "alpha": ">0.5"}
+# (all must hold); a list of conditions is any-of.
+# Traced outlines are kept in assets/app-icons/svg/<id>.svg, so the font still builds
+# when a source icon is gone; a hand-drawn assets/app-icons/overrides/<id>.svg wins.
+# Outputs: assets/app-icons/app-icons.otf and utils/AppGlyphs.js (key → character).
+# Needs: python3 with numpy, Pillow and fontTools; potrace, rsvg-convert, magick.
+
+import argparse
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.recordingPen import RecordingPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.svgLib import SVGPath
+
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+ASSETS    = os.path.join(SHELL_DIR, "assets", "app-icons")
+SPEC      = os.path.join(ASSETS, "icons.json")
+SVG_DIR   = os.path.join(ASSETS, "svg")
+OVERRIDES = os.path.join(ASSETS, "overrides")
+FONT_OUT  = os.path.join(ASSETS, "app-icons.otf")
+MAP_OUT   = os.path.join(SHELL_DIR, "utils", "AppGlyphs.js")
+ICONS_QML = os.path.join(SHELL_DIR, "utils", "Icons.qml")
+THEME_JS  = os.path.join(SHELL_DIR, "theme.js")
+
+FAMILY  = "Quickshell App Icons"
+RASTER  = 512
+# Same vertical metrics as JetBrainsMono Nerd Font Propo, and glyphs centred where its
+# icons sit (y 360, ~860 units tall), so swapping fonts moves nothing in the bar
+UPM, ASCENT, DESCENT = 1000, 1020, 300
+BOX, CENTER_Y, ADVANCE = 860, 360, 1000
+FIRST_CP = 0x100000          # Supplementary Private Use Area-B, clear of Nerd Fonts
+
+HOME = os.path.expanduser("~")
+THEME_ROOTS = [HOME + "/.local/share/icons/hicolor", "/usr/share/icons/hicolor",
+               HOME + "/.local/share/flatpak/exports/share/icons/hicolor",
+               "/var/lib/flatpak/exports/share/icons/hicolor"]
+
+
+# ── SOURCES ────────────────────────────────────────────────────────────────────
+def resolve(src):
+    """Real icon file for an absolute/~ path or an icon-theme name, or None."""
+    if src.startswith("~/") or src.startswith("/"):
+        p = os.path.expanduser(src)
+        return p if os.path.isfile(p) else None
+    for r in THEME_ROOTS:
+        p = f"{r}/scalable/apps/{src}.svg"
+        if os.path.isfile(p):
+            return p
+    best, size = None, 0
+    for r in THEME_ROOTS:
+        for p in glob.glob(f"{r}/*/apps/{src}.png"):
+            m = re.search(r"/(\d+)x\d+", p)
+            s = int(m.group(1)) if m else 0
+            if s > size:
+                best, size = p, s
+    if best:
+        return best
+    for p in (f"/usr/share/pixmaps/{src}.svg", f"/usr/share/pixmaps/{src}.png",
+              f"{HOME}/.local/share/icons/{src}.png"):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def rasterize(path):
+    """RGBA float array (RASTER², 0..1) of the icon, centred on a square canvas."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "r.png")
+        if path.endswith(".svg"):
+            subprocess.run(["rsvg-convert", "-w", str(RASTER), "-h", str(RASTER), "-a",
+                            path, "-o", out], check=True)
+        else:
+            subprocess.run(["magick", path + "[0]", "-background", "none",
+                            "-filter", "Lanczos", "-resize", f"{RASTER}x{RASTER}",
+                            "-gravity", "center", "-extent", f"{RASTER}x{RASTER}", out],
+                           check=True, capture_output=True)
+        im = Image.open(out).convert("RGBA")
+        canvas = Image.new("RGBA", (RASTER, RASTER))
+        canvas.paste(im, ((RASTER - im.width) // 2, (RASTER - im.height) // 2))
+        return np.asarray(canvas, dtype=np.float32) / 255.0
+
+
+# ── MASK ───────────────────────────────────────────────────────────────────────
+def channels(px):
+    r, g, b, a = px[..., 0], px[..., 1], px[..., 2], px[..., 3]
+    mx, mn = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    d = np.maximum(mx - mn, 1e-6)
+    hue = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return {"lum": lum, "sat": sat, "hue": hue, "alpha": a}
+
+
+def compare(arr, expr):
+    op, val = expr[0], float(expr[1:])
+    return arr > val if op == ">" else arr < val
+
+
+def condition(ch, conds):
+    if isinstance(conds, dict):
+        conds = [conds]
+    out = np.zeros(ch["lum"].shape, bool)
+    for c in conds:
+        m = ch["alpha"] > 0.5
+        for k, v in c.items():
+            if k == "hue":
+                lo, hi = v
+                m &= (ch["hue"] >= lo) & (ch["hue"] <= hi) if lo <= hi else (ch["hue"] >= lo) | (ch["hue"] <= hi)
+            else:
+                m &= compare(ch[k], v)
+        out |= m
+    return out
+
+
+def morph(mask, radius, grow):
+    if radius <= 0:
+        return mask
+    im = Image.fromarray(mask.astype(np.uint8) * 255)
+    im = im.filter(ImageFilter.MaxFilter(2 * radius + 1) if grow else ImageFilter.MinFilter(2 * radius + 1))
+    return np.asarray(im) > 127
+
+
+def fill_holes(mask):
+    pad = Image.fromarray(np.pad(~mask, 1).astype(np.uint8) * 255)
+    ImageDraw.floodfill(pad, (0, 0), 128)
+    outside = np.asarray(pad)[1:-1, 1:-1] == 128
+    return ~outside
+
+
+def build_mask(px, e):
+    ch = channels(px)
+    shape = e.get("shape", "alpha")
+    mask = ch["alpha"] > 0.5 if shape == "alpha" else condition(ch, shape)
+    if e.get("close"):
+        mask = morph(morph(mask, e["close"], True), e["close"], False)
+    if e.get("holes") == "fill":
+        mask = fill_holes(mask)
+    if "seam" in e:
+        # a gap along the border of two colour regions (multi-colour logos)
+        a, b = condition(ch, e["seam"][0]), condition(ch, e["seam"][1])
+        r = e["seam"][2]
+        mask &= ~((morph(a, r, True) & b) | (morph(b, r, True) & a))
+    if "cut" in e:
+        cut = morph(condition(ch, e["cut"]), e.get("grow", 0), True)
+        mask &= ~cut
+    if e.get("open"):
+        mask = morph(morph(mask, e["open"], False), e["open"], True)
+    return mask
+
+
+def trace(mask, out_svg):
+    with tempfile.TemporaryDirectory() as tmp:
+        pbm = os.path.join(tmp, "m.pbm")
+        Image.fromarray((~mask).astype(np.uint8) * 255).convert("1").save(pbm)
+        subprocess.run(["potrace", "-b", "svg", "-t", "120", "-a", "1.0", "-O", "0.4",
+                        pbm, "-o", out_svg], check=True)
+
+
+# ── FONT ───────────────────────────────────────────────────────────────────────
+def outline(svg_path):
+    """Outline of a traced/override SVG, scaled into the glyph box (y up)."""
+    rec = RecordingPen()
+    SVGPath(svg_path).draw(rec)
+    bp = BoundsPen(None)
+    rec.replay(bp)
+    x0, y0, x1, y1 = bp.bounds
+    flip = "potrace" not in open(svg_path).read()       # hand-drawn SVGs are y-down
+    return rec, (x0, y0, x1, y1), flip
+
+
+def glyph_charstring(svg_path, scale):
+    rec, (x0, y0, x1, y1), flip = outline(svg_path)
+    k = BOX * scale / max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    sy = -k if flip else k
+    pen = T2CharStringPen(ADVANCE, None)
+    rec.replay(TransformPen(pen, (k, 0, 0, sy, ADVANCE / 2 - k * cx, CENTER_Y - sy * cy)))
+    return pen.getCharString(), round(ADVANCE / 2 - k * (x1 - x0) / 2)
+
+
+def build_font(entries):
+    names, cmap, charstrings, metrics = [".notdef"], {}, {}, {".notdef": (ADVANCE, 0)}
+    charstrings[".notdef"] = T2CharStringPen(ADVANCE, None).getCharString()
+    for cp, e, svg in entries:
+        name = "icon_" + re.sub(r"[^A-Za-z0-9]", "_", e["id"])
+        names.append(name)
+        cmap[cp] = name
+        charstrings[name], lsb = glyph_charstring(svg, e.get("scale", 1.0))
+        metrics[name] = (ADVANCE, lsb)
+    fb = FontBuilder(UPM, isTTF=False)
+    fb.setupGlyphOrder(names)
+    fb.setupCharacterMap(cmap)
+    fb.setupCFF(FAMILY.replace(" ", ""), {"FullName": FAMILY}, charstrings, {})
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=ASCENT, descent=-DESCENT)
+    fb.setupNameTable({"familyName": FAMILY, "styleName": "Regular"})
+    fb.setupOS2(sTypoAscender=ASCENT, sTypoDescender=-DESCENT, sTypoLineGap=0,
+                usWinAscent=ASCENT, usWinDescent=DESCENT, fsSelection=0x40)
+    fb.setupPost()
+    fb.save(FONT_OUT)
+
+
+def write_map(entries):
+    lines = []
+    for cp, e, _ in entries:
+        v = cp - 0x10000
+        ch = "\\u%04X\\u%04X" % (0xD800 + (v >> 10), 0xDC00 + (v & 0x3FF))
+        for k in e["keys"]:
+            lines.append('    "%s": "%s",' % (k.replace('"', '\\"'), ch))
+    with open(MAP_OUT, "w") as f:
+        f.write(".pragma library\n\n"
+                "// AppGlyphs — GENERATED by scripts/gen-app-icons, do not edit. Icons.qml key →\n"
+                "// character of the own app-icon font (assets/app-icons/app-icons.otf).\n\n"
+                "var glyphs = {\n" + "\n".join(lines).rstrip(",") + "\n}\n")
+
+
+# ── CONTACT SHEET ──────────────────────────────────────────────────────────────
+def theme_colors():
+    t = open(THEME_JS).read()
+    get = lambda n: re.search(r"var %s\s*=\s*[\"']([^\"']+)[\"']" % n, t).group(1)
+    return {n: get(n) for n in ("bgCard", "bgItem", "fgMain", "fgMuted", "accent")}
+
+
+def sheet(entries, out):
+    c = theme_colors()
+    big, small = ImageFont.truetype(FONT_OUT, 64), ImageFont.truetype(FONT_OUT, 20)
+    label = ImageFont.load_default()
+    cols, cw, chh = 8, 220, 110
+    rows = (len(entries) + cols - 1) // cols
+    img = Image.new("RGB", (cols * cw, rows * chh), c["bgCard"])
+    d = ImageDraw.Draw(img)
+    for i, (cp, e, _) in enumerate(entries):
+        x, y = (i % cols) * cw, (i // cols) * chh
+        src = resolve(e["source"]) if e.get("source") else None
+        if src:
+            try:
+                o = Image.fromarray((rasterize(src) * 255).astype(np.uint8)).resize((48, 48), Image.LANCZOS)
+                img.paste(o, (x + 6, y + 8), o)
+            except Exception:
+                pass
+        ch = chr(cp)
+        d.text((x + 60, y + 0), ch, font=big, fill=c["fgMain"])
+        # bar sizes: 20 px idle (fgMuted, fgMain) and on the active pill (bgItem on accent)
+        d.text((x + 140, y + 10), ch, font=small, fill=c["fgMuted"])
+        d.text((x + 168, y + 10), ch, font=small, fill=c["fgMain"])
+        d.rounded_rectangle((x + 136, y + 44, x + 214, y + 72), 14, fill=c["accent"])
+        d.text((x + 150, y + 47), ch, font=small, fill=c["bgItem"])
+        d.text((x + 180, y + 47), ch, font=small, fill=c["bgItem"])
+        d.text((x + 6, y + 92), e["id"], font=label, fill=c["fgMuted"])
+    img.save(out)
+
+
+# ── MAIN ───────────────────────────────────────────────────────────────────────
+def icon_keys():
+    return set(re.findall(r'"([^"]+)"', "".join(re.findall(r"keys:\s*\[([^\]]*)\]", open(ICONS_QML).read()))))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Build the app-icon font from the apps' real icons.")
+    ap.add_argument("--only", help="comma-separated ids to re-trace")
+    ap.add_argument("--sheet", help="write a review contact sheet PNG here")
+    args = ap.parse_args()
+    only = set(args.only.split(",")) if args.only else None
+
+    spec = json.load(open(SPEC))
+    known = icon_keys()
+    os.makedirs(SVG_DIR, exist_ok=True)
+    entries, cp = [], FIRST_CP
+    for e in spec:
+        bad = [k for k in e["keys"] if k not in known]
+        if bad:
+            print(f"{e['id']}: keys not in Icons.qml: {bad}", file=sys.stderr)
+        override = os.path.join(OVERRIDES, e["id"] + ".svg")
+        traced = os.path.join(SVG_DIR, e["id"] + ".svg")
+        if os.path.isfile(override):
+            svg = override
+        else:
+            src = resolve(e["source"])
+            if src and (only is None or e["id"] in only):
+                trace(build_mask(rasterize(src), e), traced)
+            elif not src:
+                print(f"{e['id']}: source {e['source']} not found", file=sys.stderr)
+            svg = traced if os.path.isfile(traced) else None
+        if svg:
+            entries.append((cp, e, svg))
+        cp += 1                       # codepoints stay put when an icon is missing
+    build_font(entries)
+    write_map(entries)
+    if args.sheet:
+        sheet(entries, args.sheet)
+    print(f"{len(entries)} icons → {os.path.relpath(FONT_OUT, SHELL_DIR)}")
+
+
+if __name__ == "__main__":
+    main()

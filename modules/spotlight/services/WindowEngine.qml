@@ -5,7 +5,7 @@ import "../../../services" as Svc
 
 // WindowEngine — open windows from native Hyprland.toplevels (kept live by
 // Quickshell's Hyprland IPC), searchable by title and class. Icons are the same
-// Nerd Font glyphs the bar's workspaces use (Svc.Hypr.getIcon).
+// glyphs the bar's workspaces use (Svc.Hypr.getIcon: own app icons or Nerd Font).
 
 Item {
     id: root

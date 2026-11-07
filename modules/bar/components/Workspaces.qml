@@ -166,7 +166,7 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     text:           Svc.Hypr.getIcon(parent.safeClass, parent.safeTitle)
-                                    font.family:    Theme.iconFont
+                                    font.family:    Icons.fontFor(text)
                                     font.pixelSize: 20
                                     lineHeight:     0.8
                                     verticalAlignment: Text.AlignVCenter

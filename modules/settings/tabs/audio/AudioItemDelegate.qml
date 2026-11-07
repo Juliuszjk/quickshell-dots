@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../components/controls"
 import "../../../../services" as Svc
+import "../../../../utils"
 
 // AudioItemDelegate — one audio device or app stream: name, default marker, mute
 // button and volume slider (Pipewire node through Svc.Audio).
@@ -45,7 +46,7 @@ Rectangle {
                 text: type === "app"
                       ? ctx.getAppIcon(desc)
                       : ctx.getSinkIcon(name, type === "sink")
-                font.family: Theme.iconFont
+                font.family: Icons.fontFor(text)
                 font.pixelSize: 16
                 color: isDefault ? Theme.accent : Theme.fgMuted
             }

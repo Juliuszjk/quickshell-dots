@@ -1,6 +1,7 @@
 module Utils
 singleton Colors 1.0 Colors.qml
 singleton Icons 1.0 Icons.qml
+AppGlyphs 1.0 AppGlyphs.js
 singleton Dates 1.0 Dates.qml
 
 singleton Motion 1.0 Motion.qml
