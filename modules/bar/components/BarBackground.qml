@@ -16,7 +16,6 @@ Shape {
     property real  rightEnd: 0     // inner edge of the right block's body
     property real  titleL:   0     // the title tab's body; hidden while titleR <= titleL
     property real  titleR:   0
-    property real  titleB:   0     // its bottom (Apollo's card grows it); at least barH
     property real  panelX:   0     // NotificationPanel under the right block: its left edge
     property real  panelH:   0     // and height; at panelX <= rightEnd it spans the block
     property Item  menuLayer: null // its visible BarDropdownMenus join the shape
@@ -64,9 +63,9 @@ Shape {
         d += ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
 
         if (titleR > titleL) {
-            const a = titleL, b = titleR, B = Math.max(H, titleB)
-            d += ` M ${a - c} 0 L ${b + c} 0` + arc(c, 0, b, c) + ` L ${b} ${B - v}` + arc(v, 1, b - v, B)
-               + ` L ${a + v} ${B}` + arc(v, 1, a, B - v) + ` L ${a} ${c}` + arc(c, 0, a - c, 0) + " Z"
+            const a = titleL, b = titleR
+            d += ` M ${a - c} 0 L ${b + c} 0` + arc(c, 0, b, c) + ` L ${b} ${H - v}` + arc(v, 1, b - v, H)
+               + ` L ${a + v} ${H}` + arc(v, 1, a, H - v) + ` L ${a} ${c}` + arc(c, 0, a - c, 0) + " Z"
         }
         return d
     }
@@ -83,10 +82,10 @@ Shape {
         seg(e - v, H);          seg(e, H - v, v, 0)
         seg(e, T + c);          seg(e + c, T, c, 1)
         if (titleR > titleL) {
-            const a = titleL, b = titleR, B = Math.max(H, titleB)
+            const a = titleL, b = titleR
             seg(a - c, T);      seg(a, T + c, c, 1)
-            seg(a, B - v);      seg(a + v, B, v, 0)
-            seg(b - v, B);      seg(b, B - v, v, 0)
+            seg(a, H - v);      seg(a + v, H, v, 0)
+            seg(b - v, H);      seg(b, H - v, v, 0)
             seg(b, T + c);      seg(b + c, T, c, 1)
         }
         seg(f - c, T);          seg(f, T + c, c, 1)

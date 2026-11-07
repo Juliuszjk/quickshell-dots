@@ -7,9 +7,9 @@ import "../../utils"
 import "../notifications" as NotifUi
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
-// the middle (or Apollo's island while the assistant is awake), tray, updates,
-// connectivity, battery and clock on the right. Drawn as separate pills, or, in
-// the merged styles (Svc.BarStyle), as blocks of one BarBackground shape.
+// the middle, tray, updates, connectivity, battery and clock on the right. Drawn
+// as separate pills, or, in the merged styles (Svc.BarStyle), as blocks of one
+// BarBackground shape.
 
 PanelWindow {
     id: win
@@ -24,15 +24,14 @@ PanelWindow {
                                         && !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
 
     anchors { top: true; left: true; right: true }
-    // As tall as the screen, so the dropdowns and Apollo's card are drawn in this
-    // same surface (one blur pass with the bar, no popup windows). It stays this
-    // tall: resizing a surface during an unfold stutters. The mask keeps it
-    // click-through except for the bar strip, Apollo's capsule and an open menu.
+    // As tall as the screen, so the dropdowns are drawn in this same surface (one
+    // blur pass with the bar, no popup windows). It stays this tall: resizing a
+    // surface during an unfold stutters. The mask keeps it click-through except
+    // for the bar strip and an open menu.
     implicitHeight: win.screen ? win.screen.height : 1080
     color: "transparent"
     mask: Region {
         x: 0; y: 0; width: win.width; height: win.barH
-        Region { item: apolloIsland.capsule }
         Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.hitArea : null }
         Region { item: notifPanel }
     }
@@ -52,11 +51,8 @@ PanelWindow {
         rightEnd:  win.rightEnd
         panelX:    notifPanel.x
         panelH:    notifPanel.panelH
-        // The title tab; while Apollo is awake it becomes Apollo's tab (and grows
-        // with its card)
-        titleL:    barContent.x + (apolloIsland.open ? apolloIsland.x + apolloIsland.capsule.x : titleCenter.x)
-        titleR:    titleL + (apolloIsland.open ? apolloIsland.capsule.width : titleCenter.width)
-        titleB:    apolloIsland.open ? barContent.y + apolloIsland.capsule.height + 4 : 0
+        titleL:    barContent.x + titleCenter.x
+        titleR:    titleL + titleCenter.width
     }
 
     // ── NOTIFICATIONS ─────────────────────────────────────────────────────────
@@ -110,15 +106,6 @@ PanelWindow {
         TitleCenter {
             id:         titleCenter
             anchors.centerIn: parent
-            opacity: apolloIsland.open ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
-        }
-
-        ApolloIsland {
-            id: apolloIsland
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top:              parent.top
-            height:                   parent.height
         }
 
         Row {

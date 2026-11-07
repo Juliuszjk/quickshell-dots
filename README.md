@@ -17,10 +17,6 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 - **Bar** with workspaces (app glyphs per window), window title or the playing track,
   system tray, pending updates, clock (click: bar style menu), battery, connectivity
   pill with network and Bluetooth menus.
-  - Optional: the island of **Apollo**, a local voice assistant (a separate project),
-    takes the title's place while it listens and answers. It reads
-    `~/Documents/Projects/apollo/bin/apollo monitor`; without it the island never
-    shows up and nothing is started.
 - **Dashboard**, a drawer that slides down from the top edge (push the pointer against
   the top of the screen above the bar's centre), modelled on Caelestia's dashboard. Tabs:
   - *Dashboard*: weather, profile with uptime and the power menu, a vertical clock, a

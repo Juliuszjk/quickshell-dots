@@ -24,7 +24,6 @@ singleton GameMode 1.0 GameMode.qml
 singleton HyprOverrides 1.0 HyprOverrides.qml
 singleton PowerProfileService 1.0 PowerProfileService.qml
 singleton SystemStats 1.0 SystemStats.qml
-singleton Apollo 1.0 Apollo.qml
 singleton DeviceBattery 1.0 DeviceBattery.qml
 singleton Cava 1.0 Cava.qml
 singleton Lyrics 1.0 Lyrics.qml
