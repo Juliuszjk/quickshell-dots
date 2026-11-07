@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "../../../../theme.js" as Theme
+import "../../../wppicker/utils" as Wp
 
 // ColorPickerModule — pick one of the colour schemes matugen offers for the
 // current wallpaper and apply it.
@@ -11,9 +12,6 @@ ColumnLayout {
     id: colorPickerRoot
     Layout.alignment: Qt.AlignHCenter
     spacing: 24
-
-    // ── TUNABLES ──────────────────────────────────────────────────────────────
-    readonly property string cacheColorsFile: Quickshell.env("HOME") + "/.cache/quickshell/wppicker-colors.json"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property var  previewColors:    []
@@ -31,15 +29,9 @@ ColumnLayout {
     }
 
     // ── CONNECTIONS ───────────────────────────────────────────────────────────
-    Process {
-        id: colorProc
-        running: false
-        onExited: colorsFile.reload()
-    }
-
     FileView {
         id:           colorsFile
-        path:         colorPickerRoot.cacheColorsFile
+        path:         Wp.Config.cacheColorsFile
         preload:      false
         watchChanges: false
         // Matugen finds 1–4 source colours, so take as many as the wallpaper has
