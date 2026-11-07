@@ -146,7 +146,15 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { root.activeMenu = "network"; networkMenu.cancelClose() }
+                    onClicked: {
+                        // The password field keeps the menu open, so a click closes it
+                        if (root.activeMenu === "network" && networkMenu.activeNetworkItem) {
+                            root.activeMenu = ""
+                            return
+                        }
+                        root.activeMenu = "network"
+                        networkMenu.cancelClose()
+                    }
                 }
             }
 

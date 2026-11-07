@@ -15,6 +15,7 @@ Rectangle {
     required property var menu          // the NetworkMenu: close guard, password item
     property var network: modelData
     property bool requiresPassword: false
+    onRequiresPasswordChanged: if (!requiresPassword) passwordInput.clear()
     readonly property bool isConnecting: Svc.Network.isConnecting(network)
     readonly property int  strength:     Svc.Network.strengthOf(network)
 
@@ -112,6 +113,7 @@ Rectangle {
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
                     onAccepted: connectMouse.clicked(null)
+                    Keys.onEscapePressed: networkDelegate.menu.requestClose()
                 }
             }
 

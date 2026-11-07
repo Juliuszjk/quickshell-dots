@@ -20,7 +20,14 @@ BarDropdownMenu {
 
     property var activeNetworkItem: null
 
-    canClose: !activeNetworkItem
+    canClose:      !activeNetworkItem
+    wantsKeyboard: !!activeNetworkItem
+
+    function cancelPassword() {
+        if (!activeNetworkItem) return
+        activeNetworkItem.requiresPassword = false
+        activeNetworkItem = null
+    }
 
     // Keep NetworkManager scanning while the menu is open
     onTriggerItemChanged: {
@@ -30,6 +37,7 @@ BarDropdownMenu {
             Svc.Tailscale.refreshPeers()
         } else {
             Svc.Network.releaseScan(root)
+            cancelPassword()
         }
     }
 

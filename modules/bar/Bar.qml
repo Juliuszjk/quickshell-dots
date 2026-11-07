@@ -37,6 +37,9 @@ PanelWindow {
     }
 
     WlrLayershell.layer:         WlrLayer.Top
+    // Keys reach the bar only while a menu shows a text field (Wi-Fi password)
+    WlrLayershell.keyboardFocus: menuLayer.activeMenu?.wantsKeyboard ? WlrKeyboardFocus.Exclusive
+                                                                     : WlrKeyboardFocus.None
     // "frame": FrameZones reserves every edge, the bar spans the whole screen
     exclusionMode:               Svc.BarStyle.frame ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.exclusiveZone: win.barH

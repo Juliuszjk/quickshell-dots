@@ -23,6 +23,7 @@ Item {
     property var   triggerItem: null   // non-null while the menu should be open
     property int   minMenuW:    280
     property bool  canClose:    true
+    property bool  wantsKeyboard: false   // a text field is shown: the bar takes the keyboard
     property color menuBgColor: Colors.bg
 
     readonly property bool open: triggerItem !== null
