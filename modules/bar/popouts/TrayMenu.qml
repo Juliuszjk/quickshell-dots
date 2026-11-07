@@ -5,13 +5,15 @@ import ".."
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
-// TrayMenu — dropdown for a tray icon's DBus menu (QsMenuOpener); submenus open
-// in a TraySubMenu. The first row pins / unpins the icon (Svc.TrayPins).
+// TrayMenu — dropdown for a tray icon's DBus menu (QsMenuOpener); submenus flow
+// out of its side as TraySubMenus. The first row pins / unpins the icon (Svc.TrayPins).
 
 BarDropdownMenu {
     id: root
 
     minMenuW: 200
+    // Hovering on to another bar menu, the tray body is absorbed into it
+    sinks:    true
 
     property var menuHandle: null
     property var targetItem: null
@@ -20,6 +22,9 @@ BarDropdownMenu {
 
     anchorItem: trayItem
     triggerItem: targetItem ? trayItem : null
+    // The submenus are drawn beside the body: they keep it open and take input
+    keepOpen:     root.mainSubmenu.chainHovered
+    extraHitArea: root.mainSubmenu.chainHit
 
     onTargetItemChanged: {
         if (targetItem) {
@@ -27,13 +32,13 @@ BarDropdownMenu {
             cancelClose()
         } else {
             scheduleClose()
-            mainSubmenu.isOpen = false
+            root.mainSubmenu.isOpen = false
         }
     }
 
     onRequestClose: {
         root.targetItem = null
-        mainSubmenu.isOpen = false
+        root.mainSubmenu.isOpen = false
     }
 
     QsMenuOpener {
@@ -41,9 +46,10 @@ BarDropdownMenu {
         menu: root.menuHandle
     }
 
-    TraySubMenu {
-        id: mainSubmenu
+    // Declared as a property, so it isn't laid out in the content column
+    readonly property TraySubMenu mainSubmenu: TraySubMenu {
         parentMenu: root
+        parentBody: root
     }
 
     // ── PIN ───────────────────────────────────────────────────────────────────
@@ -82,7 +88,7 @@ BarDropdownMenu {
             id: pinMouse
             anchors.fill: parent
             hoverEnabled: true
-            onEntered: { root.cancelClose(); mainSubmenu.isOpen = false }
+            onEntered: { root.cancelClose(); root.mainSubmenu.isOpen = false }
             onClicked: Svc.TrayPins.toggle(root.targetId)
         }
     }
@@ -160,7 +166,7 @@ BarDropdownMenu {
                     if (!entry.hasChildren) {
                         entry.triggered()
                         root.targetItem = null
-                        mainSubmenu.isOpen = false
+                        root.mainSubmenu.isOpen = false
                     }
                 }
                 
@@ -168,11 +174,11 @@ BarDropdownMenu {
                     root.cancelClose()
                     
                     if (entry.hasChildren) {
-                        mainSubmenu.anchorItem = menuItemRect
-                        mainSubmenu.menuHandle = entry
-                        mainSubmenu.isOpen = true
+                        root.mainSubmenu.anchorItem = menuItemRect
+                        root.mainSubmenu.menuHandle = entry
+                        root.mainSubmenu.isOpen = true
                     } else {
-                        mainSubmenu.isOpen = false
+                        root.mainSubmenu.isOpen = false
                     }
                 }
             }

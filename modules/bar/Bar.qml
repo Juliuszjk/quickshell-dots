@@ -17,6 +17,8 @@ PanelWindow {
     signal requestSettingsOpen(int tabIndex)
 
     readonly property int barH: Svc.BarStyle.barH
+    // The title tab's width: the Dashboard opens out of it (shell.qml)
+    readonly property real titleW: titleCenter.width
 
     // Merged, the bar shows the notification popups; over a fullscreen window it
     // can't be seen, so they go back to the pills window (shell.qml)
@@ -33,6 +35,7 @@ PanelWindow {
     mask: Region {
         x: 0; y: 0; width: win.width; height: win.barH
         Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.hitArea : null }
+        Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.extraHitArea : null }
         Region { item: notifPanel }
     }
 
@@ -47,15 +50,30 @@ PanelWindow {
 
     // ── MERGED BACKGROUND ─────────────────────────────────────────────────────
     BarBackground {
+        id: barBackground
         anchors.fill: parent
-        color:     Colors.bg
-        menuLayer: menuLayer
-        leftEnd:   win.leftEnd
-        rightEnd:  win.rightEnd
-        panelX:    notifPanel.x
-        panelH:    notifPanel.panelH
-        titleL:    barContent.x + titleCenter.x
-        titleR:    titleL + titleCenter.width
+        color:    Colors.bg
+        leftEnd:  win.leftEnd
+        rightEnd: win.rightEnd
+        panelX:   notifPanel.x
+        panelH:   notifPanel.panelH
+        titleL:   barContent.x + titleCenter.x
+        titleR:   titleL + titleCenter.width
+    }
+
+    // Open dropdowns' bodies, as liquid hanging from the background (or from
+    // their pills)
+    BarGoo {
+        anchors.fill: parent
+        color:      Colors.bg
+        menuHost:   menuLayer
+        background: barBackground
+        leftEnd:    win.leftEnd
+        rightEnd:   win.rightEnd
+        panelX:     notifPanel.x
+        panelH:     notifPanel.panelH
+        titleL:     barBackground.titleL
+        titleR:     barBackground.titleR
     }
 
     // ── NOTIFICATIONS ─────────────────────────────────────────────────────────
@@ -78,7 +96,7 @@ PanelWindow {
     // ── MENU LAYER ────────────────────────────────────────────────────────────
     // Dropdowns reparent here: under the pills (they draw the pill's background
     // as part of their shape), over the rest of the transparent surface. Merged,
-    // they hang from the bar's bottom edge (`edgeY`) and BarBackground draws them
+    // they hang from the bar's bottom edge (`edgeY`) and BarGoo draws them
     Item {
         id: menuLayer
         anchors.fill: parent
@@ -122,7 +140,9 @@ PanelWindow {
 
             RecordingPill {}
 
-            Updates {}
+            Updates {
+                overlay: menuLayer
+            }
 
             Tray {
                 overlay: menuLayer

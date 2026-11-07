@@ -32,7 +32,12 @@ ShellRoot {
     OsdModule.OsdWindow                 { id: osd }
     // Merged bar styles show popups in the bar itself (not while it's hidden or under fullscreen)
     NotificationsModule.NotificationPopup { id: notificationPopup; active: !mainBar.showsPopups }
-    DashboardModule.Dashboard           { id: dashboard }
+    // Opens out of the bar's title tab (merged styles), else out of the top edge
+    DashboardModule.Dashboard {
+        id: dashboard
+        tabW:     mainBar.titleW
+        tabShown: mainBar.visible && Svc.BarStyle.merged
+    }
     BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }

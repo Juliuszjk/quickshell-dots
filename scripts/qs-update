@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+# qs-update — runs the system update for the bar's updates panel without a
+# terminal: pacman -Syu, then the AUR (yay -Sua) and Flatpak, all in one sudo
+# session. The sudo password comes in once on stdin and is typed into sudo's
+# own prompt inside a private pseudo-terminal: it never goes into argv, the
+# environment, a file or the log. Every sudo call of the run (yay's included)
+# shares that terminal's ticket, kept alive by `sudo -n -v` whatever
+# timestamp_type is set; should a call still ask, the helper answers it from
+# memory, so a long build never stalls. The password is wiped when the run
+# ends. A sudo prompt is always answered or cancelled (^C), never left waiting.
+# A wrong password is caught by unix_chkpwd before sudo sees it.
+#
+#   qs-update             stdin: the password line, then the panel's snapshot
+#                         ("#repo" / "#aur" / "#flatpak" sections, as the
+#                         updates check prints them). Exits 0 once sudo took
+#                         the password (the update goes on, detached), 1 on a
+#                         wrong password, 2 while another run is going.
+#   qs-update --dismiss   the panel has shown the finished run: mark it seen
+#
+# Progress goes to $XDG_RUNTIME_DIR/qs-update.log: the snapshot, then
+# "#events" and one event per line: pid <n>, auth-ok, auth-fail,
+# stage <repo|aur|flatpak>, download <size>, pkg <name>, make <name>,
+# fail-pkg <name>, flat <id>, error <stage> <message>, done, dismissed.
+# The run outlives Quickshell, so restarting the shell never kills pacman
+# mid-transaction. Nothing can cancel it on purpose.
+#
+# Dev only, off by default: QS_UPDATE_FAKE=done|error replays a fake run of
+# the snapshot without sudo or pacman (the password "wrong" fails).
+import codecs
+import fcntl
+import os
+import pty
+import pwd
+import re
+import secrets
+import signal
+import struct
+import subprocess
+import sys
+import termios
+import time
+
+RUN_DIR = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+LOG = os.path.join(RUN_DIR, "qs-update.log")
+ENDS = ("done", "error", "auth-fail")
+
+AUTH_FAIL, REPO_FAIL, AUR_FAIL, FLAT_FAIL = 90, 91, 92, 93
+PAM_AUTH_ERR = 7
+
+ANSI     = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()].|\x1b[=>]")
+MARK     = re.compile(r"^@@qs (\w+)(?: (\w+))?$")
+PKG      = re.compile(r"^(?:upgrading|installing|reinstalling|downgrading) (\S+)\.\.\.$")
+SIZE     = re.compile(r"^Total Download Size:\s+(.+)$")
+MAKE     = re.compile(r"^==> Making package: (\S+)")
+MAKEFAIL = re.compile(r"error making: (\S+?)(?:-exit status \d+)?\s*$")
+FAILLIST = re.compile(r"^(\S+) - exit status \d+$")
+FLAT     = re.compile(r"^(?:Updating|Installing) (?:app|runtime)/([^/\s]+)/")
+ERROR    = re.compile(r"^(?:error: |==> ERROR: )(.+)$")
+
+
+# ── LOG ──────────────────────────────────────────────────────────────────────
+def events():
+    try:
+        with open(LOG, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return []
+    _, sep, ev = text.partition("#events\n")
+    return ev.splitlines() if sep else []
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def busy():
+    ev = events()
+    pid = next((int(e.split()[1]) for e in ev if e.startswith("pid ")), 0)
+    return bool(pid) and not any(e.split(" ", 1)[0] in ENDS for e in ev) and alive(pid)
+
+
+def sections(snapshot):
+    """Package names per source from the updates check's output."""
+    res, cur = {"repo": [], "aur": [], "flatpak": []}, None
+    for line in snapshot.splitlines():
+        if line.startswith("#"):
+            cur = res.get(line[1:].strip())
+            continue
+        if cur is None or not line.strip():
+            continue
+        name = line.split("\t")[0].strip() if cur is res["flatpak"] else line.split()[0]
+        if name and name != "Application ID":
+            cur.append(name)
+    return res
+
+
+# ── RUN ──────────────────────────────────────────────────────────────────────
+class Run:
+    def __init__(self, pw, snapshot, notify):
+        self.pw      = pw         # bytearray, held only while the run lasts
+        self.notify  = notify     # pipe to the waiting caller: b"o" / b"f"
+        self.lists   = sections(snapshot)
+        self.stage   = "auth"
+        self.authed  = False
+        self.fed     = 0          # times the password was typed
+        self.sorry   = False      # sudo said the last one was wrong
+        self.asked   = False      # sudo asked and got ^C
+        self.err     = ""
+        self.master  = -1
+        self.log     = open(LOG, "a", buffering=1, encoding="utf-8")
+
+    def emit(self, *parts):
+        self.log.write(" ".join(str(p) for p in parts) + "\n")
+
+    def wipe(self):
+        self.pw[:] = bytes(len(self.pw))
+
+    def answer(self, ok):
+        if self.notify is None:
+            return
+        try:
+            os.write(self.notify, b"o" if ok else b"f")
+        except OSError:
+            pass
+        os.close(self.notify)
+        self.notify = None
+
+    def auth_ok(self):
+        self.authed = True
+        self.emit("auth-ok")
+        self.answer(True)
+
+    def line(self, s):
+        s = ANSI.sub("", s).strip()
+        if not s:
+            return
+        if s == "Sorry, try again.":
+            self.sorry = True
+            return
+        if m := MARK.match(s):
+            if m[1] == "stage":
+                if not self.authed:
+                    self.auth_ok()
+                self.stage = m[2]
+                self.err   = ""  # a recovered error of an earlier step isn't this step's
+                self.emit("stage", m[2])
+            return
+        if self.stage == "repo" and (m := SIZE.match(s)):
+            self.emit("download", m[1])
+        elif self.stage in ("repo", "aur") and (m := PKG.match(s)):
+            self.emit("pkg", m[1])
+        elif self.stage == "aur" and (m := MAKE.match(s)):
+            self.emit("make", m[1])
+        elif self.stage == "aur" and ((m := MAKEFAIL.search(s)) or (m := FAILLIST.match(s))):
+            self.emit("fail-pkg", m[1])
+        elif self.stage == "flatpak" and (m := FLAT.match(s)):
+            self.emit("flat", m[1])
+        if m := ERROR.match(s):
+            self.err = m[1][:200]
+
+    def prompt(self):
+        # The first prompt, or a later one once the password proved right (a
+        # ticket that ran out): type it (the terminal doesn't echo). A wrong
+        # one is never retried, so it costs one failed attempt: ^C reaches
+        # only sudo, waiting at its prompt (the steps run one after another)
+        if len(self.pw) and not self.sorry and (self.fed == 0 or self.authed):
+            os.write(self.master, self.pw)
+            os.write(self.master, b"\n")
+            self.fed += 1
+            return
+        self.asked = True
+        os.write(self.master, b"\x03")
+
+    def script(self):
+        steps = [
+            "trap 'kill \"$keep\" 2>/dev/null' EXIT",
+            "echo '@@qs auth'",
+            f"sudo -v || exit {AUTH_FAIL}",
+            # Keeps the ticket alive through long builds; no prompt, no tty fds
+            "( exec </dev/null >/dev/null 2>&1; while sleep 50; do sudo -n -v || exit; done ) & keep=$!",
+            "echo '@@qs stage repo'",
+            f"sudo pacman -Syu --noconfirm --noprogressbar || exit {REPO_FAIL}",
+        ]
+        if self.lists["aur"]:
+            steps += ["echo '@@qs stage aur'",
+                      f"yay -Sua --noconfirm --noprogressbar || exit {AUR_FAIL}"]
+        if self.lists["flatpak"]:
+            steps += ["echo '@@qs stage flatpak'",
+                      f"sudo flatpak update -y --noninteractive || exit {FLAT_FAIL}",
+                      # The check lists per-user installs too; no-op when there are none
+                      f"flatpak update --user -y --noninteractive || exit {FLAT_FAIL}"]
+        steps.append("echo '@@qs done'")
+        return "\n".join(steps)
+
+    def precheck(self):
+        """pam_unix's own helper checks the password first (NUL-terminated on
+        stdin, as pam_unix sends it): a wrong one then never reaches sudo, whose
+        retry prompt would cost a second faillock attempt. None: can't tell."""
+        try:
+            p = subprocess.Popen(["unix_chkpwd", pwd.getpwuid(os.getuid()).pw_name, "nullok"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
+        try:
+            p.stdin.write(self.pw)
+            p.stdin.write(b"\0")
+            p.stdin.close()
+        except OSError:
+            pass
+        rc = p.wait()
+        return True if rc == 0 else False if rc == PAM_AUTH_ERR else None
+
+    def real(self):
+        if self.precheck() is False:
+            return AUTH_FAIL
+        marker = f"[qs-update {secrets.token_hex(6)}] "
+        env = dict(os.environ, SUDO_PROMPT=marker, TERM="dumb", LC_MESSAGES="C")
+        env.pop("LC_ALL", None)
+        env.pop("LANGUAGE", None)
+        pid, self.master = pty.fork()
+        if pid == 0:
+            try:
+                attrs = termios.tcgetattr(0)
+                attrs[3] &= ~termios.ECHO
+                termios.tcsetattr(0, termios.TCSANOW, attrs)
+                # SIGHUP stays ignored: pacman goes on even if this helper dies
+                signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+                os.execvpe("bash", ["bash", "-c", self.script()], env)
+            finally:
+                os._exit(127)
+        fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))
+
+        dec, pending = codecs.getincrementaldecoder("utf-8")(errors="replace"), ""
+        while True:
+            try:
+                chunk = os.read(self.master, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            pending += dec.decode(chunk)
+            asks = pending.count(marker)
+            pending = pending.replace(marker, "\n")
+            *lines, pending = re.split(r"[\r\n]", pending)
+            for s in lines:   # before answering: "Sorry, try again." comes first
+                self.line(s)
+            for _ in range(asks):
+                self.prompt()
+        if pending:
+            self.line(pending)
+        _, status = os.waitpid(pid, 0)
+        return os.waitstatus_to_exitcode(status)
+
+    def fake(self, mode):
+        def out(s, delay=0.0):
+            time.sleep(delay)
+            self.line(s)
+        time.sleep(0.8)
+        if bytes(self.pw) == b"wrong":
+            return AUTH_FAIL
+        repo, aur, flat = self.lists["repo"], self.lists["aur"], self.lists["flatpak"]
+        out("@@qs stage repo")
+        out("Total Download Size:   1.40 GiB", 0.3)
+        time.sleep(2.5)
+        for i, name in enumerate(repo):
+            if mode == "error" and not aur and i == len(repo) * 2 // 3:
+                out("error: failed to commit transaction (conflicting files)", 0.3)
+                return REPO_FAIL
+            out(f"upgrading {name}...", 0.25)
+        out("(1/3) Arming ConditionNeedsUpdate...", 0.3)
+        if aur:
+            out("@@qs stage aur")
+            failed = False
+            for i, name in enumerate(aur):
+                out(f"==> Making package: {name} 1.0-1 (Sat 07 Nov 2026)", 0.3)
+                if mode == "error" and i == len(aur) // 2:
+                    out(f" -> error making: {name}-exit status 4", 1.5)
+                    failed = True
+                    continue
+                out(f"upgrading {name}...", 1.5)
+            if failed:
+                return AUR_FAIL
+        if flat:
+            out("@@qs stage flatpak")
+            for name in flat:
+                out(f"Updating app/{name}/x86_64/stable", 1.0)
+        out("@@qs done", 0.5)
+        return 0
+
+    def run(self):
+        self.emit("pid", os.getpid())
+        mode = os.environ.get("QS_UPDATE_FAKE", "")
+        try:
+            code = self.fake(mode) if mode in ("done", "error") else self.real()
+        except Exception as e:  # never leave the panel waiting
+            code, self.err = -1, f"qs-update: {type(e).__name__}"
+        self.wipe()
+        if not self.authed:
+            self.emit("auth-fail")
+            self.answer(False)
+        elif code == 0:
+            self.emit("done")
+        else:
+            msg = ("sudo didn't take the password" if self.asked
+                   else self.err or f"exit status {code}")
+            self.emit("error", self.stage, msg)
+        self.log.close()
+
+
+# ── MAIN ─────────────────────────────────────────────────────────────────────
+def dismiss():
+    # A finished run, or one whose helper is gone (killed, crashed)
+    ev = events()
+    if ev and not busy() and "dismissed" not in ev:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("dismissed\n")
+    return 0
+
+
+def main():
+    if sys.argv[1:] == ["--dismiss"]:
+        return dismiss()
+
+    data = bytearray(sys.stdin.buffer.read())
+    nl = data.find(b"\n")
+    nl = len(data) if nl < 0 else nl
+    pw = bytearray(data[:nl])
+    snapshot = bytes(data[nl + 1:]).decode("utf-8", errors="replace")
+    data[:] = bytes(len(data))
+
+    if busy():
+        pw[:] = bytes(len(pw))
+        return 2
+
+    fd = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.write(fd, (snapshot.rstrip("\n") + "\n#events\n").encode())
+    os.close(fd)
+
+    r, w = os.pipe()
+    pid = os.fork()
+    if pid:
+        # The caller's process: waits only for sudo's answer
+        os.close(w)
+        pw[:] = bytes(len(pw))
+        answer = os.read(r, 1)
+        os.waitpid(pid, 0)
+        return {b"o": 0, b"f": 1}.get(answer, 3)
+
+    # Detached twice over, in its own session: Quickshell exiting can't reach it
+    os.close(r)
+    os.setsid()
+    if os.fork():
+        os._exit(0)
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    null = os.open(os.devnull, os.O_RDWR)
+    for i in (0, 1, 2):
+        os.dup2(null, i)
+    Run(pw, snapshot, w).run()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

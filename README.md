@@ -15,9 +15,10 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
 ## Features
 
 - **Bar** with workspaces (app glyphs per window), window title or the playing track,
-  system tray, pending updates, clock (click: bar style menu), battery, connectivity
+  system tray, pending updates (click: panel with repository, AUR and Flatpak packages),
+  clock (click: bar style menu), battery, connectivity
   pill with network and Bluetooth menus.
-- **Dashboard**, a drawer that slides down from the top edge (push the pointer against
+- **Dashboard**, a drawer that flows out of the bar's title tab (push the pointer against
   the top of the screen above the bar's centre), modelled on Caelestia's dashboard. Tabs:
   - *Dashboard*: weather, profile with uptime and the power menu, a vertical clock, a
     month calendar with event dots and the selected day's events, vertical brightness/volume sliders, Wi-Fi/Bluetooth/
@@ -137,7 +138,10 @@ reworked heavily, so the original sources weren't tracked.
   base this shell grew out of.
 - [caelestia-dots/shell](https://github.com/caelestia-dots/shell) (GPL-3.0): the
   Dashboard drawer (layout, tabs, clock, calendar and media tiles) is modelled on its
-  dashboard, rewritten on this shell's services and matugen colours.
+  dashboard, rewritten on this shell's services and matugen colours. The liquid bar
+  dropdowns (`modules/bar/components/BarGoo.qml`, `modules/bar/shaders/goo.frag`) port
+  the SDF smooth-min merge and corner fill of its Blobs plugin to plain QML and a
+  ShaderEffect.
 
 If you recognise more of your code here, open an issue and I'll add a proper credit.
 

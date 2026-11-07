@@ -8,8 +8,9 @@ import "../../services" as Svc
 import "../../theme.js" as Theme
 import "tabs" as Pages
 
-// Dashboard — drawer that slides down from the top edge of the screen, after
-// Caelestia's dashboard: tabs Dashboard, Media, Performance, Weather,
+// Dashboard — drawer that flows out of the top edge of the screen, after
+// Caelestia's dashboard: the bar's title tab stretches down, then widens into
+// the drawer (from the top edge where there is no tab). Tabs Dashboard, Media, Performance, Weather,
 // Notifications and Tools. Pushing the pointer against the top edge above the bar's centre
 // opens it; it closes when the pointer leaves or on Escape. Also reachable over
 // IPC: `qs ipc call dashboard toggle` / `open <tab index 0–5>` / `close`.
@@ -22,6 +23,11 @@ Scope {
     readonly property int triggerHeight: 2
     readonly property int closeDelayMs:  350   // grace time after the pointer leaves
     readonly property int pad:           14    // drawer inner padding
+
+    // The bar's title tab, where the drawer starts (bound in shell.qml); without
+    // it (pills style, bar hidden) the drawer starts at the top edge
+    property real tabW:     0
+    property bool tabShown: false
 
     readonly property var tabs: [
         { icon: "󰕮", label: "Dashboard"     },
@@ -47,7 +53,7 @@ Scope {
     }
     Timer {
         id: afterCloseTimer
-        interval: 320
+        interval: 660   // the drawer's close (640 ms)
         onTriggered: { if (root._afterClose) root._afterClose(); root._afterClose = null }
     }
 
@@ -125,13 +131,14 @@ Scope {
         // unfolding menu (power, devices), which stutters; the height itself costs
         // nothing measurable
         anchors.top:    true
-        implicitWidth:  Math.ceil(drawer.width)
+        // + room for the width's OutBack overshoot (< 10 % of the drawer, half per side)
+        implicitWidth:  Math.ceil(drawer.width * 1.1) + 2
         implicitHeight: win.screen ? win.screen.height : 1080
         color:          "transparent"
-        visible:        root.open || drawer.offset < 1
+        visible:        root.open || drawer.shown
 
-        // Input only over the drawer itself; everything else stays click-through
-        mask: Region { item: drawer }
+        // Input only over the drawer's current shape; everything else stays click-through
+        mask: Region { item: reveal }
 
         exclusionMode:               ExclusionMode.Ignore
         WlrLayershell.layer:         WlrLayer.Overlay
@@ -149,18 +156,73 @@ Scope {
         Item {
             id: drawer
 
-            // 0 = shown, 1 = hidden above the screen edge
-            property real offset: root.open ? 0 : 1
-            Behavior on offset { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-
             readonly property real flare: Theme.radiusOuter
 
             x:       Math.round((win.width - width) / 2)
-            y:       -height * offset
             width:   body.implicitWidth + root.pad * 2 + flare * 2
             height:  body.implicitHeight + root.pad * 2
-            opacity: 1 - offset * 0.6
             focus:   true
+
+            // ── UNFOLD ────────────────────────────────────────────────────────
+            // As in the approved mockup (D2): the title tab stretches down first
+            // (hP, OutBack) and widens 90 ms later (wP, a stronger OutBack); the
+            // bottom edge sags with the downward speed. Closing narrows first and
+            // pulls up 120 ms later (InOutCubic). Open 560 / close 640 ms, as the
+            // bar menus. Only the shape changes; the surface keeps its size.
+            property real hP: 0
+            property real wP: 0
+            readonly property bool shown: hP > 0.001 || wP > 0.001
+
+            readonly property real startW: root.tabShown && root.tabW > 0 ? root.tabW : root.triggerWidth
+            readonly property real startH: root.tabShown ? Svc.BarStyle.barH : 0
+            readonly property real fullW:  width - 2 * flare
+            readonly property real shapeW: Math.max(0, startW + (fullW - startW) * wP)
+            readonly property real shapeH: Math.max(0, startH + (height - startH) * hP)
+
+            function unfold(open) {
+                hAnim.stop(); wAnim.stop()
+                const to = open ? 1 : 0, dh = Math.abs(to - hP), dw = Math.abs(to - wP)
+                hPause.duration = open ? 0 : 120 * dh
+                hNum.to = to
+                hNum.duration = Math.max(1, (open ? 560 : 520) * dh)
+                hNum.easing.type = open ? Easing.OutBack : Easing.InOutCubic
+                wPause.duration = open ? 90 * dw : 0
+                wNum.to = to
+                wNum.duration = Math.max(1, (open ? 560 : 520) * dw)
+                wNum.easing.type = open ? Easing.OutBack : Easing.InOutCubic
+                bulge = 0
+                lastH = shapeH
+                hAnim.start(); wAnim.start()
+            }
+            Connections {
+                target: root
+                function onOpenChanged() { drawer.unfold(root.open) }
+            }
+
+            SequentialAnimation {
+                id: hAnim
+                PauseAnimation  { id: hPause }
+                NumberAnimation { id: hNum; target: drawer; property: "hP"; easing.overshoot: 1.3 }
+            }
+            SequentialAnimation {
+                id: wAnim
+                PauseAnimation  { id: wPause }
+                NumberAnimation { id: wNum; target: drawer; property: "wP"; easing.overshoot: 1.6 }
+            }
+
+            // Sag from the downward speed (px/ms × 26, at most 46 px), as in the
+            // mockup; only while unfolding, so it costs nothing at rest
+            property real bulge: 0
+            property real lastH: 0
+            FrameAnimation {
+                running: hAnim.running && root.open
+                onTriggered: {
+                    const v = frameTime > 0 ? (drawer.shapeH - drawer.lastH) / (frameTime * 1000) : 0
+                    drawer.lastH = drawer.shapeH
+                    drawer.bulge = 0.6 * Math.max(0, Math.min(46, v * 26)) + 0.4 * drawer.bulge
+                }
+                onRunningChanged: if (!running) drawer.bulge = 0
+            }
 
             Keys.onEscapePressed: root.hide()
             Keys.onPressed: (event) => {
@@ -183,92 +245,118 @@ Scope {
             }
 
             DrawerBackground {
-                anchors.fill: parent
-                flare:        drawer.flare
+                x:      (drawer.width - width) / 2
+                width:  drawer.shapeW + 2 * drawer.flare
+                height: drawer.shapeH
+                flare:  drawer.flare
+                radius: Theme.radiusInner + (Theme.radiusOuter - Theme.radiusInner) * Math.min(1, drawer.hP)
+                bulge:  drawer.bulge
+                visible: drawer.shown
             }
 
             // ── CONTENT ───────────────────────────────────────────────────────
-            // Every tab gets the Dashboard tab's width; that tab stays loaded while
-            // the drawer is open, so its size is always known
-            ColumnLayout {
-                id: body
-                readonly property real tabWidth:  dashLoader.item ? dashLoader.item.implicitWidth  : 900
-                readonly property real tabHeight: dashLoader.item ? dashLoader.item.implicitHeight : 500
+            // Clipped to the current shape and shown once it has spread most of
+            // the way; also the input region (win.mask)
+            Item {
+                id: reveal
+                x:      (drawer.width - width) / 2
+                width:  drawer.shapeW
+                height: drawer.shapeH
+                clip:   true
 
-                x:       drawer.flare + root.pad
-                y:       root.pad - 4
-                spacing: 12
+                Item {
+                    x:       -reveal.x
+                    width:   drawer.width
+                    height:  drawer.height
+                    opacity: root.open && drawer.wP > 0.8 ? 1 : 0
+                    enabled: root.open   // no clicks on the faded content while it pulls up
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
-                Tabs {
-                    Layout.fillWidth: true
-                    tabs:         root.tabs
-                    currentIndex: root.currentTab
-                    onSelected:   index => root.currentTab = index
-                }
+                    // Every tab gets the Dashboard tab's width; that tab stays loaded while
+                    // the drawer is open, so its size is always known
+                    // Tabs stay loaded until the closing shape is gone: unloading one at
+                    // once would collapse drawer.height to the tab bar mid-animation
+                    ColumnLayout {
+                        id: body
+                        readonly property real tabWidth:  dashLoader.item ? dashLoader.item.implicitWidth  : 900
+                        readonly property real tabHeight: dashLoader.item ? dashLoader.item.implicitHeight : 500
 
-                Loader {
-                    id: dashLoader
-                    active:  root.open || drawer.offset < 1
-                    visible: root.currentTab === root.tabDash
-                    Layout.preferredWidth:  visible ? body.tabWidth : 0
-                    Layout.preferredHeight: visible && item ? item.implicitHeight : 0
-                    sourceComponent: Pages.DashTab {
-                        active: root.open && root.currentTab === root.tabDash
-                        onCloseRequested:       root.hide()
-                        onSettingsRequested:    { root.hide(); root.settingsRequested() }
-                        onPerformanceRequested: root.currentTab = root.tabPerformance
-                        onCalendarRequested:    dateStr => { root.hide(); root.calendarRequested(dateStr) }
-                        onPowerAction: act => {
-                            root.hide()
-                            Svc.PowerActions.run(act)
+                        x:       drawer.flare + root.pad
+                        y:       root.pad - 4
+                        spacing: 12
+
+                        Tabs {
+                            Layout.fillWidth: true
+                            tabs:         root.tabs
+                            currentIndex: root.currentTab
+                            onSelected:   index => root.currentTab = index
                         }
-                    }
-                }
 
-                Loader {
-                    active:  root.open && root.currentTab === root.tabMedia
-                    visible: active
-                    Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
-                    sourceComponent: Pages.MediaTab { active: root.open }
-                }
+                        Loader {
+                            id: dashLoader
+                            active:  root.open || drawer.shown
+                            visible: root.currentTab === root.tabDash
+                            Layout.preferredWidth:  visible ? body.tabWidth : 0
+                            Layout.preferredHeight: visible && item ? item.implicitHeight : 0
+                            sourceComponent: Pages.DashTab {
+                                active: root.open && root.currentTab === root.tabDash
+                                onCloseRequested:       root.hide()
+                                onSettingsRequested:    { root.hide(); root.settingsRequested() }
+                                onPerformanceRequested: root.currentTab = root.tabPerformance
+                                onCalendarRequested:    dateStr => { root.hide(); root.calendarRequested(dateStr) }
+                                onPowerAction: act => {
+                                    root.hide()
+                                    Svc.PowerActions.run(act)
+                                }
+                            }
+                        }
 
-                Loader {
-                    active:  root.open && root.currentTab === root.tabPerformance
-                    visible: active
-                    Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
-                    sourceComponent: Pages.PerformanceTab { active: root.open }
-                }
+                        Loader {
+                            active:  (root.open || drawer.shown) && root.currentTab === root.tabMedia
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: Pages.MediaTab { active: root.open }
+                        }
 
-                Loader {
-                    active:  root.open && root.currentTab === root.tabWeather
-                    visible: active
-                    Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
-                    sourceComponent: Pages.WeatherTab { active: root.open }
-                }
+                        Loader {
+                            active:  (root.open || drawer.shown) && root.currentTab === root.tabPerformance
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: Pages.PerformanceTab { active: root.open }
+                        }
 
-                Loader {
-                    active:  root.open && root.currentTab === root.tabNotifications
-                    visible: active
-                    Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
-                    sourceComponent: Pages.NotificationsTab {
-                        active:    root.open
-                        maxHeight: body.tabHeight   // the list scrolls past it
-                    }
-                }
+                        Loader {
+                            active:  (root.open || drawer.shown) && root.currentTab === root.tabWeather
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: Pages.WeatherTab { active: root.open }
+                        }
 
-                Loader {
-                    active:  root.open && root.currentTab === root.tabTools
-                    visible: active
-                    Layout.preferredWidth:  body.tabWidth
-                    Layout.preferredHeight: item ? item.implicitHeight : 0
-                    sourceComponent: Pages.ToolsTab {
-                        active:    root.open
-                        maxHeight: body.tabHeight
-                        onAfterClose: fn => root.runAfterClose(fn)
+                        Loader {
+                            active:  (root.open || drawer.shown) && root.currentTab === root.tabNotifications
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: Pages.NotificationsTab {
+                                active:    root.open
+                                maxHeight: body.tabHeight   // the list scrolls past it
+                            }
+                        }
+
+                        Loader {
+                            active:  (root.open || drawer.shown) && root.currentTab === root.tabTools
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                            sourceComponent: Pages.ToolsTab {
+                                active:    root.open
+                                maxHeight: body.tabHeight
+                                onAfterClose: fn => root.runAfterClose(fn)
+                            }
+                        }
                     }
                 }
             }

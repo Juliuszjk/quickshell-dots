@@ -72,6 +72,11 @@ Item {
         anchorItem:  wsContainer
         triggerItem: wsRoot.previewWs > 0 ? wsContainer : null
         wsId:        wsRoot.previewWs
+        // The drop leaves from the shown workspace's slot, and drains back into it
+        dropX: {
+            const it = shownWs > 0 ? wsRepeater.itemAt(shownWs - 1) : null
+            return it ? pill.x + wsRow.x + it.x + it.width / 2 : NaN
+        }
         // Moving from the body onto a workspace, the slot's hover-enter can
         // arrive before the body's leave, so keep it open over a target
         onRequestClose: if (wsRoot.hoverTarget === 0) wsRoot.closePreview()

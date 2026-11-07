@@ -34,7 +34,7 @@ BarDropdownMenu {
 
     onWsIdChanged: {
         if (wsId <= 0 || wsId === shownWs) return
-        if (bodyH < 0.5) { swapAnim.stop(); swapLayerOpacity = 1; shownWs = wsId }
+        if (shownH < 0.5) { swapAnim.stop(); swapLayerOpacity = 1; shownWs = wsId }
         else swapAnim.restart()
     }
 

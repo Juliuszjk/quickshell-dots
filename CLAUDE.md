@@ -26,10 +26,10 @@ structurally consistent, and keep private data out of git (the repo will go publ
   - `~/.config/hypr/rules.lua`: window rules and the **blur list of layer namespaces**
     (`shell-bar`, `shell-dashboard`, `osd`…); a new/renamed layer must be added there.
   - matugen templates in `~/.config/matugen/templates/` theme other apps.
-- Bar dropdowns (Wi-Fi, Bluetooth, tray) are drawn inside the `shell-bar` surface, so
-  they share its blur; in merged bar styles (`Svc.BarStyle`: docked, liquid, frame) they
-  join the single `BarBackground` path. Only tray submenus are xdg-popups (blurred by
-  `blur_popups = true`).
+- Bar dropdowns (Wi-Fi, Bluetooth, tray) and tray submenus are drawn inside the
+  `shell-bar` surface, so they share its blur; their bodies are liquid (`BarGoo` +
+  `goo.frag`), fused with the `BarBackground` path in merged styles (`Svc.BarStyle`:
+  docked, liquid, frame) or with their pill in the pills style.
 
 ## Verifying changes
 

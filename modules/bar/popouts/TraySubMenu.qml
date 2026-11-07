@@ -2,62 +2,164 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../../../theme.js" as Theme
-import "../../../utils"
+import "../components/GooShape.js" as Goo
 
-// TraySubMenu — popup next to the TrayMenu for one nested tray submenu.
+// TraySubMenu — one nested tray submenu, drawn in the bar's own surface like the
+// dropdowns: its body flows sideways out of the parent menu's side at the row
+// that opened it (a drop on a neck, then a spread, see GooShape), and BarGoo
+// fuses it with the parent. It opens to the right, or, where the screen ends,
+// to the left of the whole chain (so it never covers a menu before it, whose
+// content would show through). Deeper submenus are created on demand, each
+// hanging from the one before; the TrayMenu keeps the whole chain open while
+// any of it is hovered.
 
-PopupWindow {
+Item {
     id: root
 
-    property var menuHandle: null
-    property Item anchorItem: null
-    property bool isOpen: false
-    property var parentMenu: null
+    property var  menuHandle: null
+    property Item anchorItem: null   // the row that opened it
+    property bool isOpen:     false
+    property var  parentMenu: null   // the TrayMenu: close timer, overlay
+    property var  parentBody: null   // the menu this one hangs from (TrayMenu or TraySubMenu)
 
-    visible: isOpen && anchorItem !== null && menuHandle !== null
-    color: "transparent"
+    readonly property bool fromBar:   false   // BarGoo: hangs from a menu, not from the bar
+    readonly property Item overlay:   parentMenu ? parentMenu.overlay : null
+    readonly property bool open:      isOpen && anchorItem !== null && menuHandle !== null
+    readonly property bool isVisible: open || gooP > 0.001
 
-    // Shift Y anchor to match row bounds rather than absolute top
-    anchor {
-        item: root.anchorItem
-        edges: Edges.Right | Edges.Top
-        gravity: Edges.Right | Edges.Bottom
+    // The chain from here down: hovered, and the input area it needs
+    readonly property bool chainHovered: subHover.hovered || (child !== null && child.chainHovered)
+    readonly property rect chainRect: {
+        const a = isVisible ? target : Qt.rect(0, 0, 0, 0)
+        const b = child !== null && child.isVisible ? child.chainRect : Qt.rect(0, 0, 0, 0)
+        if (b.width <= 0) return a
+        if (a.width <= 0) return b
+        const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y)
+        return Qt.rect(x0, y0, Math.max(a.x + a.width, b.x + b.width) - x0, Math.max(a.y + a.height, b.y + b.height) - y0)
     }
+    readonly property alias chainHit: chainHit
 
-    implicitWidth: bgRect.implicitWidth
-    implicitHeight: bgRect.implicitHeight
+    parent:       overlay
+    anchors.fill: parent
+    visible:      isVisible
+
+    onOpenChanged: {
+        if (open) updateGeometry()
+        else if (child) child.isOpen = false
+        gooTo(open ? 1 : 0)
+    }
+    onMenuHandleChanged: if (child) child.isOpen = false
+    onAnchorItemChanged: updateGeometry()
 
     QsMenuOpener {
         id: menuOpener
         menu: root.menuHandle
     }
 
-    Rectangle {
-        id: bgRect
-        color: Colors.bg
-        border.color: Theme.border
-        border.width: 1
-        radius: Theme.radiusInner
+    // ── NESTED ────────────────────────────────────────────────────────────────
+    // Created on first use straight into the overlay, where BarGoo finds it
+    property var child: null
+    function openChild(row, entry) {
+        if (!child)
+            child = Qt.createComponent("TraySubMenu.qml")
+                      .createObject(root.overlay, { parentMenu: root.parentMenu, parentBody: root })
+        if (!child) return
+        child.anchorItem = row
+        child.menuHandle = entry
+        child.isOpen     = true
+    }
+    Component.onDestruction: if (child) child.destroy()
 
-        implicitWidth: Math.max(200, menuColumn.implicitWidth + 16)
-        implicitHeight: Math.max(40, menuColumn.implicitHeight + 16)
+    // ── GEOMETRY ──────────────────────────────────────────────────────────────
+    readonly property real margin:  12
+    readonly property real cornerR: Theme.radiusInner
+    readonly property real dropR:   14
+    readonly property real menuW:   Math.max(200, menuColumn.implicitWidth + 16)
+    readonly property real fullH:   Math.max(40, menuColumn.implicitHeight + 16)
+
+    // The opening row, in our (the window's) coordinates
+    property rect row: Qt.rect(0, 0, 0, 0)
+    function updateGeometry() {
+        if (!root.anchorItem || !root.parent) return
+        const p = root.anchorItem.mapToItem(root, 0, 0)
+        root.row = Qt.rect(p.x, p.y, root.anchorItem.width, root.anchorItem.height)
+    }
+    Timer {
+        interval: 250
+        repeat:   true
+        running:  root.isVisible
+        onTriggered: root.updateGeometry()
+    }
+
+    readonly property rect parentRect: parentBody ? parentBody.target : Qt.rect(0, 0, 0, 0)
+    readonly property real parentLeft: parentBody ? (parentBody.leftmost ?? parentRect.x) : 0
+    readonly property bool goLeft: (parentBody?.goLeft ?? false) || parentRect.x + parentRect.width + menuW > width - margin
+    readonly property real bodyX: goLeft ? Math.max(margin, parentLeft - menuW) : parentRect.x + parentRect.width
+    readonly property real leftmost: Math.min(bodyX, parentLeft)
+    // Level with the row, kept on screen; it slides when another row takes it over
+    property real bodyY: Math.max(margin, Math.min(row.y - 8, height - margin - fullH))
+    Behavior on bodyY { enabled: root.gooP > 0.999; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+
+    readonly property rect target: Qt.rect(bodyX, bodyY, menuW, fullH)
+
+    // ── GOO ───────────────────────────────────────────────────────────────────
+    // As the dropdowns, a little quicker (a smaller body): open 440 ms, close
+    // 500 ms, a reversal mid-way takes the remaining share
+    property real gooP: 0
+    NumberAnimation { id: gooAnim; target: root; property: "gooP" }
+    function gooTo(v) {
+        gooAnim.stop()
+        const dist = Math.abs(v - root.gooP)
+        if (dist < 0.001) { root.gooP = v; return }
+        const opening = v > root.gooP
+        gooAnim.to          = v
+        gooAnim.duration    = (opening ? 440 : 500) * dist
+        gooAnim.easing.type = opening ? Easing.Linear : Easing.InOutCubic
+        gooAnim.start()
+    }
+
+    // Where it meets the body it flows out of
+    readonly property real originX: goLeft ? bodyX + menuW : bodyX
+    readonly property real originY: row.y + row.height / 2
+    readonly property var  goo:      Goo.shape(gooP, originX, originY, goLeft ? -1 : 1, 0, dropR, target, cornerR)
+    readonly property var  gooReach: Goo.reach(originX, originY, dropR, target)
+
+    // Input area of the chain; the TrayMenu hands it to the Bar's mask
+    Item {
+        id: chainHit
+        x:      root.chainRect.x
+        y:      root.chainRect.y
+        width:  root.chainRect.width
+        height: root.chainRect.height
+    }
+
+    // ── BODY ──────────────────────────────────────────────────────────────────
+    Item {
+        id: subHit
+        x:      root.bodyX
+        y:      root.bodyY
+        width:  root.menuW
+        height: root.fullH
+        clip:   true
 
         HoverHandler {
+            id: subHover
+            enabled: root.open
             onHoveredChanged: {
-                if (hovered && root.parentMenu) {
-                    root.parentMenu.cancelClose()
-                } else if (!hovered && root.parentMenu) {
-                    root.parentMenu.scheduleClose()
-                }
+                if (!root.parentMenu) return
+                if (hovered) root.parentMenu.cancelClose()
+                else root.parentMenu.scheduleClose()
             }
         }
 
         ColumnLayout {
             id: menuColumn
-            anchors.centerIn: parent
+            x:       8
+            y:       8
+            width:   parent.width - 16
             spacing: 4
-            
-            Item { Layout.fillWidth: true }
+            opacity: root.open && root.gooP >= 0.55 ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
             Repeater {
                 model: menuOpener.children
@@ -65,7 +167,7 @@ PopupWindow {
                 Rectangle {
                     id: childMenuItemRect
                     property var entry: modelData
-                    
+
                     readonly property bool isSep: entry ? entry.isSeparator : false
                     readonly property bool hasChil: entry ? entry.hasChildren : false
                     readonly property bool isEnab: entry ? entry.enabled : false
@@ -96,16 +198,16 @@ PopupWindow {
                         spacing: 8
 
                         Image {
-                            source: parent.parent.eIcon
+                            source: childMenuItemRect.eIcon
                             Layout.preferredWidth: 16
                             Layout.preferredHeight: 16
                             sourceSize: Qt.size(32, 32)
-                            visible: parent.parent.eIcon !== ""
+                            visible: childMenuItemRect.eIcon !== ""
                         }
 
                         Text {
-                            text: parent.parent.eText
-                            color: parent.parent.isEnab ? Theme.fgMain : Theme.fgMuted
+                            text: childMenuItemRect.eText
+                            color: childMenuItemRect.isEnab ? Theme.fgMain : Theme.fgMuted
                             font.family: Theme.textFont
                             font.pixelSize: 13
                             Layout.fillWidth: true
@@ -114,11 +216,11 @@ PopupWindow {
                         }
 
                         Text {
-                            text: parent.parent.hasChil ? "▶" : ""
+                            text: childMenuItemRect.hasChil ? "▶" : ""
                             color: Theme.fgMuted
                             font.family: Theme.textFont
                             font.pixelSize: 10
-                            visible: parent.parent.hasChil
+                            visible: childMenuItemRect.hasChil
                         }
                     }
 
@@ -127,7 +229,7 @@ PopupWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         enabled: parent.isEnab && !parent.isSep
-                        
+
                         onClicked: {
                             if (childMenuItemRect.entry && !childMenuItemRect.hasChil) {
                                 childMenuItemRect.entry.triggered()
@@ -135,33 +237,15 @@ PopupWindow {
                                 if (root.parentMenu) root.parentMenu.targetItem = null
                             }
                         }
-                        
+
                         onEntered: {
                             if (root.parentMenu) root.parentMenu.cancelClose()
-
-                            if (childMenuItemRect.hasChil) {
-                                childSubmenuLoader.active = true
-                                if (childSubmenuLoader.item) {
-                                    childSubmenuLoader.item.parentMenu = root.parentMenu
-                                    childSubmenuLoader.item.anchorItem = childMenuItemRect
-                                    childSubmenuLoader.item.menuHandle = childMenuItemRect.entry
-                                    childSubmenuLoader.item.isOpen = true
-                                }
-                            } else {
-                                if (childSubmenuLoader.item) {
-                                    childSubmenuLoader.item.isOpen = false
-                                }
-                            }
+                            if (childMenuItemRect.hasChil) root.openChild(childMenuItemRect, childMenuItemRect.entry)
+                            else if (root.child) root.child.isOpen = false
                         }
                     }
                 }
             }
         }
-    }
-
-    Loader {
-        id: childSubmenuLoader
-        active: false
-        source: "TraySubMenu.qml"
     }
 }

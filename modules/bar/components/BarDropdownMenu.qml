@@ -1,18 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 import "../../../theme.js" as Theme
-import "../../../utils"
+import "GooShape.js" as Goo
 
 // BarDropdownMenu — shared shell of the bar's dropdowns (Wi-Fi, Bluetooth, tray).
 // It lives in the bar's own layer surface (reparented to `overlay`, below the
 // pills) instead of a separate popup window, so Hyprland blurs it in the same
-// pass as the bar, and it draws the pill and the menu as one shape: the pill's
-// sides run into the body through concave fillets. Closed, the shape is exactly
-// the pill, so the owner hides its own pill background while `isVisible` and
-// nothing changes on screen. Content goes into a column inside the body.
-// In the merged bar styles (overlay.merged) the body hangs from the bar's bottom
-// edge instead, and BarBackground draws `bodyPath` as part of its own shape.
+// pass as the bar. The body is liquid: it animates `goo`, the shape BarGoo
+// draws, dripping out of the pill and fused with it through fillets. With
+// separate pills BarGoo also draws the pill itself, so the owner hides its own
+// pill background while `isVisible` and nothing changes on screen. In the merged
+// bar styles (overlay.merged) the body hangs from the bar's bottom edge instead.
+// Content goes into a column inside the body.
 
 Item {
     id: root
@@ -24,12 +23,18 @@ Item {
     property int   minMenuW:    280
     property bool  canClose:    true
     property bool  wantsKeyboard: false   // a text field is shown: the bar takes the keyboard
-    property color menuBgColor: Colors.bg
+    property Item  extraHitArea: null   // more input area while shown (tray submenus)
+    property bool  keepOpen:    false   // hovered elsewhere (a submenu): the close timer waits
+    property real  dropX:       NaN     // where the drop leaves the pill (default: its centre)
+    property bool  sinks:       false   // another menu opening absorbs this body (tray)
+    property bool  alignRight:  false   // hangs in the top-right corner (updates panel)
+    property int   closeDelay:  350     // grace time after the pointer leaves
+    property bool  resizing:    false   // the content animates its own height: follow it
 
     readonly property bool open: triggerItem !== null
     default property alias content: menuColumn.data
 
-    readonly property bool  isVisible: anchorItem !== null && (open || bodyH > 0.5)
+    readonly property bool  isVisible: anchorItem !== null && (open || gooP > 0.001 || sinking)
     readonly property alias menuHover: menuHover
     readonly property alias hitArea:   hitArea
 
@@ -45,6 +50,8 @@ Item {
             const prev = root.overlay.activeMenu
             if (prev && prev !== root && prev.isVisible && prev.anchorItem === root.anchorItem)
                 root.takeOver(prev)
+            else if (prev && prev !== root && prev.isVisible && prev.sinks && !prev.sinking)
+                prev.sinkInto(root)
             root.overlay.activeMenu = root
             root.updateGeometry()
         } else {
@@ -59,24 +66,26 @@ Item {
 
     // Two menus on one pill (Wi-Fi, Bluetooth) would overlap half-transparent
     // while one folds and the other unfolds, so the new one starts at the old
-    // one's height and morphs from there, and the old one disappears at once
+    // one's shape and morphs from there, and the old one disappears at once
     // (it may not have closed yet, so it stays instant until it's hidden)
     property bool _instant: false
     function takeOver(prev) {
         root._instant = true
-        root.bodyH    = prev.bodyH
+        root.fullH    = prev.fullH
+        root.gooTo(prev.gooP)
         root._instant = false
-        root.bodyH    = Qt.binding(() => root.targetH)
+        root.fullH    = root.targetH
+        root.gooTo(root.open ? 1 : 0)
 
         prev._instant = true
-        prev.bodyH    = Qt.binding(() => prev.targetH)
+        prev.gooTo(0)
     }
 
     // ── CLOSING ───────────────────────────────────────────────────────────────
     Timer {
         id: closeTimer
-        interval: 350
-        onTriggered: if (!menuHover.hovered && root.canClose) root.requestClose()
+        interval: root.closeDelay
+        onTriggered: if (!menuHover.hovered && !root.keepOpen && root.canClose) root.requestClose()
     }
 
     function scheduleClose() { if (!menuHover.hovered && root.canClose) closeTimer.restart() }
@@ -110,7 +119,6 @@ Item {
     }
     onWidthChanged: updateGeometry()
 
-    readonly property real pillR:   pill.height / 2
     readonly property real fillet:  Theme.radiusInner
     readonly property real cornerR: Theme.radiusInner
     readonly property real margin:  12   // from the screen edge
@@ -126,7 +134,8 @@ Item {
 
     // Body: under the pill, left-aligned with it, pushed left if it would leave the
     // screen. Merged, a body that reaches the margin snaps to the screen side
-    readonly property real clampedX: Math.max(edgeL + root.margin, Math.min(pill.x, edgeR - root.margin - fitW))
+    readonly property real clampedX: Math.max(edgeL + root.margin,
+                                              Math.min(alignRight ? edgeR : pill.x, edgeR - root.margin - fitW))
     readonly property bool snapL: merged && clampedX <= edgeL + root.margin + 0.5
     readonly property bool snapR: merged && !snapL && clampedX + menuW >= edgeR - root.margin - 0.5
     // A body this close to the right block's inner edge has no bar above its
@@ -136,117 +145,112 @@ Item {
     readonly property real bodyX: snapL ? edgeL : (snapR ? edgeR - menuW : (snapB ? blockL : clampedX))
     readonly property real neckY: merged ? overlay.edgeY : pill.y + pill.height
 
-    readonly property real targetH: root.open ? menuColumn.implicitHeight + (isCompact && !merged ? fillet + 12 : 16) : 0
-    property real bodyH: targetH
-    Behavior on bodyH { enabled: !root._instant; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    readonly property real targetH: root.open ? menuColumn.implicitHeight + 16 : 0
 
-    // ── SHAPE ─────────────────────────────────────────────────────────────────
-    // SVG path: the pill as a stadium, plus (while open) the neck + body. Both
-    // subpaths run clockwise, so with a winding fill their overlap paints once
-    // and the shape has one uniform alpha.
-    function shapePath() {
-        const px = pill.x, py = pill.y, pw = pill.width, ph = pill.height, R = pillR
-        const pr = px + pw
-        let d = "M " + px + " " + (py + R)
-              + " A " + R + " " + R + " 0 0 1 " + (px + R) + " " + py
-              + " L " + (pr - R) + " " + py
-              + " A " + R + " " + R + " 0 0 1 " + pr + " " + (py + R)
-              + " A " + R + " " + R + " 0 0 1 " + (pr - R) + " " + (py + ph)
-              + " L " + (px + R) + " " + (py + ph)
-              + " A " + R + " " + R + " 0 0 1 " + px + " " + (py + R) + " Z"
+    // Height of the body on screen: the liquid's, capped at the content
+    readonly property real shownH: Math.max(0, Math.min(goo.y + goo.h - neckY, fullH))
 
-        const h = root.bodyH
-        if (h < 0.5) return d
+    // ── GOO ───────────────────────────────────────────────────────────────────
+    // The body is liquid (BarGoo), moving as in the approved mockup: a drop grows
+    // out of the pill (merged: out of the bar under it), hanging on a neck, then
+    // spreads into the body with an overshoot; closing runs that backwards, so
+    // the body drains back into the pill. `gooP` is the progress, 0 → 1, and
+    // `fullH` the body's height, which morphs when the content resizes.
+    property real gooP:  0
+    property real fullH: 0
+    Behavior on fullH { enabled: !root._instant && !root.resizing && root.gooP > 0; NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    onTargetHChanged: if (targetH > 0) fullH = targetH
 
-        // Radii grow with the body so the shape morphs smoothly out of the pill
-        const by  = neckY
-        const bx  = bodyX, br = bodyX + menuW, bb = by + h
-        const top = Math.min(R, h)                        // the neck starts inside the pill
-        const fR  = Math.min(fillet, h / 2)               // right fillet
-        const fL  = Math.min(fillet, h / 2)               // left fillet
-        const extR = br - pr > 1                          // body wider than the pill on the right
-        const extL = px - bx > 1                          // ... or on the left
-        const bodyTop = by + (extR || extL ? Math.max(fR, fL) : 0)
-        const cR = Math.max(0, Math.min(cornerR, (bb - bodyTop) / 2))
-
-        d += " M " + px + " " + (by - top)
-           + " L " + pr + " " + (by - top)
-        if (extR) {
-            const f = Math.min(fR, br - pr)
-            d += " L " + pr + " " + by
-               + " A " + f + " " + f + " 0 0 0 " + (pr + f) + " " + (by + f)
-               + " L " + (br - cR) + " " + (by + f)
-               + " A " + cR + " " + cR + " 0 0 1 " + br + " " + (by + f + cR)
-        } else {
-            d += " L " + br + " " + by
+    NumberAnimation { id: gooAnim; target: root; property: "gooP" }
+    function gooTo(v) {
+        gooAnim.stop()
+        const dist = Math.abs(v - root.gooP)
+        if (root._instant || dist < 0.001) { root.gooP = v; return }
+        // Mockup timing: open 560 ms linear (the shape eases itself), close
+        // 640 ms InOutCubic; a reversal mid-way takes the remaining share
+        const opening = v > root.gooP
+        gooAnim.to          = v
+        gooAnim.duration    = (opening ? 560 : 640) * dist
+        gooAnim.easing.type = opening ? Easing.Linear : Easing.InOutCubic
+        gooAnim.start()
+    }
+    onOpenChanged: {
+        if (root.sinking) {
+            if (!root.open) return   // the sink runs the close
+            // Back on its pill before the bead was absorbed: drip anew
+            root.cancelSink()
+            if (root.overlay) root.overlay.activeMenu = root
         }
-        d += " L " + br + " " + (bb - cR)
-           + " A " + cR + " " + cR + " 0 0 1 " + (br - cR) + " " + bb
-           + " L " + (bx + cR) + " " + bb
-           + " A " + cR + " " + cR + " 0 0 1 " + bx + " " + (bb - cR)
-        if (extL) {
-            const f = Math.min(fL, px - bx)
-            d += " L " + bx + " " + (by + f + cR)
-               + " A " + cR + " " + cR + " 0 0 1 " + (bx + cR) + " " + (by + f)
-               + " L " + (px - f) + " " + (by + f)
-               + " A " + f + " " + f + " 0 0 0 " + px + " " + by
-        } else {
-            d += " L " + bx + " " + by
+        gooTo(open ? 1 : 0)
+    }
+    onMergedChanged: { _instant = true; fullH = targetH; gooTo(open ? 1 : 0); _instant = false }
+
+    readonly property real dropR: 22   // the drop's full radius (mockup)
+    readonly property real dropCx: isNaN(dropX) ? pill.x + pill.width / 2 : dropX
+    readonly property rect target: Qt.rect(bodyX, neckY, menuW, fullH)
+
+    // The shape at the current progress (window coordinates), see GooShape
+    readonly property var goo: sinking && bead ? Goo.lerp(sinkFrom, bead, sinkP)
+                                       : Goo.shape(gooP, dropCx, neckY, 0, 1, dropR, target, cornerR)
+
+    // Everywhere the shape can reach while open, the pill included (BarGoo sizes
+    // its area by it)
+    readonly property var gooReach: {
+        if (sinking && bead) {
+            const a = sinkFrom, b = bead
+            const x0 = Math.min(a.x, b.x, pill.x), x1 = Math.max(a.x + a.w, b.x + b.w, pill.x + pill.width)
+            return { x: x0, y: 0, width: x1 - x0, height: Math.max(a.y + a.h, b.y + b.h) }
         }
-        d += " L " + px + " " + (by - top) + " Z"
-        return d
+        const r = Goo.reach(dropCx, neckY, dropR, target)
+        const x0 = Math.min(r.x, pill.x), x1 = Math.max(r.x + r.width, pill.x + pill.width)
+        return { x: x0, y: 0, width: x1 - x0, height: r.y + r.height }
     }
 
-    // Merged: just the body, hanging from the bar's edge through inverted corners
-    // (or running into the screen side when snapped); clockwise like the pill
-    readonly property string bodyPath: {
-        const h = root.bodyH
-        if (!merged || h < 0.5) return ""
-        const by = neckY, bx = bodyX, br = bodyX + menuW, bb = by + h
-        const f  = Math.min(fillet, h / 2)
-        const cR = Math.min(cornerR, h / 2)
-        const A  = (r, s, x, y) => ` A ${r} ${r} 0 0 ${s} ${x} ${y}`
+    // ── SINK ──────────────────────────────────────────────────────────────────
+    // Another menu opening while this one is shown (`sinks`) absorbs it, as in
+    // the approved mockup: the body closes at once, slides along the bar edge
+    // into the new body while shrinking to a bead, and is swallowed there
+    // (640 ms InOutCubic), instead of draining back into its pill. Apart, the
+    // bead crosses the gap hanging from the bar. A plain close still drains.
+    property var  sinkTarget: null    // the menu absorbing this body
+    property var  sinkFrom:   null    // the shape when the sink began
+    property real sinkP:      0
+    readonly property bool sinking: sinkTarget !== null
 
-        // Snapped left and wider than the left block, the block's side runs into
-        // the body's top through a concave fillet (the top starts inside the
-        // block to cover its convex corner); flush with it (menuW), the sides
-        // line up; narrower, the inverted corner stays under the block's flat bottom
-        const lb    = blockR
-        const wideL = snapL && br > lb - 0.5
-        const fc    = Math.max(0, Math.min(f, br - lb))
-        const cc    = Math.max(0, Math.min(cR, br - lb - fc))
-        const fn    = snapL ? Math.min(f, Math.max(0, lb - cornerR - br)) : f
-
-        // Snapped to the block, the top starts inside it to cover its convex corner
-        const tr = snapR ? br : br + fn
-        let d = wideL ? ` M ${bx} ${by - cR} L ${lb} ${by - cR} L ${lb} ${by - fc}` + A(fc, 0, lb + fc, by)
-                        + ` L ${br - cc} ${by}` + A(cc, 1, br, by + cc)
-              : snapB ? ` M ${bx} ${by - cR} L ${tr} ${by - cR} L ${tr} ${by}`
-                      : ` M ${snapL ? bx : bx - f} ${by} L ${tr} ${by}`
-        d += wideL ? ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
-           : snapR ? ` L ${br} ${bb + f}` + A(f, 0, br - f, bb)
-                   : A(fn, 0, br, by + fn) + ` L ${br} ${bb - cR}` + A(cR, 1, br - cR, bb)
-        d += snapL ? ` L ${bx + f} ${bb}` + A(f, 0, bx, bb + f) + ` L ${bx} ${wideL ? by - cR : by}`
-           : snapB ? ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR)
-                   : ` L ${bx + cR} ${bb}` + A(cR, 1, bx, bb - cR) + ` L ${bx} ${by + f}` + A(f, 0, bx - f, by)
-        return d + " Z"
+    // Where the bead ends: 40 px into the new body from its near end, as seen
+    // from where this body was
+    readonly property var bead: {
+        const n = sinkTarget
+        if (!n || !sinkFrom) return null
+        const lo = n.bodyX + 40, hi = Math.max(lo, n.bodyX + n.menuW - 84)
+        const x = Math.max(lo, Math.min(hi, sinkFrom.x + sinkFrom.w / 2 - 22))
+        return { x: x, y: n.neckY, w: 44, h: 44, r: 22, fill: 1 }
     }
 
-    // GeometryRenderer: the CurveRenderer drew the pill subpath but dropped the
-    // overlapping body subpath
-    Shape {
-        visible: !root.merged
-        anchors.fill: parent
-        preferredRendererType: Shape.GeometryRenderer
-        antialiasing: true
+    NumberAnimation {
+        id: sinkAnim
+        target: root; property: "sinkP"
+        from: 0; to: 1
+        duration: 640
+        easing.type: Easing.InOutCubic
+        onFinished: root.cancelSink()
+    }
 
-        ShapePath {
-            fillColor:   root.menuBgColor
-            strokeColor: "transparent"
-            fillRule:    ShapePath.WindingFill
-
-            PathSvg { path: root.shapePath() }
-        }
+    function sinkInto(next) {
+        if (root.goo.w <= 0) { root.requestClose(); return }   // nothing shown yet
+        gooAnim.stop()
+        root.sinkFrom   = Object.assign({}, root.goo)
+        root.sinkP      = 0
+        root.sinkTarget = next
+        sinkAnim.restart()
+        root.requestClose()
+    }
+    // The bead is gone (or the menu reopened): back to the plain, closed shape
+    function cancelSink() {
+        sinkAnim.stop()
+        root.gooP       = 0
+        root.sinkTarget = null
+        root.sinkFrom   = null
     }
 
     // ── BODY ──────────────────────────────────────────────────────────────────
@@ -258,7 +262,7 @@ Item {
         x:      root.bodyX
         y:      root.neckY
         width:  root.menuW
-        height: root.bodyH
+        height: root.shownH
         clip:   true
 
         HoverHandler {
@@ -269,11 +273,12 @@ Item {
 
         ColumnLayout {
             id: menuColumn
-            y:       root.isCompact && !root.merged ? root.fillet + 4 : 8
+            y:       8
             x:       8
             width:   parent.width - 16
             spacing: 4
-            opacity: root.open ? 1.0 : 0.0
+            // It shows once the drop has spread most of the way
+            opacity: root.open && root.gooP >= 0.55 ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
     }

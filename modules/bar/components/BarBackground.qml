@@ -7,7 +7,7 @@ import "../../../theme.js" as Theme
 // block, the right-side block and the title tab hang from the top edge and end
 // in the Dashboard drawer's inverted corners; their outer ends run into the
 // screen sides ("docked", "liquid") or into a frame around the screen ("frame").
-// Open dropdowns add their bodies to the same path, so overlaps paint once.
+// Open dropdowns hang from it as liquid, drawn over it by BarGoo.
 
 Shape {
     id: root
@@ -18,7 +18,6 @@ Shape {
     property real  titleR:   0
     property real  panelX:   0     // NotificationPanel under the right block: its left edge
     property real  panelH:   0     // and height; at panelX <= rightEnd it spans the block
-    property Item  menuLayer: null // its visible BarDropdownMenus join the shape
     property color color
 
     readonly property real barH:   Svc.BarStyle.barH
@@ -72,7 +71,7 @@ Shape {
 
     // "frame": the screen minus a hole; the hole's outline is listed clockwise
     // (easier to follow) and emitted reversed, so it cancels the outer rectangle
-    // under the winding fill while the dropdowns (clockwise) still add to it
+    // under the winding fill
     function frame() {
         const R = r, T = frameW, H = barH, c = R - T, e = leftEnd, f = rightEnd
         const pts = [[T, h - T - R]]
@@ -111,14 +110,6 @@ Shape {
         return d + " Z"
     }
 
-    function menus() {
-        if (!menuLayer) return ""
-        return Array.from(menuLayer.children)
-            .filter(m => m.isVisible && m.bodyPath !== undefined)
-            .map(m => m.bodyPath)
-            .join(" ")
-    }
-
     ShapePath {
         fillColor:   root.color
         strokeColor: "transparent"
@@ -126,7 +117,7 @@ Shape {
 
         PathSvg {
             path: !root.visible || root.w <= 0 ? ""
-                : (root.style === "frame" ? root.frame() : root.blocks()) + " " + root.menus()
+                : (root.style === "frame" ? root.frame() : root.blocks())
         }
     }
 }
