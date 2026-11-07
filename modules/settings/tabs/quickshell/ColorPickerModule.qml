@@ -14,7 +14,6 @@ ColumnLayout {
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property string cacheColorsFile: Quickshell.env("HOME") + "/.cache/quickshell/wppicker-colors.json"
-    readonly property string colorsTmpFile:   (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/wppicker-colors.json"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property var  previewColors:    []
@@ -23,7 +22,7 @@ ColumnLayout {
     property bool applying:         false
 
     function applyColor() {
-        if (previewColors.length !== 4) return
+        if (previewColors.length === 0) return
         colorPickerRoot.applying = true
         const wallpaper = Quickshell.env("HOME") + "/.config/hypr/current_wallpaper"
         const cmd = `matugen image '${wallpaper}' --mode dark --source-color-index ${colorPickerRoot.selectedColorIdx}`
@@ -43,38 +42,17 @@ ColumnLayout {
         path:         colorPickerRoot.cacheColorsFile
         preload:      false
         watchChanges: false
+        // Matugen finds 1–4 source colours, so take as many as the wallpaper has
         onTextChanged: {
             try {
                 const raw = JSON.parse(text().trim())
-                if (raw && Array.isArray(raw.sources) && raw.sources.length === 4) {
+                if (raw && Array.isArray(raw.sources)) {
                     colorPickerRoot.previewColors = raw.sources
                     colorPickerRoot.palettes      = raw.palettes || []
-                    return
-                } else if (Array.isArray(raw) && raw.length === 4) {
-                    colorPickerRoot.previewColors = raw
-                    colorPickerRoot.palettes      = []
-                    return
-                }
-            } catch (_) {}
-            tmpColorsFile.reload()
-        }
-    }
-
-    FileView {
-        id:           tmpColorsFile
-        path:         colorPickerRoot.colorsTmpFile
-        preload:      false
-        printErrors:  false   // the file only exists after the wallpaper picker ran
-        watchChanges: false
-        onTextChanged: {
-            try {
-                const raw = JSON.parse(text().trim())
-                if (raw && Array.isArray(raw.sources) && raw.sources.length === 4) {
-                    colorPickerRoot.previewColors = raw.sources
-                    colorPickerRoot.palettes      = raw.palettes || []
-                } else if (Array.isArray(raw) && raw.length === 4) {
-                    colorPickerRoot.previewColors = raw
-                    colorPickerRoot.palettes      = []
+                    // The applied index isn't stored: find it by the live accent
+                    const cur = colorPickerRoot.palettes.findIndex(p =>
+                        p && String(p.accent).toLowerCase() === Theme.accent.toLowerCase())
+                    colorPickerRoot.selectedColorIdx = Math.max(0, cur)
                 }
             } catch (_) {}
         }
@@ -93,7 +71,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: 24
 
-        // ── LEFT: 4 SOURCE SWATCHES VERTICAL ──────────────────────────────────
+        // ── LEFT: SOURCE SWATCHES VERTICAL ────────────────────────────────────
         ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
             spacing: 8
@@ -149,14 +127,14 @@ ColumnLayout {
             width: 1
             height: 206
             color: Qt.alpha(Theme.fgMain, 0.1)
-            visible: colorPickerRoot.palettes.length === 4
+            visible: colorPickerRoot.palettes.length > 0
         }
 
         // ── RIGHT: PALETTE TILES VERTICAL ─────────────────────────────────────
         Item {
             id: strip
             Layout.alignment: Qt.AlignVCenter
-            visible: colorPickerRoot.palettes.length === 4
+            visible: colorPickerRoot.palettes.length > 0
             width: 160
             height: 206
 
@@ -237,7 +215,7 @@ ColumnLayout {
     // ── APPLY BUTTON BOTTOM ───────────────────────────────────────────────────
     Rectangle {
         Layout.alignment: Qt.AlignHCenter
-        visible: colorPickerRoot.previewColors.length === 4
+        visible: colorPickerRoot.previewColors.length > 0
         width: 237 // 52 (left) + 24 (spacing) + 1 (divider) + 24 (spacing) + 160 (right)
         height: 40
         radius: Theme.radiusInner
