@@ -29,20 +29,22 @@ PanelWindow {
     // As tall as the screen, so the dropdowns are drawn in this same surface (one
     // blur pass with the bar, no popup windows). It stays this tall: resizing a
     // surface during an unfold stutters. The mask keeps it click-through except
-    // for the bar strip and an open menu.
+    // for the bar strip and an open menu (not a closing one: its rows are going).
     implicitHeight: win.screen ? win.screen.height : 1080
     color: "transparent"
     mask: Region {
         x: 0; y: 0; width: win.width; height: win.barH
-        Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.hitArea : null }
-        Region { item: menuLayer.activeMenu ? menuLayer.activeMenu.extraHitArea : null }
+        Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.hitArea : null }
+        Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.extraHitArea : null }
+        Region { item: menuLayer.otherMenu?.hitArea ?? null }
+        Region { item: menuLayer.otherMenu?.extraHitArea ?? null }
         Region { item: notifPanel }
     }
 
     WlrLayershell.layer:         WlrLayer.Top
     // Keys reach the bar only while a menu shows a text field (Wi-Fi password)
-    WlrLayershell.keyboardFocus: menuLayer.activeMenu?.wantsKeyboard ? WlrKeyboardFocus.Exclusive
-                                                                     : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: menuLayer.activeMenu?.wantsKeyboard || menuLayer.otherMenu?.wantsKeyboard
+                                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // "frame": FrameZones reserves every edge, the bar spans the whole screen
     exclusionMode:               Svc.BarStyle.frame ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.exclusiveZone: win.barH
@@ -101,6 +103,10 @@ PanelWindow {
         id: menuLayer
         anchors.fill: parent
         property Item activeMenu: null
+        // A menu still open beside it (one its password field keeps open while
+        // another opened) keeps its input and keyboard
+        readonly property Item otherMenu: Array.from(children)
+            .find(m => m !== activeMenu && m.open === true && m.hitArea !== undefined) ?? null
         readonly property bool merged: Svc.BarStyle.merged
         readonly property real edgeY:  win.barH
         readonly property real inset:  Svc.BarStyle.frame ? Svc.BarStyle.frameW : 0

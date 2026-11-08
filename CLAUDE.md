@@ -74,9 +74,10 @@ private/       private.json (git-ignored) + private.example.json
 - **Never edit `theme.js`.** Edit `matugen/quickshell-theme.js` and keep
   `~/.config/matugen/templates/quickshell-theme.js` in sync; new tokens go there.
 - Theme values are strings: use `Qt.alpha(Theme.accent, 0.2)`, not `.r/.g/.b`.
-- Every surface: `Colors.bg` fill, `Theme.border` outline, no drop shadow.
+- Every surface: `Colors.bg` fill, `Theme.border` outline, no drop shadow. Exception: the
+  bar, its pills and the liquid bar menus have no outline (by choice).
 - Tokens: `radiusOuter 24`, `radiusInner 16`, `padCard 12`, `gapCard 10`, `btnH 54`,
-  `sliderH 24`; no new magic numbers.
+  `itemH 40`, `sliderH 24`; no new magic numbers.
 - Fonts: `Theme.textFont` (Inter) for text, `Theme.iconFont` for Nerd glyphs (separate
   `Text`). Never hardcode a family.
 - Reuse `components/` first; a pattern used in 2+ modules gets extracted there.

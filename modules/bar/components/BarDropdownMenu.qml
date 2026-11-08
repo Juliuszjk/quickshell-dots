@@ -26,9 +26,12 @@ Item {
     property Item  extraHitArea: null   // more input area while shown (tray submenus)
     property bool  keepOpen:    false   // hovered elsewhere (a submenu): the close timer waits
     property real  dropX:       NaN     // where the drop leaves the pill (default: its centre)
-    property bool  sinks:       false   // another menu opening absorbs this body (tray)
+    property bool  sinks:       false   // another menu opening absorbs this body (tray, updates)
+    property bool  absorbs:     false   // opening, it absorbs whichever menu is shown (updates)
     property bool  alignRight:  false   // hangs in the top-right corner (updates panel)
+    property bool  centred:     true    // pills: centred under the pill, not left-aligned with it
     property int   closeDelay:  350     // grace time after the pointer leaves
+    property bool  closeOnLeave: true   // leaving it starts the close (updates: once its body was entered)
     property bool  resizing:    false   // the content animates its own height: follow it
 
     readonly property bool open: triggerItem !== null
@@ -36,6 +39,7 @@ Item {
 
     readonly property bool  isVisible: anchorItem !== null && (open || gooP > 0.001 || sinking)
     readonly property alias menuHover: menuHover
+    readonly property alias bodyHover: bodyHover
     readonly property alias hitArea:   hitArea
 
     signal requestClose()
@@ -47,21 +51,32 @@ Item {
     onIsVisibleChanged: {
         if (!root.overlay) return
         if (root.isVisible) {
-            const prev = root.overlay.activeMenu
-            if (prev && prev !== root && prev.isVisible && prev.anchorItem === root.anchorItem)
-                root.takeOver(prev)
-            else if (prev && prev !== root && prev.isVisible && prev.sinks && !prev.sinking)
-                prev.sinkInto(root)
-            root.overlay.activeMenu = root
+            root.claim()
             root.updateGeometry()
         } else {
             root._instant = false
             // Another menu may still be shown (opened while this one was), so
-            // hand it the input mask instead of dropping it
-            if (root.overlay.activeMenu === root)
-                root.overlay.activeMenu = Array.from(root.overlay.children)
-                    .find(m => m !== root && m.isVisible && m.hitArea !== undefined) ?? null
+            // hand it the input mask instead of dropping it, an open one first
+            if (root.overlay.activeMenu === root) {
+                const rest = Array.from(root.overlay.children)
+                    .filter(m => m !== root && m.isVisible && m.hitArea !== undefined)
+                root.overlay.activeMenu = rest.find(m => m.open) ?? rest[0] ?? null
+            }
         }
+    }
+
+    // Shown (or reopened while still draining): this menu takes the input mask,
+    // and the menu that had it makes way, even one its content keeps open
+    // (canClose: a password field, dropped with it), so two never overlap
+    function claim() {
+        const prev = root.overlay.activeMenu
+        if (prev && prev !== root && prev.isVisible && prev.anchorItem === root.anchorItem)
+            root.takeOver(prev)
+        else if (prev && prev !== root && prev.isVisible && (prev.sinks || root.absorbs) && !prev.sinking)
+            prev.sinkInto(root)
+        else if (prev && prev !== root && prev.open)
+            prev.requestClose()
+        root.overlay.activeMenu = root
     }
 
     // Two menus on one pill (Wi-Fi, Bluetooth) would overlap half-transparent
@@ -134,8 +149,19 @@ Item {
 
     // Body: under the pill, left-aligned with it, pushed left if it would leave the
     // screen. Merged, a body that reaches the margin snaps to the screen side
-    readonly property real clampedX: Math.max(edgeL + root.margin,
-                                              Math.min(alignRight ? edgeR : pill.x, edgeR - root.margin - fitW))
+    // With pills it hangs centred under its pill, fused on both sides. A side
+    // that would end near the pill's side (a pill at the screen edge) would dent
+    // the outline, so it moves in under the pill by `sideGap`
+    readonly property real sideGap: 24
+    readonly property real clampedX: {
+        const lo = edgeL + root.margin, hi = edgeR - root.margin - fitW
+        if (merged || !centred) return Math.max(lo, Math.min(alignRight ? edgeR : pill.x, hi))
+        const pr = pill.x + pill.width
+        let x = Math.max(lo, Math.min(pill.x + pill.width / 2 - fitW / 2, hi))
+        if (Math.abs(x + fitW - pr) < sideGap) x = pr - sideGap - fitW
+        if (Math.abs(x - pill.x) < sideGap)    x = pill.x + sideGap
+        return Math.max(lo, Math.min(x, hi))
+    }
     readonly property bool snapL: merged && clampedX <= edgeL + root.margin + 0.5
     readonly property bool snapR: merged && !snapL && clampedX + menuW >= edgeR - root.margin - 0.5
     // A body this close to the right block's inner edge has no bar above its
@@ -144,11 +170,17 @@ Item {
     readonly property bool snapB:  merged && !snapL && Math.abs(clampedX - blockL) < fillet + cornerR
     readonly property real bodyX: snapL ? edgeL : (snapR ? edgeR - menuW : (snapB ? blockL : clampedX))
     readonly property real neckY: merged ? overlay.edgeY : pill.y + pill.height
+    // With pills a body flush with its pill looks off: it hangs a little lower,
+    // and the smooth-min (it bridges ≈8 px at k = 16) still fuses the gap into
+    // a liquid waist
+    readonly property real dropGap: 6
+    // (a body flush with its pill's side hangs straight from it instead)
+    readonly property real bodyY: neckY + (!merged && centred ? dropGap : 0)
 
     readonly property real targetH: root.open ? menuColumn.implicitHeight + 16 : 0
 
     // Height of the body on screen: the liquid's, capped at the content
-    readonly property real shownH: Math.max(0, Math.min(goo.y + goo.h - neckY, fullH))
+    readonly property real shownH: Math.max(0, Math.min(goo.y + goo.h - bodyY, fullH))
 
     // ── GOO ───────────────────────────────────────────────────────────────────
     // The body is liquid (BarGoo), moving as in the approved mockup: a drop grows
@@ -175,19 +207,21 @@ Item {
         gooAnim.start()
     }
     onOpenChanged: {
+        // Reopened while still shown, so isVisible doesn't change: claim here
+        const reopened = root.open && (root.sinking || root.gooP > 0.001)
         if (root.sinking) {
             if (!root.open) return   // the sink runs the close
             // Back on its pill before the bead was absorbed: drip anew
             root.cancelSink()
-            if (root.overlay) root.overlay.activeMenu = root
         }
+        if (reopened && root.overlay && root.overlay.activeMenu !== root) root.claim()
         gooTo(open ? 1 : 0)
     }
     onMergedChanged: { _instant = true; fullH = targetH; gooTo(open ? 1 : 0); _instant = false }
 
     readonly property real dropR: 22   // the drop's full radius (mockup)
     readonly property real dropCx: isNaN(dropX) ? pill.x + pill.width / 2 : dropX
-    readonly property rect target: Qt.rect(bodyX, neckY, menuW, fullH)
+    readonly property rect target: Qt.rect(bodyX, bodyY, menuW, fullH)
 
     // The shape at the current progress (window coordinates), see GooShape
     readonly property var goo: sinking && bead ? Goo.lerp(sinkFrom, bead, sinkP)
@@ -224,7 +258,7 @@ Item {
         if (!n || !sinkFrom) return null
         const lo = n.bodyX + 40, hi = Math.max(lo, n.bodyX + n.menuW - 84)
         const x = Math.max(lo, Math.min(hi, sinkFrom.x + sinkFrom.w / 2 - 22))
-        return { x: x, y: n.neckY, w: 44, h: 44, r: 22, fill: 1 }
+        return { x: x, y: n.bodyY, w: 44, h: 44, r: 22, fill: 1 }
     }
 
     NumberAnimation {
@@ -236,14 +270,16 @@ Item {
         onFinished: root.cancelSink()
     }
 
+    // Closes first: an owner that keeps the menu open (the workspace preview,
+    // still hovered) keeps it as it is, and one with nothing shown yet just goes
     function sinkInto(next) {
-        if (root.goo.w <= 0) { root.requestClose(); return }   // nothing shown yet
+        root.requestClose()
+        if (root.open || root.goo.w <= 0) return
         gooAnim.stop()
         root.sinkFrom   = Object.assign({}, root.goo)
         root.sinkP      = 0
         root.sinkTarget = next
         sinkAnim.restart()
-        root.requestClose()
     }
     // The bead is gone (or the menu reopened): back to the plain, closed shape
     function cancelSink() {
@@ -257,29 +293,49 @@ Item {
     // Input area (the Bar adds it to its mask) and hover tracking. The content is
     // its child: rows and buttons with hover-enabled MouseAreas would otherwise
     // take the hover away from a sibling and close the menu under the pointer.
+    // A body hanging below its neck (`dropGap`) also takes the column between
+    // them, from the pill across, so the way back to the pill keeps it open.
+    readonly property real gapH: bodyY - neckY
     Item {
         id: hitArea
-        x:      root.bodyX
+        x:      root.gapH > 0 ? Math.min(root.pill.x, root.bodyX) : root.bodyX
         y:      root.neckY
-        width:  root.menuW
-        height: root.shownH
+        width:  root.bodyX + root.menuW - x
+        height: root.shownH > 0 ? root.gapH + root.shownH : 0
         clip:   true
 
         HoverHandler {
             id: menuHover
             enabled: root.open
-            onHoveredChanged: hovered ? root.cancelClose() : root.scheduleClose()
+            onHoveredChanged: hovered ? root.cancelClose() : (root.closeOnLeave && root.scheduleClose())
         }
 
-        ColumnLayout {
-            id: menuColumn
-            y:       8
-            x:       8
-            width:   parent.width - 16
-            spacing: 4
-            // It shows once the drop has spread most of the way
-            opacity: root.open && root.gooP >= 0.55 ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        // The body itself (`bodyHover`: the pointer has been in it, not just
+        // in the column above)
+        Item {
+            x:      root.bodyX - hitArea.x
+            y:      root.gapH
+            width:  root.menuW
+            height: root.fullH
+
+            HoverHandler {
+                id: bodyHover
+                enabled: root.open
+            }
+
+            ColumnLayout {
+                id: menuColumn
+                y:       8
+                x:       8
+                width:   parent.width - 16
+                spacing: 4
+                // Closing, the rows fade out but take no more clicks or hovers (one
+                // could open a submenu); input passes to whatever lies beneath
+                enabled: root.open
+                // It shows once the drop has spread most of the way
+                opacity: root.open && root.gooP >= 0.55 ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            }
         }
     }
 }

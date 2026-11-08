@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Hyprland
 import ".."
 import "../../../components/controls"
 import "../../../components/widgets"
@@ -16,6 +18,15 @@ Item {
 
     property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
     property bool menuOpen: false
+    // Leaving the pill closes the panel only once the pointer has been inside
+    // it: after a click the panel waits, however the pointer wanders off (a
+    // click outside the bar closes it). Reset where it opens, before the panel
+    // can see the pointer
+    property bool menuEntered: false
+    function toggleMenu() {
+        if (!root.menuOpen) root.menuEntered = false
+        root.menuOpen = !root.menuOpen
+    }
 
     readonly property bool running: Svc.Updates.running
     readonly property bool failed:  Svc.Updates.phase === "error"
@@ -28,10 +39,23 @@ Item {
 
     UpdatesMenu {
         id: menu
-        overlay:     root.overlay
-        anchorItem:  pillButton
-        triggerItem: root.menuOpen ? pillButton : null
+        overlay:      root.overlay
+        anchorItem:   pillButton
+        triggerItem:  root.menuOpen ? pillButton : null
+        closeOnLeave: root.menuEntered
         onRequestClose: root.menuOpen = false
+    }
+    Connections {
+        target: menu.bodyHover
+        function onHoveredChanged() { if (menu.bodyHover.hovered) root.menuEntered = true }
+    }
+    // A click anywhere off the bar closes the waiting panel, so its input area
+    // doesn't keep the windows under it from clicks. Not while the password
+    // field keeps it open
+    HyprlandFocusGrab {
+        active:  root.menuOpen && menu.canClose
+        windows: [root.QsWindow.window]
+        onCleared: root.menuOpen = false
     }
 
     // The ring turns while pacman downloads (nothing counts yet)
@@ -52,11 +76,10 @@ Item {
         // While the dropdown is shown it draws this background as part of its shape
         bgColor:     menu.isVisible ? "transparent" : Svc.BarStyle.pillBg
         borderWidth: 0; borderColor: "transparent"; hoverColor: Theme.hoverSpotlight
-        onClicked:   root.menuOpen = !root.menuOpen
-
-        HoverHandler {
-            onHoveredChanged: hovered ? menu.cancelClose() : (root.menuOpen && menu.scheduleClose())
-        }
+        onClicked:   root.toggleMenu()
+        // Its own hover: a HoverHandler in the content sits under ButtonBase's
+        // MouseArea, which takes the hover, so it never saw the pointer leave
+        onIsHoveredChanged: isHovered ? menu.cancelClose() : (root.menuOpen && root.menuEntered && menu.scheduleClose())
 
         Row {
             id: row

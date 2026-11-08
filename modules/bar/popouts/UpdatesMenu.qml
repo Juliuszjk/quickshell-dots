@@ -21,13 +21,23 @@ BarDropdownMenu {
     id: root
 
     minMenuW:   360
-    alignRight: true
-    // The panel sits off to the right of the pill: time to get there
-    closeDelay: 700
+    // Merged, it hangs in the top-right corner; with pills under its own pill
+    alignRight: merged
+    // It hangs over the other menus' places: one opening absorbs it, and
+    // opening, it absorbs the one shown (the update itself runs on in Svc.Updates)
+    sinks:      true
+    absorbs:    true
+    // In the corner the panel sits off to the right of the pill: time to get there
+    closeDelay: alignRight ? 700 : 350
     resizing:   repoAnim.running || errAnim.running
     // The password field keeps the panel open and takes the keyboard
     canClose:      !root.asking
     wantsKeyboard: root.asking
+
+    // The panel's spacing between its rows (tighter than gapCard), and where a
+    // card's text starts: past its glyph column (16 px glyphs) and that spacing
+    readonly property real gap:       8
+    readonly property real cardTextX: Theme.padCard + 16 + gap
 
     property bool expanded: false
     Connections {
@@ -188,8 +198,8 @@ BarDropdownMenu {
         signal clicked()
 
         Layout.fillWidth: true
-        implicitHeight:   40
-        radius:           10
+        implicitHeight:   Theme.itemH
+        radius:           Theme.radiusInner
         color: current || (expandable && srcMouse.containsMouse) ? Theme.bgItemHover : Qt.alpha(Theme.bgItem, 0.55)
         Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -213,9 +223,10 @@ BarDropdownMenu {
         }
 
         Rectangle {
-            x: 6; y: 6
+            id: tile
+            x: (src.height - height) / 2; y: x
             width: 28; height: 28
-            radius: 8
+            radius: src.radius - x
             color:  Theme.bgItem
             Text {
                 anchors.centerIn: parent
@@ -226,7 +237,7 @@ BarDropdownMenu {
             }
         }
         Column {
-            x: 44
+            x: tile.x + tile.width + Theme.gapCard
             anchors.verticalCenter: parent.verticalCenter
             Text {
                 text:           src.name
@@ -412,8 +423,8 @@ BarDropdownMenu {
         property bool   active: true
         signal clicked()
 
-        implicitHeight: 42
-        implicitWidth:  44
+        implicitHeight: Theme.itemH
+        implicitWidth:  Theme.itemH
         radius:         height / 2
         color:          filled ? Theme.accent : (btnMouse.containsMouse && active ? Theme.bgItemHover : Theme.bgItem)
         opacity:        active ? 1 : 0.5
@@ -530,20 +541,22 @@ BarDropdownMenu {
         Rectangle {
             visible: root.restartList.length > 0
             Layout.fillWidth: true
-            implicitHeight:   56
-            radius:           12
+            implicitHeight:   restartText.implicitHeight + 2 * Theme.padCard
+            radius:           Theme.radiusInner
             color:            Qt.alpha(Theme.accentRed, 0.10)
 
             Text {
-                x: 10; y: 11
+                x: Theme.padCard
+                anchors.verticalCenter: parent.verticalCenter
                 text:           "󰜉"
                 color:          Theme.accentRed
                 font.family:    Theme.iconFont
                 font.pixelSize: 15
             }
             Column {
-                x: 34
-                width: parent.width - 44
+                id: restartText
+                x: root.cardTextX
+                width: parent.width - x - Theme.padCard
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 1
                 Text {
@@ -634,27 +647,28 @@ BarDropdownMenu {
         // into Open in terminal + close
         Item {
             id: footer
-            readonly property real errGrow: 54
+            readonly property real errGrow: errCard.height + root.gap
             readonly property real fieldW:  width
-            readonly property real btnW:    width - 52
+            readonly property real btnW:    width - Theme.itemH - root.gap
             readonly property real ek:      root.ss(0.5, 1, root.morph) * (1 - root.fill)
 
             Layout.fillWidth:       true
             Layout.topMargin:       2
-            Layout.preferredHeight: 42 + errGrow * root.errK
+            Layout.preferredHeight: Theme.itemH + errGrow * root.errK
 
             // Error card
             Rectangle {
+                id: errCard
                 visible: root.errK > 0.01
                 width:   parent.width
-                height:  46
+                height:  errText.implicitHeight + 2 * Theme.padCard
                 y:       -8 * (1 - root.errK)
-                radius:  12
+                radius:  Theme.radiusInner
                 opacity: root.errK
                 color:   Qt.alpha(Theme.accentRed, 0.10)
 
                 Text {
-                    x: 12
+                    x: Theme.padCard
                     anchors.verticalCenter: parent.verticalCenter
                     text:           "󰀨"
                     color:          Theme.accentRed
@@ -662,8 +676,9 @@ BarDropdownMenu {
                     font.pixelSize: 16
                 }
                 Column {
-                    x: 36
-                    width: parent.width - 46
+                    id: errText
+                    x: root.cardTextX
+                    width: parent.width - x - Theme.padCard
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 1
                     Text {
@@ -699,7 +714,7 @@ BarDropdownMenu {
                 y:       footer.errGrow
                 width:   parent.width
                 opacity: root.errK
-                spacing: 8
+                spacing: root.gap
                 FooterButton {
                     Layout.fillWidth: true
                     filled:  true
@@ -718,7 +733,7 @@ BarDropdownMenu {
                 id: mainFooter
                 y:       footer.errGrow * root.errK
                 width:   parent.width
-                height:  42
+                height:  Theme.itemH
                 opacity: 1 - root.errK
                 visible: opacity > 0.01
                 enabled: root.errK < 0.5
@@ -736,14 +751,14 @@ BarDropdownMenu {
                     id: shaker
                     x:      root.shakeX
                     width:  parent.width
-                    height: 42
+                    height: Theme.itemH
 
                     // The track: accent button, then the field's outlined pill
                     Rectangle {
                         id: track
                         width:  footer.btnW + (footer.fieldW - footer.btnW) * root.morph
-                        height: 42
-                        radius: 21
+                        height: Theme.itemH
+                        radius: height / 2
                         color:  Qt.tint(Theme.accent, Qt.alpha(Theme.bgItem, root.morph))
                         border.width: 1.5 * root.ss(0.5, 1, root.morph) * (1 - root.fill)
                         border.color: root.wrong ? Theme.accentRed : Theme.accent
@@ -862,11 +877,11 @@ BarDropdownMenu {
 
                     // Round Enter key
                     Rectangle {
-                        x:       footer.fieldW - 37
+                        x:       footer.fieldW - width - (track.height - height) / 2
                         anchors.verticalCenter: track.verticalCenter
-                        width:   32
-                        height:  32
-                        radius:  16
+                        width:   track.height - 8
+                        height:  width
+                        radius:  height / 2
                         scale:   Math.max(0.001, footer.ek)
                         opacity: footer.ek
                         visible: footer.ek > 0.01

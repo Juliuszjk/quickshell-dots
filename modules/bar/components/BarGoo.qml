@@ -35,12 +35,15 @@ Item {
     readonly property rect none:  Qt.rect(0, 0, 0, 0)
 
     // ── BODIES ────────────────────────────────────────────────────────────────
-    // At most four at once (a menu with two levels of submenus and one closing
-    // menu, or one closing, one opening, one morphing). With pills a shown
-    // dropdown counts before its body has grown, as its pill is drawn here
+    // Up to `slots` at once (the shader's uniforms): a menu with several levels
+    // of submenus plus closing and opening menus fits. Past that the open ones
+    // go first, as a closing body's content has already faded out. With pills a
+    // shown dropdown counts before its body has grown, as its pill is drawn here
+    readonly property int slots: 8
     readonly property var menus: !menuHost ? [] : Array.from(menuHost.children)
         .filter(m => m.isVisible && m.goo !== undefined && (m.goo.w > 0 || (!merged && m.fromBar !== false)))
-        .slice(0, 4)
+        .sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0))
+        .slice(0, slots)
 
     // Pills style: the shown dropdowns' pills (stadiums), part of the shape
     function pillOf(m) { return !merged && m.fromBar !== false && m.pill.width > 0 ? m.pill : none }
@@ -162,20 +165,39 @@ Item {
             property rect     menu1:     at(b, 1, "rect", none)
             property rect     menu2:     at(b, 2, "rect", none)
             property rect     menu3:     at(b, 3, "rect", none)
+            property rect     menu4:     at(b, 4, "rect", none)
+            property rect     menu5:     at(b, 5, "rect", none)
+            property rect     menu6:     at(b, 6, "rect", none)
+            property rect     menu7:     at(b, 7, "rect", none)
             property vector4d radii0:    at(b, 0, "radii", zero)
             property vector4d radii1:    at(b, 1, "radii", zero)
             property vector4d radii2:    at(b, 2, "radii", zero)
             property vector4d radii3:    at(b, 3, "radii", zero)
+            property vector4d radii4:    at(b, 4, "radii", zero)
+            property vector4d radii5:    at(b, 5, "radii", zero)
+            property vector4d radii6:    at(b, 6, "radii", zero)
+            property vector4d radii7:    at(b, 7, "radii", zero)
             property rect     own0:      at(b, 0, "own", none)
             property rect     own1:      at(b, 1, "own", none)
             property rect     own2:      at(b, 2, "own", none)
             property rect     own3:      at(b, 3, "own", none)
-            property vector4d skip:      Qt.vector4d(at(b, 0, "skip", -1), at(b, 1, "skip", -1),
+            property rect     own4:      at(b, 4, "own", none)
+            property rect     own5:      at(b, 5, "own", none)
+            property rect     own6:      at(b, 6, "own", none)
+            property rect     own7:      at(b, 7, "own", none)
+            property vector4d skip0:     Qt.vector4d(at(b, 0, "skip", -1), at(b, 1, "skip", -1),
                                                      at(b, 2, "skip", -1), at(b, 3, "skip", -1))
+            property vector4d skip1:     Qt.vector4d(at(b, 4, "skip", -1), at(b, 5, "skip", -1),
+                                                     at(b, 6, "skip", -1), at(b, 7, "skip", -1))
             property rect     pill0:     at(root.pills, 0, "", none)
             property rect     pill1:     at(root.pills, 1, "", none)
             property rect     pill2:     at(root.pills, 2, "", none)
             property rect     pill3:     at(root.pills, 3, "", none)
+            property rect     pill4:     at(root.pills, 4, "", none)
+            property rect     pill5:     at(root.pills, 5, "", none)
+            property rect     pill6:     at(root.pills, 6, "", none)
+            property rect     pill7:     at(root.pills, 7, "", none)
+            property int      count:     b.length
             property var      bar:       barSource
 
             // The bar's own pixels under this item: what the bodies are added to

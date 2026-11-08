@@ -22,6 +22,7 @@ import "../../../utils"
 
 BarDropdownMenu {
     id: root
+    centred: false
 
     property int wsId: 0   // workspace to show; 0 while closing keeps the last one
 

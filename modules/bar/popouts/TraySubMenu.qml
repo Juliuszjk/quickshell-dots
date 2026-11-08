@@ -27,10 +27,13 @@ Item {
     readonly property bool open:      isOpen && anchorItem !== null && menuHandle !== null
     readonly property bool isVisible: open || gooP > 0.001
 
-    // The chain from here down: hovered, and the input area it needs
+    // The chain from here down: hovered, and the input area it needs. An open
+    // body takes its whole rect at once, so the pointer following it while it
+    // spreads stays inside (and the mask holds still); a closing one takes
+    // none, as its rows are going
     readonly property bool chainHovered: subHover.hovered || (child !== null && child.chainHovered)
     readonly property rect chainRect: {
-        const a = isVisible ? target : Qt.rect(0, 0, 0, 0)
+        const a = open ? target : Qt.rect(0, 0, 0, 0)
         const b = child !== null && child.isVisible ? child.chainRect : Qt.rect(0, 0, 0, 0)
         if (b.width <= 0) return a
         if (a.width <= 0) return b
@@ -158,6 +161,7 @@ Item {
             y:       8
             width:   parent.width - 16
             spacing: 4
+            enabled: root.open   // closing: no more clicks while it fades out
             opacity: root.open && root.gooP >= 0.55 ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
