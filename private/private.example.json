@@ -5,5 +5,6 @@
     "weatherFallbackLat": 0,
     "weatherFallbackLon": 0,
     "weatherFallbackCity": "Unknown",
-    "spotifyClientId": "your-spotify-app-client-id"
+    "spotifyClientId": "your-spotify-app-client-id",
+    "reactionsUrl": "http://your-sticker-server:port"
 }

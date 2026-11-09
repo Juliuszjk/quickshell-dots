@@ -1,0 +1,27 @@
+#!/bin/bash
+# gif-copy — download a reaction GIF and put it on the clipboard as a file, so it
+# pastes as an animated attachment (Messenger, Discord, browsers). Used by
+# Spotlight's /gif mode. Only the last GIF is kept. The optional second URL is
+# POSTed afterwards to log the pick.
+# Usage: gif-copy <gif-url> [<used-url>]
+GIF_URL="$1"
+USED_URL="$2"
+[ -z "$GIF_URL" ] && { echo "usage: gif-copy <gif-url> [<used-url>]" >&2; exit 2; }
+
+DIR="${XDG_RUNTIME_DIR:-/tmp}/reactions"
+OUT="$DIR/last.gif"
+mkdir -p "$DIR"
+
+# Download next to the target and rename, so a half-written file is never pasted
+if ! curl -fsS -m 20 -o "$OUT.part" "$GIF_URL"; then
+    rm -f "$OUT.part"
+    notify-send -a Spotlight -u critical "Couldn't copy GIF" "Download from the sticker server failed"
+    exit 1
+fi
+mv -f "$OUT.part" "$OUT"
+
+printf 'file://%s\n' "$OUT" | wl-copy --type text/uri-list
+notify-send -a Spotlight -t 1500 "GIF copied" ""
+
+[ -n "$USED_URL" ] && curl -fsS -m 5 -X POST -o /dev/null "$USED_URL"
+exit 0

@@ -116,10 +116,10 @@ Item {
         root.activePrefix = ""
         search.prepare(mode === "clipboard")
 
-        if (mode === "clipboard") {
+        if (mode === "clipboard" || mode === "gif") {
             inputField.text = ""
             Qt.callLater(() => {
-                inputField.text = commands.cmdClip + "/"
+                inputField.text = (mode === "gif" ? commands.cmdGif : commands.cmdClip) + "/"
                 inputField.input.forceActiveFocus()
             })
         } else {
@@ -171,6 +171,7 @@ Item {
                 modeIcon:    commands.iconFor(root.activeMode)
                 modeActive:  root.activeMode !== ""
                 tabCaptures: root.isTransMode
+                keyHandler:  search.isGifMode ? gifView.handleKey : null
 
                 onMoveRequested: (step) => root.moveSelection(step)
                 onAccepted:      root.launchSelected()
@@ -220,9 +221,20 @@ Item {
                 Layout.fillWidth: true
             }
 
+            GifView {
+                id:      gifView
+                visible: search.isGifMode
+                engine:  search.gif
+                hoverSelect: root.isMouseActive && !root.blockMouse
+                Layout.fillWidth: true
+
+                onPicked: (s) => actions.pickGif(search.gif.fileUrl(s.gif_url), search.gif.usedUrl(s.id))
+                onEditingFinished: inputField.input.forceActiveFocus()
+            }
+
             ListView {
                 id:      resultsList
-                visible: !search.isWeatherMode
+                visible: !search.isWeatherMode && !search.isGifMode
                 Layout.fillWidth:       true
                 Layout.preferredHeight: Math.min(contentHeight, 500)
                 model:          search.model

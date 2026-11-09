@@ -75,6 +75,12 @@ ShellRoot {
     }
 
     GlobalShortcut {
+        name: "spotlightGif"
+        description: "Open Spotlight in sticker (GIF) mode"
+        onPressed: spotlight._show("gif")
+    }
+
+    GlobalShortcut {
         name: "calendarToggle"
         description: "Toggle calendar menu"
         onPressed: calendarMenu.toggle()

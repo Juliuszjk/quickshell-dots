@@ -19,6 +19,7 @@ Item {
     // ── STATE ─────────────────────────────────────────────────────────────────
     property string lastQuery:         ""
     property bool   isWeatherMode:     false
+    property bool   isGifMode:         false
     property bool   isSkinToneMode:    false
     property string activeEmojiAction: ""
 
@@ -31,6 +32,7 @@ Item {
     property alias apps:    appEngine
     property alias emoji:   emojiEngine
     property alias windows: windowEngine
+    property alias gif:     gifEngine
 
     ListModel { id: resultsModel }
 
@@ -93,6 +95,7 @@ Item {
         }
     }
 
+    GifEngine   { id: gifEngine }
     PowerEngine { id: powerEngine }
     ToolEngine  { id: toolEngine }
     SshEngine   { id: sshEngine }
@@ -109,6 +112,7 @@ Item {
     function reset() {
         root.isSkinToneMode             = false
         root.isWeatherMode              = false
+        root.isGifMode                  = false
         root.transTargetManuallyChanged = false
         root.lastTransMode              = ""
     }
@@ -193,6 +197,15 @@ Item {
 
         if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Svc.Weather.refresh(); return }
         root.isWeatherMode = false
+
+        // The sticker grid replaces the list; stale rows would still take the selection
+        if (mode === cmd.cmdGif) {
+            if (!root.isGifMode) { gifEngine.reset(); resultsModel.clear() }
+            root.isGifMode = true
+            gifEngine.request(q)
+            return
+        }
+        root.isGifMode = false
 
         if (mode === "") {
             if (q.length > 0) {

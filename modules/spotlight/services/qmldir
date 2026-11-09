@@ -3,6 +3,7 @@ AppEngine 1.0 AppEngine.qml
 CalcEngine 1.0 CalcEngine.qml
 ClipboardEngine 1.0 ClipboardEngine.qml
 EmojiEngine 1.0 EmojiEngine.qml
+GifEngine 1.0 GifEngine.qml
 PowerEngine 1.0 PowerEngine.qml
 ToolEngine 1.0 ToolEngine.qml
 ProcessEngine 1.0 ProcessEngine.qml

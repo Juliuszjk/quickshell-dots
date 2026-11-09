@@ -12,6 +12,7 @@ Rectangle {
     property string modeIcon:    ""
     property bool   modeActive:  false
     property bool   tabCaptures: false   // Tab swaps languages instead of moving focus
+    property var    keyHandler:  null    // optional (event) => bool, sees every key first (the /gif grid)
     property alias  text:        input.text
     property alias  input:       input
 
@@ -49,6 +50,7 @@ Rectangle {
             clip:              true
 
             Keys.onPressed: (e) => {
+                if (root.keyHandler && root.keyHandler(e)) { e.accepted = true; return }
                 switch (e.key) {
                 case Qt.Key_Tab:
                     if (root.tabCaptures) { root.tabPressed(); e.accepted = true }

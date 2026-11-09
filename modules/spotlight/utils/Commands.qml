@@ -18,11 +18,12 @@ Item {
     readonly property string cmdHelp:    "h"
     readonly property string cmdEmoji:   "e"
     readonly property string cmdWeather: "weather"
+    readonly property string cmdGif:     "gif"
 
     readonly property var allCmds: [
         cmdApp, cmdClip, cmdWin, cmdKill, cmdSsh,
         cmdTrans, cmdDef, cmdWeb, cmdPower, cmdTools, cmdHelp,
-        cmdEmoji, cmdWeather
+        cmdEmoji, cmdWeather, cmdGif
     ]
 
     // One glyph per mode: the search field shows it, the help list reuses it
@@ -40,7 +41,8 @@ Item {
         [cmdTools]:   "󰦬",
         [cmdHelp]:    "󰋖",
         [cmdEmoji]:   "󰱨",
-        [cmdWeather]: "󰖐"
+        [cmdWeather]: "󰖐",
+        [cmdGif]:     "󰵸"
     })
 
     function iconFor(mode) { return root.modeIcons[mode] ?? "" }
@@ -68,7 +70,8 @@ Item {
         { name: "Processes",    iconText: modeIcons[cmdKill],       action: "/" + cmdKill    + " ", desc: "Search and kill process (/"    + cmdKill    + " discord)"   },
         { name: "Web Search",   iconText: modeIcons[cmdWeb],        action: "?",                   desc: "Quick web search (? linux)"                                 },
         { name: "SSH",          iconText: modeIcons[cmdSsh],        action: "/" + cmdSsh     + " ", desc: "SSH connect (/"               + cmdSsh     + " server)"    },
-        { name: "Weather",      iconText: modeIcons[cmdWeather],    action: "/" + cmdWeather,       desc: "Full forecast (/"             + cmdWeather + ")"           }
+        { name: "Weather",      iconText: modeIcons[cmdWeather],    action: "/" + cmdWeather,       desc: "Full forecast (/"             + cmdWeather + ")"           },
+        { name: "Stickers",     iconText: modeIcons[cmdGif],        action: "/" + cmdGif     + " ", desc: "Reaction GIFs, copied as a file (/" + cmdGif + " cat)"   }
     ]
 
     readonly property var skinTones: [
@@ -84,6 +87,9 @@ Item {
     readonly property var skinToneWhitelist: ["hand", "thumb", "finger", "fist", "wave", "clap", "pray", "muscle", "peace", "vulcan", "shaka", "nail polish"]
 
     // ── PREFIX PARSING ────────────────────────────────────────────────────────
+    // A command that a longer one starts with ("g" → "gif"); "/w" stays instant for windows
+    function isAmbiguous(c) { return c !== cmdWin && allCmds.some(o => o !== c && o.startsWith(c)) }
+
     // { mode, prefix, payload } when `t` starts with a command prefix, else null
     function parsePrefix(t) {
         if (t === "=")          return { mode: "calc", prefix: "=",  payload: "" }
@@ -94,9 +100,17 @@ Item {
             const slash  = "/" + c
             const slashS = "/" + c + " "
             const back   = c + "/"
-            if (t === slash)          return { mode: c, prefix: slash,  payload: "" }
-            if (t.startsWith(slashS)) return { mode: c, prefix: slashS, payload: t.substring(slashS.length) }
-            if (t.startsWith(back))   return { mode: c, prefix: back,   payload: t.substring(back.length) }
+            if (t === slash && !isAmbiguous(c)) return { mode: c, prefix: slash,  payload: "" }
+            if (t.startsWith(slashS))            return { mode: c, prefix: slashS, payload: t.substring(slashS.length) }
+            if (t.startsWith(back))              return { mode: c, prefix: back,   payload: t.substring(back.length) }
+        }
+        // "/g" waits while "/gif" can still be typed, then takes the extra letters
+        // as its query ("/gx" → "g", "x")
+        for (const c of allCmds) {
+            const slash = "/" + c
+            if (!isAmbiguous(c) || !t.startsWith(slash) || t === slash) continue
+            if (allCmds.some(o => o.startsWith(t.substring(1)))) return null
+            return { mode: c, prefix: slash, payload: t.substring(slash.length) }
         }
         return null
     }

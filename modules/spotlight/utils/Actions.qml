@@ -24,6 +24,12 @@ Item {
         execAndNotify(["wl-copy", "--", text], notifyTitle, notifyBody)
     }
 
+    // Spotlight hides first, so the paste target has focus back while the GIF downloads
+    function pickGif(gifUrl, usedUrl) {
+        spotlight._hide()
+        Quickshell.execDetached([Quickshell.shellDir + "/scripts/gif-copy", gifUrl, usedUrl])
+    }
+
     function run(item) {
         switch (item.type) {
         case "calc":
