@@ -164,6 +164,10 @@ WlSessionLockSurface {
                 onAccepted: root.lockRoot.submit(text)
                 onTextChanged: if (text !== "") root.lockRoot.error = ""
                 Keys.onEscapePressed: { text = ""; root.lockRoot.pendingPower = "" }
+                // Nothing else on the lock screen takes keys: whatever took the focus
+                // (a click anywhere, the PAM check, waking from suspend), take it back
+                onActiveFocusChanged: if (!activeFocus) Qt.callLater(forceActiveFocus)
+                onEnabledChanged:     if (enabled) forceActiveFocus()
             }
             Text {
                 anchors { left: parent.left; leftMargin: 26; verticalCenter: parent.verticalCenter }
