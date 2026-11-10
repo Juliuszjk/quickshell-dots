@@ -655,7 +655,7 @@ Item {
                     }
 
                     Text {
-                        text:                "Your tags"
+                        text:                "Tags"
                         font.family:         Theme.textFont
                         font.pixelSize:      11
                         font.weight:         Font.DemiBold
@@ -692,27 +692,6 @@ Item {
                                 cursorShape:  Qt.PointingHandCursor
                                 onClicked:    root.startEditing()
                             }
-                        }
-                    }
-
-                    // Guessed by the server from the image; shown for reference, not editable
-                    Text {
-                        visible:             (root.current?.auto_tags ?? []).length > 0
-                        text:                "Auto tags"
-                        font.family:         Theme.textFont
-                        font.pixelSize:      11
-                        font.weight:         Font.DemiBold
-                        font.capitalization: Font.AllUppercase
-                        font.letterSpacing:  1
-                        color:               Theme.fgMuted
-                    }
-
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Repeater {
-                            model: root.current?.auto_tags ?? []
-                            delegate: Chip { required property string modelData; ghost: true; text: modelData }
                         }
                     }
 
@@ -788,10 +767,8 @@ Item {
                         const s = root.current
                         if (!s) return ""
                         const muted = Theme.fgMuted
-                        const auto = (s.auto_tags ?? []).filter(t => !s.tags.includes(t))
-                        const tags = s.tags.map(t => "#" + root.escapeHtml(t))
-                            .concat(auto.map(t => "<font color='" + muted + "'>#" + root.escapeHtml(t) + "</font>"))
-                            .join("&nbsp;&nbsp;") || "<font color='" + muted + "'>no tags</font>"
+                        const tags = s.tags.map(t => "#" + root.escapeHtml(t)).join("&nbsp;&nbsp;")
+                                     || "<font color='" + muted + "'>no tags</font>"
                         return tags + " <font color='" + muted + "'>· used " + s.uses + "×</font>"
                     }
                     font.family:    Theme.textFont
