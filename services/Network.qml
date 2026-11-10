@@ -96,6 +96,26 @@ Singleton {
         else if (!root.hasEthernet && !root.wifiEnabled) root.enableWifi(true)
     }
 
+    // At startup the rule above has no change to react to: shutting down on Ethernet
+    // (Wi-Fi off, saved by NetworkManager) and booting without the cable left Wi-Fi off.
+    // Give the cable time to come up, then apply the unplugged half of the rule once.
+    // Only right after boot: a shell restart must not undo Wi-Fi the user turned off.
+    Timer {
+        running:  true
+        interval: 10000
+        onTriggered: bootCheck.running = true
+    }
+
+    Process {
+        id: bootCheck
+        command: ["sh", "-c", "[ $(cut -d. -f1 /proc/uptime) -lt 180 ]"]
+        onExited: code => {
+            if (code !== 0) return
+            if (root.hotspotActive || root.hotspotBusy || root.hasEthernet || root.ethernetConnecting) return
+            if (!root.wifiEnabled) root.enableWifi(true)
+        }
+    }
+
     // ── SAVED PROFILES (nmcli) ────────────────────────────────────────────────
     // Profiles are looked up by SSID, since a profile's name can differ from it.
     // Answers once both the exit code and the full stdout are in
