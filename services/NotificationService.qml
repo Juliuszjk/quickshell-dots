@@ -77,6 +77,11 @@ Singleton {
     }
 
     function handleIncoming(notif) {
+        // blueman's AutoConnect plugin announces every reconnect and has no setting
+        // to stop it; left untracked, the notification is dropped
+        if ((notif.appName || "").toLowerCase().includes("blueman")
+                && (notif.body || "").startsWith("Automatically connected to")) return
+
         const urgency = notif.urgency ?? 1
         const rawApp  = notif.appName || root.systemConfig.defaultName
         let appName   = rawApp
