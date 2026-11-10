@@ -24,6 +24,7 @@ Item {
 
     signal picked(var sticker)
     signal editingFinished()
+    signal navigated()                          // arrow keys moved the selection (and maybe scrolled)
 
     readonly property var current: root.engine.sticker(root.engine.flat[root.selected] ?? null)
 
@@ -144,16 +145,16 @@ Item {
             case Qt.Key_F: root.toggleFavorite();                              return true
             case Qt.Key_Delete: if (!root.editing) root.removeCurrent();       return true
             case Qt.Key_E: root.editing ? root.stopEditing() : root.startEditing(); return true
-            case Qt.Key_I: root.panelOpen = !root.panelOpen
+            case Qt.Key_I: root.navigated(); root.panelOpen = !root.panelOpen
                            Qt.callLater(() => root.ensureVisible(root.selected)); return true
             }
             return false
         }
         switch (e.key) {
-        case Qt.Key_Left:  root.select(root.selected - 1); return true
-        case Qt.Key_Right: root.select(root.selected + 1); return true
-        case Qt.Key_Down:  root.moveVertical(1);          return true
-        case Qt.Key_Up:    root.moveVertical(-1);         return true
+        case Qt.Key_Left:  root.navigated(); root.select(root.selected - 1); return true
+        case Qt.Key_Right: root.navigated(); root.select(root.selected + 1); return true
+        case Qt.Key_Down:  root.navigated(); root.moveVertical(1);          return true
+        case Qt.Key_Up:    root.navigated(); root.moveVertical(-1);         return true
         }
         if (enter) { root.pick(); return true }
         return false
@@ -554,7 +555,7 @@ Item {
                                         required property int index
                                         readonly property int flatIndex: section.modelData.offset + index
                                         sticker:    root.engine.sticker(modelData)
-                                        thumb:      root.engine.fileUrl(sticker.thumb_url)
+                                        thumb:      root.engine.thumbUrl(sticker)
                                         size:       root.tileSize
                                         isSelected: flatIndex === root.selected
                                         animate:    isSelected && !root.panelOpen
@@ -610,7 +611,7 @@ Item {
                             width:  parent.width * 0.92
                             height: width
                             fillMode: Image.PreserveAspectFit
-                            source:   root.panelOpen && root.current ? root.engine.fileUrl(root.current.thumb_url) : ""
+                            source:   root.panelOpen ? root.engine.thumbUrl(root.current) : ""
                             playing:  true
                             asynchronous: true
                             // A still image stops playback for good, so restart it for each new sticker

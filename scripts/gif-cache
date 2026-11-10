@@ -1,0 +1,38 @@
+#!/bin/bash
+# gif-cache — keep Spotlight's /gif thumbnails on disk, so the grid doesn't download
+# them again on every opening. Fetches the missing <id>.webp files from the sticker
+# server (ids are content hashes, so a cached file never goes stale) and prints each
+# id once its file is ready; files already there are touched, as they were just shown.
+# With no arguments it drops files not shown for 60 days, then lists the cache.
+# GifEngine runs it on every result set and deletes a removed sticker's file itself.
+# Usage: gif-cache [<base-url> <id>…]
+DIR="${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/reactions"
+mkdir -p "$DIR"
+
+if [ $# -eq 0 ]; then
+    find "$DIR" -maxdepth 1 -name '*.webp' \( -mtime +60 -o -empty \) -delete
+    find "$DIR" -maxdepth 1 -name '*.webp' -printf '%f\n' | sed 's/\.webp$//'
+    exit 0
+fi
+
+BASE="$1"
+shift
+shown=() missing=()
+for id in "$@"; do
+    [[ "$id" =~ ^[A-Za-z0-9_-]+$ ]] || continue
+    if [ -s "$DIR/$id.webp" ]; then shown+=("$DIR/$id.webp"); else missing+=("$id"); fi
+done
+[ ${#shown[@]} -gt 0 ] && touch "${shown[@]}"
+
+# Download next to the target and rename, so a half-written file is never shown
+fetch() {
+    local out="$DIR/$1.webp"
+    curl -fsS -m 20 -o "$out.part.$$" "$BASE/files/$1.webp" && [ -s "$out.part.$$" ] \
+        && mv -f "$out.part.$$" "$out" && echo "$1"
+    rm -f "$out.part.$$"
+}
+export -f fetch
+export BASE DIR
+
+[ ${#missing[@]} -gt 0 ] && printf '%s\n' "${missing[@]}" | xargs -P 8 -I{} bash -c 'fetch "$1"' _ {}
+exit 0

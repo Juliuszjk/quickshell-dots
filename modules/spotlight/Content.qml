@@ -230,6 +230,8 @@ Item {
 
                 onPicked: (s) => actions.pickGif(search.gif.fileUrl(s.gif_url), search.gif.usedUrl(s.id))
                 onEditingFinished: inputField.input.forceActiveFocus()
+                // A tile scrolled under a resting pointer would take the selection back
+                onNavigated: { root.blockMouse = true; mouseBlockTimer.restart() }
             }
 
             ListView {

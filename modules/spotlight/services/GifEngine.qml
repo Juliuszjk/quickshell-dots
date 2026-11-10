@@ -1,10 +1,14 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import "../../../services" as Svc
 
 // GifEngine — the reaction sticker library on Mercury (reactions service, contract in
 // the reactions project's API.md). Empty query: Favourites / Frequent / Recently added;
 // typed query: CLIP search after a 250 ms debounce, with `loading` set meanwhile so the
 // view shows skeleton tiles. Favourite and tag edits patch the shown stickers in place.
+// Thumbnails are kept on disk by scripts/gif-cache; a sticker shows the server's copy
+// until a later result set, so tiles on screen don't reload when their file lands.
 
 Item {
     id: root
@@ -28,6 +32,10 @@ Item {
 
     property int  _seq:          0          // drops answers to superseded requests
     property bool _healthChecked: false
+    property var  _cached:        ({})      // id → true: shown from disk (read by the tiles)
+    property var  _fresh:         ({})      // cached since the last result set, mutated in place
+    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
+                                       + "/quickshell/reactions"
 
     signal updated()                        // new sections: the view resets its selection and scroll
 
@@ -70,6 +78,39 @@ Item {
     function sticker(s) { return s ? (root.edited[s.id] ?? s) : null }
     function fileUrl(path) { return path ? root.baseUrl + path : "" }
     function usedUrl(id)   { return root.baseUrl + "/stickers/" + id + "/used" }
+    function thumbUrl(s) {
+        if (!s) return ""
+        return root._cached[s.id] ? "file://" + root.cacheDir + "/" + s.id + ".webp" : root.fileUrl(s.thumb_url)
+    }
+
+    // ── DISK CACHE ────────────────────────────────────────────────────────────
+    // At start the script prunes and lists the cache; then each result set is passed
+    // whole, so it fetches what is missing and keeps the shown files from expiring
+    property var _cacheQueue: []
+    function _cacheShown() {
+        if (root.baseUrl === "" || root.flat.length === 0) return
+        root._cacheQueue = [...new Set(root.flat.map(s => s.id))]
+        if (!cacheProc.running) root._runCache()
+    }
+    function _runCache() {
+        cacheProc.command = [Quickshell.shellDir + "/scripts/gif-cache", root.baseUrl].concat(root._cacheQueue)
+        root._cacheQueue = []
+        cacheProc.running = true
+    }
+    // Ids found since the last result set start showing from disk with the next one
+    function _takeFresh() {
+        if (Object.keys(root._fresh).length === 0) return
+        root._cached = Object.assign({}, root._cached, root._fresh)
+        root._fresh  = ({})
+    }
+
+    Process {
+        id: cacheProc
+        command: [Quickshell.shellDir + "/scripts/gif-cache"]
+        running: true
+        stdout: SplitParser { onRead: (id) => root._fresh[id] = true }
+        onExited: if (root._cacheQueue.length > 0) root._runCache()
+    }
 
     // ── QUERY ─────────────────────────────────────────────────────────────────
     // Called on every edit; the empty query loads at once, a typed one after the debounce
@@ -130,10 +171,12 @@ Item {
             out.push({ name: s.name, items: s.items, offset: flat.length })
             for (const it of s.items) flat.push(it)
         }
+        root._takeFresh()
         root.sections = out
         root.flat     = flat
         root.edited   = ({})
         root.updated()
+        root._cacheShown()
     }
 
     // ── EDITS ─────────────────────────────────────────────────────────────────
@@ -164,6 +207,8 @@ Item {
     function remove(s, done) {
         root._request("DELETE", "/stickers/" + s.id, null, (ok) => {
             if (!ok) return
+            Quickshell.execDetached(["rm", "-f", root.cacheDir + "/" + s.id + ".webp"])
+            delete root._fresh[s.id]
             const flat = []
             const out  = []
             for (const sec of root.sections) {
