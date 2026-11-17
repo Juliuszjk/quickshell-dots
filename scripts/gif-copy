@@ -1,27 +1,46 @@
 #!/bin/bash
-# gif-copy — download a reaction GIF and put it on the clipboard as a file, so it
-# pastes as an animated attachment (Messenger, Discord, browsers). Used by
-# Spotlight's /gif mode. Only the last GIF is kept. The optional second URL is
-# POSTed afterwards to log the pick.
-# Usage: gif-copy <gif-url> [<used-url>]
+# gif-copy — put a reaction GIF on the clipboard as a file, so it pastes as an
+# animated attachment (Messenger, Discord, browsers). Used by Spotlight's /gif mode.
+# GIFs are kept in gif-cache's directory (same 60-day expiry), and --prefetch only
+# fills the cache, so the GIF of the selected sticker is usually there before Enter.
+# The optional second URL is POSTed afterwards to log the pick.
+# Usage: gif-copy [--prefetch] <gif-url> [<used-url>]
+PREFETCH=0
+[ "$1" = "--prefetch" ] && { PREFETCH=1; shift; }
 GIF_URL="$1"
 USED_URL="$2"
-[ -z "$GIF_URL" ] && { echo "usage: gif-copy <gif-url> [<used-url>]" >&2; exit 2; }
+NAME="${GIF_URL##*/}"
+[[ "$NAME" =~ ^[A-Za-z0-9_-]+\.gif$ ]] || { echo "usage: gif-copy [--prefetch] <gif-url> [<used-url>]" >&2; exit 2; }
 
-DIR="${XDG_RUNTIME_DIR:-/tmp}/reactions"
-OUT="$DIR/last.gif"
+DIR="${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/reactions"
+OUT="$DIR/$NAME"
 mkdir -p "$DIR"
 
-# Download next to the target and rename, so a half-written file is never pasted
-if ! curl -fsS -m 20 -o "$OUT.part" "$GIF_URL"; then
-    rm -f "$OUT.part"
-    notify-send -a Spotlight -u critical "Couldn't copy GIF" "Download from the sticker server failed"
-    exit 1
+# One download per file: a copy waits for a prefetch already under way. Download next
+# to the target and rename, so a half-written file is never pasted.
+exec 9>"$OUT.lock"
+# Some stickers are long clips (tens of MB), so a copy that has to wait says so
+if ! flock -n 9; then
+    [ $PREFETCH = 1 ] && exit 0
+    NID=$(notify-send -p -a Spotlight -t 90000 "Downloading GIF…" "")
+    flock 9
 fi
-mv -f "$OUT.part" "$OUT"
+if [ ! -s "$OUT" ]; then
+    [ $PREFETCH = 0 ] && [ -z "$NID" ] && NID=$(notify-send -p -a Spotlight -t 90000 "Downloading GIF…" "")
+    if ! curl -fsS -m 90 -o "$OUT.part" "$GIF_URL" || [ ! -s "$OUT.part" ]; then
+        rm -f "$OUT.part"
+        [ $PREFETCH = 1 ] && exit 1
+        notify-send ${NID:+-r "$NID"} -a Spotlight -u critical "Couldn't copy GIF" "Download from the sticker server failed"
+        exit 1
+    fi
+    mv -f "$OUT.part" "$OUT"
+fi
+touch "$OUT"
+flock -u 9
+[ $PREFETCH = 1 ] && exit 0
 
 printf 'file://%s\n' "$OUT" | wl-copy --type text/uri-list
-notify-send -a Spotlight -t 1500 "GIF copied" ""
+notify-send ${NID:+-r "$NID"} -a Spotlight -t 1500 "GIF copied" ""
 
 [ -n "$USED_URL" ] && curl -fsS -m 5 -X POST -o /dev/null "$USED_URL"
 exit 0

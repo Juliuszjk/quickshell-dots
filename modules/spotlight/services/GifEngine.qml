@@ -4,7 +4,8 @@ import Quickshell.Io
 import "../../../services" as Svc
 
 // GifEngine — the reaction sticker library on Mercury (reactions service, contract in
-// the reactions project's API.md). Empty query: Favourites / Frequent / Recently added;
+// the reactions project's API.md). Empty query: Favourites / Recently used (frecency) /
+// Recently added;
 // typed query: CLIP search after a 250 ms debounce, with `loading` set meanwhile so the
 // view shows skeleton tiles. Favourite and tag edits patch the shown stickers in place.
 // Thumbnails are kept on disk by scripts/gif-cache; a sticker shows the server's copy
@@ -104,6 +105,28 @@ Item {
         root._fresh  = ({})
     }
 
+    // The selected sticker's GIF is fetched once the selection rests, so Enter copies
+    // from disk; one download at a time, the newest selection waits for its turn
+    property string _gifWanted: ""
+    function prefetchGif(s) {
+        root._gifWanted = s ? root.fileUrl(s.gif_url) : ""
+        gifDelay.restart()
+    }
+    Timer {
+        id: gifDelay
+        interval: 400
+        onTriggered: if (!gifProc.running && root._gifWanted !== "") root._runGif()
+    }
+    function _runGif() {
+        gifProc.command = [Quickshell.shellDir + "/scripts/gif-copy", "--prefetch", root._gifWanted]
+        root._gifWanted = ""
+        gifProc.running = true
+    }
+    Process {
+        id: gifProc
+        onExited: if (root._gifWanted !== "" && !gifDelay.running) root._runGif()
+    }
+
     Process {
         id: cacheProc
         command: [Quickshell.shellDir + "/scripts/gif-cache"]
@@ -145,7 +168,7 @@ Item {
             if (q === "")
                 root._set([
                     { name: "Favourites",     items: json.favorites || [] },
-                    { name: "Frequent",       items: json.frequent  || [] },
+                    { name: "Recently used",  items: json.frequent  || [] },
                     { name: "Recently added", items: json.recent    || [] }
                 ])
             else
@@ -207,7 +230,7 @@ Item {
     function remove(s, done) {
         root._request("DELETE", "/stickers/" + s.id, null, (ok) => {
             if (!ok) return
-            Quickshell.execDetached(["rm", "-f", root.cacheDir + "/" + s.id + ".webp"])
+            Quickshell.execDetached(["rm", "-f", root.cacheDir + "/" + s.id + ".webp", root.cacheDir + "/" + s.id + ".gif"])
             delete root._fresh[s.id]
             const flat = []
             const out  = []

@@ -170,6 +170,7 @@ Item {
     }
 
     onVisibleChanged: if (!visible) root.editing = false
+    onCurrentChanged: if (root.visible && !root.engine.pending) root.engine.prefetchGif(root.current)
 
     // ── SKELETON SHIMMER ──────────────────────────────────────────────────────
     // A wave across the columns, stepped by the shared 60 fps clock

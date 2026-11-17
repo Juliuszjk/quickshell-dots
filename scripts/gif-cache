@@ -4,14 +4,16 @@
 # server (a sticker's files never change, so a cached one never goes stale) and
 # prints each id once its file is ready; files already there are touched, as they
 # were just shown.
-# With no arguments it drops files not shown for 60 days, then lists the cache.
-# GifEngine runs it on every result set and deletes a removed sticker's file itself.
+# With no arguments it drops files (also gif-copy's GIFs) not used for 60 days and
+# stale leftovers, then lists the cache. GifEngine runs it on every result set and
+# deletes a removed sticker's files itself.
 # Usage: gif-cache [<base-url> <id>…]
 DIR="${XDG_CACHE_HOME:-$HOME/.cache}/quickshell/reactions"
 mkdir -p "$DIR"
 
 if [ $# -eq 0 ]; then
-    find "$DIR" -maxdepth 1 -name '*.webp' \( -mtime +60 -o -empty \) -delete
+    find "$DIR" -maxdepth 1 \( -name '*.webp' -o -name '*.gif' \) \( -mtime +60 -o -empty \) -delete
+    find "$DIR" -maxdepth 1 \( -name '*.part*' -o -name '*.lock' \) -mmin +1440 -delete
     find "$DIR" -maxdepth 1 -name '*.webp' -printf '%f\n' | sed 's/\.webp$//'
     exit 0
 fi
