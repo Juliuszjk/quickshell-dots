@@ -12,7 +12,10 @@
 #
 #   qs-update             stdin: the password line, then the panel's snapshot
 #                         ("#repo" / "#aur" / "#flatpak" sections, as the
-#                         updates check prints them). Exits 0 once sudo took
+#                         updates check prints them), optionally followed by
+#                         an "#ignore" section: packages held back this run
+#                         (pacman/yay --ignore, left out of the logged
+#                         snapshot so the panel counts only what runs). Exits 0 once sudo took
 #                         the password (the update goes on, detached), 1 on a
 #                         wrong password, 2 while another run is going.
 #   qs-update --dismiss   the panel has shown the finished run: mark it seen
@@ -20,7 +23,8 @@
 # Progress goes to $XDG_RUNTIME_DIR/qs-update.log: the snapshot, then
 # "#events" and one event per line: pid <n>, auth-ok, auth-fail,
 # stage <repo|aur|flatpak>, download <size>, pkg <name>, make <name>,
-# fail-pkg <name>, flat <id>, error <stage> <message>, done, dismissed.
+# fail-pkg <name> (an AUR build, or the repository package pacman stopped
+# on), flat <id>, error <stage> <message>, done, dismissed.
 # The run outlives Quickshell, so restarting the shell never kills pacman
 # mid-transaction. Nothing can cancel it on purpose.
 #
@@ -33,6 +37,7 @@ import pty
 import pwd
 import re
 import secrets
+import shlex
 import signal
 import struct
 import subprocess
@@ -56,6 +61,14 @@ MAKEFAIL = re.compile(r"error making: (\S+?)(?:-exit status \d+)?\s*$")
 FAILLIST = re.compile(r"^(\S+) - exit status \d+$")
 FLAT     = re.compile(r"^(?:Updating|Installing) (?:app|runtime)/([^/\s]+)/")
 ERROR    = re.compile(r"^(?:error: |==> ERROR: )(.+)$")
+# pacman naming the package it stopped on: the one to hold back on a retry
+BLOCKERS = (
+    re.compile(r"^(\S+): /.* exists in filesystem"),                     # conflicting files
+    re.compile(r"^:: unable to satisfy dependency '.*' required by (\S+)$"),
+    re.compile(r"^:: installing (\S+) \(.*\) breaks dependency '.*' required by \S+$"),
+    re.compile(r"^error: (\S+): signature from .* is (?:invalid|unknown trust|marginal trust)$"),
+)
+NAME     = re.compile(r"^[\w@.+-]+$")
 
 
 # ── LOG ──────────────────────────────────────────────────────────────────────
@@ -87,7 +100,7 @@ def busy():
 
 def sections(snapshot):
     """Package names per source from the updates check's output."""
-    res, cur = {"repo": [], "aur": [], "flatpak": []}, None
+    res, cur = {"repo": [], "aur": [], "flatpak": [], "ignore": []}, None
     for line in snapshot.splitlines():
         if line.startswith("#"):
             cur = res.get(line[1:].strip())
@@ -97,7 +110,25 @@ def sections(snapshot):
         name = line.split("\t")[0].strip() if cur is res["flatpak"] else line.split()[0]
         if name and name != "Application ID":
             cur.append(name)
+    res["ignore"] = [n for n in res["ignore"] if NAME.match(n)]
     return res
+
+
+def held_back(snapshot, ignore):
+    """The snapshot without the ignored packages and the #ignore section,
+    which follows as its own list of names."""
+    out, cur = [], None
+    for line in snapshot.splitlines():
+        if line.startswith("#"):
+            cur = line[1:].strip()
+            if cur == "ignore":
+                continue
+        elif cur == "ignore" or (cur in ("repo", "aur") and line.split()[:1] and line.split()[0] in ignore):
+            continue
+        out.append(line)
+    if ignore:
+        out += ["#ignore", *ignore]
+    return "\n".join(out)
 
 
 # ── RUN ──────────────────────────────────────────────────────────────────────
@@ -106,6 +137,7 @@ class Run:
         self.pw      = pw         # bytearray, held only while the run lasts
         self.notify  = notify     # pipe to the waiting caller: b"o" / b"f"
         self.lists   = sections(snapshot)
+        self.failed  = set()
         self.stage   = "auth"
         self.authed  = False
         self.fed     = 0          # times the password was typed
@@ -158,11 +190,18 @@ class Run:
         elif self.stage == "aur" and (m := MAKE.match(s)):
             self.emit("make", m[1])
         elif self.stage == "aur" and ((m := MAKEFAIL.search(s)) or (m := FAILLIST.match(s))):
-            self.emit("fail-pkg", m[1])
+            self.fail(m[1])
+        elif self.stage == "repo" and (m := next((m for r in BLOCKERS if (m := r.match(s))), None)):
+            self.fail(m[1])
         elif self.stage == "flatpak" and (m := FLAT.match(s)):
             self.emit("flat", m[1])
         if m := ERROR.match(s):
             self.err = m[1][:200]
+
+    def fail(self, name):
+        if name not in self.failed:
+            self.failed.add(name)
+            self.emit("fail-pkg", name)
 
     def prompt(self):
         # The first prompt, or a later one once the password proved right (a
@@ -178,6 +217,7 @@ class Run:
         os.write(self.master, b"\x03")
 
     def script(self):
+        ign = f" --ignore {shlex.quote(','.join(self.lists['ignore']))}" if self.lists["ignore"] else ""
         steps = [
             "trap 'kill \"$keep\" 2>/dev/null' EXIT",
             "echo '@@qs auth'",
@@ -185,11 +225,11 @@ class Run:
             # Keeps the ticket alive through long builds; no prompt, no tty fds
             "( exec </dev/null >/dev/null 2>&1; while sleep 50; do sudo -n -v || exit; done ) & keep=$!",
             "echo '@@qs stage repo'",
-            f"sudo pacman -Syu --noconfirm --noprogressbar || exit {REPO_FAIL}",
+            f"sudo pacman -Syu --noconfirm --noprogressbar{ign} || exit {REPO_FAIL}",
         ]
         if self.lists["aur"]:
             steps += ["echo '@@qs stage aur'",
-                      f"yay -Sua --noconfirm --noprogressbar || exit {AUR_FAIL}"]
+                      f"yay -Sua --noconfirm --noprogressbar{ign} || exit {AUR_FAIL}"]
         if self.lists["flatpak"]:
             steps += ["echo '@@qs stage flatpak'",
                       f"sudo flatpak update -y --noninteractive || exit {FLAT_FAIL}",
@@ -334,6 +374,7 @@ def main():
     pw = bytearray(data[:nl])
     snapshot = bytes(data[nl + 1:]).decode("utf-8", errors="replace")
     data[:] = bytes(len(data))
+    snapshot = held_back(snapshot, sections(snapshot)["ignore"])
 
     if busy():
         pw[:] = bytes(len(pw))

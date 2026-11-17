@@ -11,6 +11,9 @@ import Quickshell.Io
 // sudo session, the password only ever on the helper's stdin); the run reports
 // through its log, so it outlives the shell and shows again after a restart.
 // openTerminal() runs the plain `yay -Syu && flatpak update` in kitty instead.
+// A run can hold packages back (pacman/yay --ignore): the kernel and graphics
+// drivers when skipKernel is on, and after a failed run the packages it
+// stopped on (retryWithout()).
 
 Singleton {
     id: root
@@ -26,8 +29,21 @@ Singleton {
     readonly property int    total:   repo.length + aur.length + flatpak.length
     property date            checkedAt
 
-    // Packages whose new version only takes effect after a restart or re-login
-    readonly property var restartRe: /^(linux(?![\w.+-]*-(headers|docs)$)(-[\w.+-]+)?|[\w-]+-ucode|systemd(-libs)?|glibc|(lib32-)?mesa|(lib32-)?nvidia[\w-]*|hyprland|wayland|dbus|networkmanager|quickshell)$/
+    // Packages whose new version only takes effect after a restart or re-login;
+    // a superset of CachyOS's own cachyos-reboot-required hook, so the panel
+    // never misses a restart the system notification asks for
+    readonly property var restartRe: /^(linux(?![\w.+-]*-(headers|docs)$)(-[\w.+-]+)?|[\w-]+-ucode|systemd[\w-]*|glibc|(lib32-)?mesa|(lib32-)?nvidia[\w-]*|hyprland|(egl-)?wayland|dbus|networkmanager|quickshell|cryptsetup|btrfs-progs|e2fsprogs|xfsprogs|xf86-video-[\w-]+|xorg-server[\w-]*|xorg-fonts[\w-]*|mkinitcpio[\w-]*|booster[\w-]*|dracut[\w-]*|winesync-dkms)$/
+
+    // ── HELD BACK ─────────────────────────────────────────────────────────────
+    // The kernel, its headers and modules, firmware, microcode and the NVIDIA
+    // driver: safe to postpone together, as they only matter after a restart.
+    // Repository only (AUR names like linux-wallpaperengine would match too)
+    readonly property var kernelRe: /^(linux(?!-api-headers$)(-[\w.+-]+)?|[\w-]+-ucode|(lib32-)?(opencl-)?nvidia[\w-]*)$/
+    readonly property var kernelPkgs: repo.filter(p => kernelRe.test(p.name))
+    property bool skipKernel: false
+    property var  retryIgnore: []        // what the last failed run stopped on
+    readonly property var ignored: [...new Set([...(skipKernel ? kernelPkgs.map(p => p.name) : []),
+                                                ...retryIgnore])]
 
     function check() { poll.poll() }
 
@@ -81,13 +97,25 @@ Singleton {
         root.authing = true
         root.interrupted = false
         starter.running = true
-        starter.write(password + "\n" + poll.text)
+        const ignore = root.ignored.length ? "\n#ignore\n" + root.ignored.join("\n") + "\n" : ""
+        starter.write(password + "\n" + poll.text + ignore)
         starter.stdinEnabled = false
     }
     function dismiss() {
         if (root.busy) return
         root.interrupted = false
+        root.retryIgnore = []
         Quickshell.execDetached([root.helper, "--dismiss"])
+    }
+    // Back to Update all with what the failed run stopped on (and what an earlier
+    // retry held back) left out; the kernel stays up to skipKernel. False: no retry
+    function retryWithout() {
+        const r = root.run
+        if (root.busy || !r || !r.failed.length) return false
+        const ignore = [...new Set([...r.ignore.filter(n => !root.kernelRe.test(n)), ...r.failed])]
+        root.dismiss()
+        root.retryIgnore = ignore
+        return true
     }
     function openTerminal() {
         root.dismiss()
@@ -160,7 +188,7 @@ Singleton {
             pid: 0, authOk: false, stage: "", download: "", last: "",
             started: ({}), repoN: 0, repoComplete: false,
             aurState: ({}), aurN: 0, flatState: ({}), flatN: 0,
-            failed: "", done: false, error: false, errStage: "", errMsg: "", dismissed: false
+            ignore: lists.ignore, failed: [], done: false, error: false, errStage: "", errMsg: "", dismissed: false
         }
         const has = (list, n) => list.some(p => p.name === n)
         const finishRun = (state, from, to) => {
@@ -197,7 +225,7 @@ Singleton {
                 break
             case "fail-pkg":
                 if (has(r.aur, arg)) r.aurState[arg] = "bad"
-                r.failed = arg
+                if (!r.failed.includes(arg)) r.failed.push(arg)
                 break
             case "flat":
                 finishRun(r.flatState, "run", "ok")
@@ -227,11 +255,12 @@ Singleton {
     }
 
     function parse(out) {
-        const res = { repo: [], aur: [], flatpak: [] }
+        const res = { repo: [], aur: [], flatpak: [], ignore: [] }
         let list = null
         for (const line of String(out ?? "").split("\n")) {
             if (line.startsWith("#")) { list = res[line.slice(1).trim()] ?? null; continue }
             if (!list || !line.trim()) continue
+            if (list === res.ignore) { list.push(line.trim()); continue }
             if (list === res.flatpak) {
                 // application, version, branch (tab-separated); the version may be empty
                 const [id, ver, branch] = line.split("\t").map(s => (s ?? "").trim())

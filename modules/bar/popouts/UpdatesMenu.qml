@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import ".."
+import "../../../components/controls"
 import "../../../components/effects"
 import "../../../components/widgets"
 import "../../../services" as Svc
@@ -45,6 +46,7 @@ BarDropdownMenu {
         function onOpenChanged() {
             if (root.open) return
             root.expanded = false
+            root.askAfterDismiss = false
             root.cancelAsk()
             if (Svc.Updates.phase === "done") Svc.Updates.dismiss()
         }
@@ -83,6 +85,7 @@ BarDropdownMenu {
     property bool wrong:    false
     property string wrongMsg: ""
     property int  sentDots: 0       // dots kept while sudo checks (the text is gone)
+    property bool askAfterDismiss: false  // a retry waits for the failed run to clear
 
     function beginAsk() {
         if (Svc.Updates.busy || Svc.Updates.inTerminal) return
@@ -91,7 +94,9 @@ BarDropdownMenu {
         root.asking = true
         pwInput.forceActiveFocus()
     }
+    // A retry is a one-off: cancelling it forgets what it would have skipped
     function cancelAsk() {
+        if (root.asking) Svc.Updates.retryIgnore = []
         root.asking   = false
         root.wrong    = false
         root.sentDots = 0
@@ -114,7 +119,10 @@ BarDropdownMenu {
             shakeAnim.restart()
             pwInput.forceActiveFocus()
         }
-        function onActiveChanged() { if (Svc.Updates.active) { root.asking = false; root.sentDots = 0 } }
+        function onActiveChanged() {
+            if (Svc.Updates.active) { root.asking = false; root.sentDots = 0 }
+            else if (root.askAfterDismiss) { root.askAfterDismiss = false; root.beginAsk() }
+        }
     }
 
     // ── MOTION ────────────────────────────────────────────────────────────────
@@ -468,6 +476,62 @@ BarDropdownMenu {
         }
     }
 
+    // A switch holding packages back from the next run; the whole row toggles
+    component SkipRow: Item {
+        id: skip
+        property string title
+        property string sub
+        property bool   checked: false
+        signal toggled()
+
+        Layout.fillWidth:       true
+        Layout.preferredHeight: skipText.implicitHeight + root.gap
+
+        Text {
+            x: Theme.padCard
+            anchors.verticalCenter: parent.verticalCenter
+            text:           "󰒲"
+            color:          skip.checked ? Theme.accent : Theme.fgMuted
+            font.family:    Theme.iconFont
+            font.pixelSize: 15
+        }
+        Column {
+            id: skipText
+            x:     root.cardTextX
+            width: skipToggle.x - x - root.gap
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+            Text {
+                text:           skip.title
+                color:          Theme.fgMain
+                font.family:    Theme.textFont
+                font.pixelSize: 12
+                font.weight:    Font.Bold
+            }
+            Text {
+                width:          parent.width
+                text:           skip.sub
+                color:          Theme.fgMuted
+                elide:          Text.ElideRight
+                font.family:    Theme.textFont
+                font.pixelSize: 11
+            }
+        }
+        Toggle {
+            id: skipToggle
+            x:       parent.width - width - Theme.padCard
+            anchors.verticalCenter: parent.verticalCenter
+            compact: true
+            checked: skip.checked
+        }
+        // Above the switch, so a click anywhere toggles exactly once
+        MouseArea {
+            anchors.fill: parent
+            cursorShape:  Qt.PointingHandCursor
+            onClicked:    skip.toggled()
+        }
+    }
+
     // "31 / 82" left and what runs right, over the progress bar
     component BarTexts: Item {
         id: bt
@@ -577,6 +641,21 @@ BarDropdownMenu {
             }
         }
 
+        SkipRow {
+            visible: !root.showRun && Svc.Updates.kernelPkgs.length > 0
+            title:   qsTr("Postpone kernel & drivers")
+            sub:     Svc.Updates.kernelPkgs.map(p => p.name).join(" · ")
+            checked: Svc.Updates.skipKernel
+            onToggled: Svc.Updates.skipKernel = !Svc.Updates.skipKernel
+        }
+        SkipRow {
+            visible: !root.showRun && Svc.Updates.retryIgnore.length > 0
+            title:   qsTr("Skip what stopped the last update")
+            sub:     Svc.Updates.retryIgnore.join(" · ")
+            checked: true
+            onToggled: Svc.Updates.retryIgnore = []
+        }
+
         SourceRow {
             icon:    "󰏗"
             name:    "AUR"
@@ -684,7 +763,9 @@ BarDropdownMenu {
                     Text {
                         width: parent.width
                         text: !root.run ? ""
-                            : root.run.failed  ? qsTr("%1 failed to build").arg(root.run.failed)
+                            : root.run.failed.length && root.run.errStage === "aur"
+                                ? qsTr("%1 failed to build").arg(root.run.failed.join(", "))
+                            : root.run.failed.length ? qsTr("%1 stopped pacman").arg(root.run.failed.join(", "))
                             : Svc.Updates.interrupted ? qsTr("Update interrupted")
                             : root.run.errStage === "repo"    ? qsTr("pacman stopped")
                             : root.run.errStage === "aur"     ? qsTr("yay stopped")
@@ -715,11 +796,25 @@ BarDropdownMenu {
                 width:   parent.width
                 opacity: root.errK
                 spacing: root.gap
+                // Retry without what it stopped on: back to the password field
                 FooterButton {
+                    readonly property bool canSkip: !!root.run && root.run.failed.length > 0
+                                                    && !Svc.Updates.interrupted
+                    visible: canSkip
                     Layout.fillWidth: true
                     filled:  true
+                    icon:    "󰒭"
+                    label:   root.run && root.run.failed.length === 1
+                             ? qsTr("Skip %1").arg(root.run.failed[0]) : qsTr("Skip these")
+                    onClicked: root.askAfterDismiss = Svc.Updates.retryWithout()
+                }
+                FooterButton {
+                    readonly property bool wide: !(root.run && root.run.failed.length > 0
+                                                   && !Svc.Updates.interrupted)
+                    Layout.fillWidth: wide
+                    filled:  wide
                     icon:    "󰆍"
-                    label:   qsTr("Open in terminal")
+                    label:   wide ? qsTr("Open in terminal") : ""
                     onClicked: { Svc.Updates.openTerminal(); root.requestClose() }
                 }
                 FooterButton {
