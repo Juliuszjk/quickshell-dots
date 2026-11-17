@@ -312,6 +312,7 @@ class Run:
         for i, name in enumerate(repo):
             if mode == "error" and not aur and i == len(repo) * 2 // 3:
                 out("error: failed to commit transaction (conflicting files)", 0.3)
+                out(f"{name}: /usr/share/doc/{name}/README exists in filesystem")
                 return REPO_FAIL
             out(f"upgrading {name}...", 0.25)
         out("(1/3) Arming ConditionNeedsUpdate...", 0.3)
