@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# soloist-update — keeps Spotify Soloist current without user input. Soloist builds
+# stop starting 90 days after their build date, so soloist-update.timer runs this
+# every few hours: it downloads the release only when the server's copy changed
+# (ETag), installs a newer build over ~/.local/bin/soloist and restarts
+# soloist.service. It waits while music plays, unless the installed build expires
+# within FORCE_DAYS. The API key and session live in Soloist's data dir and survive.
+set -euo pipefail
+
+URL="https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz"
+BIN="$HOME/.local/bin/soloist"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/soloist-update"
+LIFETIME_DAYS=90
+FORCE_DAYS=2   # update even mid-song this close to expiry
+WARN_DAYS=7    # warn if no newer build exists by then
+
+mkdir -p "$STATE"
+notify() { notify-send -a "Soloist" -i spotify "$@" 2>/dev/null || true; }
+fail() { echo "soloist-update: $*" >&2; notify -u critical "Soloist update failed" "$*"; exit 1; }
+
+# "soloist 1.4.0.7 build 1795456923 (20261123) …" → "1795456923 20261123"
+build_of() { "$1" --version 2>/dev/null | sed -nE 's/.* build ([0-9]+) \(([0-9]{8})\).*/\1 \2/p'; }
+
+days_left() {  # build date (YYYYMMDD) → whole days until that build expires
+    local expires
+    expires=$(date -d "$1 + $LIFETIME_DAYS days" +%s)
+    echo $(( (expires - $(date +%s)) / 86400 ))
+}
+
+# An expired or missing build cannot report its version: treat it as outdated and
+# install whatever the server has, at once
+if read -r cur_build cur_date < <(build_of "$BIN"); then
+    left=$(days_left "$cur_date")
+else
+    cur_build=0 left=0
+fi
+
+# ── DOWNLOAD (only when the release changed) ──────────────────────────────────
+# The CDN ignores If-None-Match, so compare the ETag from a HEAD request ourselves
+staged="$STATE/soloist"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+etag=$(curl -sSfIL "$URL" | tr -d '\r' | sed -nE 's/^etag: *//Ip' | tail -1) || fail "cannot reach the release server"
+# No ETag (CDN change) → download every run rather than silently never updating
+if [[ -z $etag || $etag != "$(cat "$STATE/etag" 2>/dev/null)" ]]; then
+    curl -sSfL -o "$tmp/release.tar.gz" "$URL" || fail "download failed"
+    printf '%s\n' "$etag" > "$tmp/etag"
+    tar -xzf "$tmp/release.tar.gz" -C "$tmp" soloist || fail "release archive has no soloist binary"
+    read -r new_build _ < <(build_of "$tmp/soloist") || fail "downloaded build does not run"
+    if (( new_build > cur_build )); then
+        install -m 755 "$tmp/soloist" "$staged.new" && mv -f "$staged.new" "$staged"
+    fi
+    mv -f "$tmp/etag" "$STATE/etag"   # remember it only once the release was handled
+fi
+
+# ── INSTALL (staged build, when nothing is playing) ───────────────────────────
+if [[ ! -x $staged ]]; then
+    if (( left <= WARN_DAYS )); then
+        notify -u critical "Soloist expires in $left days" "Spotify has not published a newer build yet."
+    fi
+    exit 0
+fi
+read -r new_build new_date < <(build_of "$staged") || { rm -f "$staged"; fail "staged build does not run"; }
+if (( new_build <= cur_build )); then rm -f "$staged"; exit 0; fi
+
+# Unknown state while Soloist runs (bridge down) counts as playing: never cut a song
+if ! status=$(playerctl -p soloist status 2>/dev/null); then
+    systemctl --user is-active --quiet soloist.service && status=Playing || status=Stopped
+fi
+if [[ $status == "Playing" ]] && (( left > FORCE_DAYS )); then
+    echo "newer build $new_build staged, waiting until playback stops"
+    exit 0
+fi
+
+install -m 755 "$staged" "$BIN.new" && mv -f "$BIN.new" "$BIN"
+rm -f "$staged"
+if systemctl --user is-active --quiet soloist.service; then
+    systemctl --user restart soloist.service
+fi
+echo "updated soloist build $cur_build → $new_build"
+notify "Soloist updated" "Build from $(date -d "$new_date" +%Y-%m-%d), valid for $(days_left "$new_date") more days."

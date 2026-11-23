@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+# soloist-mpris — exposes Spotify Soloist (the official headless player) as an MPRIS
+# player, so Quickshell, playerctl and the media keys control it like the Spotify app.
+# Soloist has no MPRIS of its own, only a local WebSocket API; this bridge mirrors its
+# events onto org.mpris.MediaPlayer2.soloist and forwards MPRIS calls as commands.
+# The bus name is owned only while Soloist is reachable and logged in, so no ghost
+# player is left behind when it stops. Identity is "Spotify" so services/Media.qml
+# treats it as Spotify (media tile, like heart).
+# Runs as a systemd user service (soloist-mpris.service) next to soloist.service.
+import asyncio
+import json
+import os
+import threading
+import time
+
+from gi.repository import Gio, GLib
+from websockets.asyncio.client import connect
+
+DATA_DIR = os.environ.get("SOLOIST_DATA_DIR") or os.path.join(
+    os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "soloist")
+BUS_NAME = "org.mpris.MediaPlayer2.soloist"
+OBJ_PATH = "/org/mpris/MediaPlayer2"
+NO_TRACK = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
+
+XML = """
+<node>
+  <interface name="org.mpris.MediaPlayer2">
+    <method name="Raise"/><method name="Quit"/>
+    <property name="CanQuit" type="b" access="read"/>
+    <property name="CanRaise" type="b" access="read"/>
+    <property name="HasTrackList" type="b" access="read"/>
+    <property name="Identity" type="s" access="read"/>
+    <property name="DesktopEntry" type="s" access="read"/>
+    <property name="SupportedUriSchemes" type="as" access="read"/>
+    <property name="SupportedMimeTypes" type="as" access="read"/>
+  </interface>
+  <interface name="org.mpris.MediaPlayer2.Player">
+    <method name="Next"/><method name="Previous"/><method name="Pause"/>
+    <method name="PlayPause"/><method name="Stop"/><method name="Play"/>
+    <method name="Seek"><arg direction="in" type="x" name="Offset"/></method>
+    <method name="SetPosition">
+      <arg direction="in" type="o" name="TrackId"/><arg direction="in" type="x" name="Position"/>
+    </method>
+    <method name="OpenUri"><arg direction="in" type="s" name="Uri"/></method>
+    <signal name="Seeked"><arg type="x" name="Position"/></signal>
+    <property name="PlaybackStatus" type="s" access="read"/>
+    <property name="LoopStatus" type="s" access="readwrite"/>
+    <property name="Rate" type="d" access="readwrite"/>
+    <property name="Shuffle" type="b" access="readwrite"/>
+    <property name="Metadata" type="a{sv}" access="read"/>
+    <property name="Volume" type="d" access="readwrite"/>
+    <property name="Position" type="x" access="read"/>
+    <property name="MinimumRate" type="d" access="read"/>
+    <property name="MaximumRate" type="d" access="read"/>
+    <property name="CanGoNext" type="b" access="read"/>
+    <property name="CanGoPrevious" type="b" access="read"/>
+    <property name="CanPlay" type="b" access="read"/>
+    <property name="CanPause" type="b" access="read"/>
+    <property name="CanSeek" type="b" access="read"/>
+    <property name="CanControl" type="b" access="read"/>
+  </interface>
+</node>
+"""
+ROOT_IFACE = "org.mpris.MediaPlayer2"
+PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
+
+STATUS = {"playing": "Playing", "buffering": "Playing", "paused": "Paused", "idle": "Stopped"}
+LOOP_TO_MPRIS = {"off": "None", "context": "Playlist", "track": "Track"}
+LOOP_FROM_MPRIS = {v: k for k, v in LOOP_TO_MPRIS.items()}
+
+
+def entity_name(entity):
+    return (((entity or {}).get("decorations") or {}).get("identity") or {}).get("name") or ""
+
+
+def metadata_for(item):
+    """Soloist entity → MPRIS Metadata (a{sv})."""
+    if not item or not item.get("uri"):
+        return {"mpris:trackid": GLib.Variant("o", NO_TRACK)}
+    uri = item["uri"]
+    kind, _, ident = uri.removeprefix("spotify:").partition(":")
+    deco = item.get("decorations") or {}
+    safe_id = "".join(c if c.isalnum() else "_" for c in ident) or "unknown"
+    meta = {
+        # Same shape as the Spotify app, which services/SpotifyLike.qml parses
+        "mpris:trackid": GLib.Variant("o", f"/com/spotify/{kind or 'track'}/{safe_id}"),
+        "xesam:title": GLib.Variant("s", entity_name(item)),
+        "xesam:url": GLib.Variant("s", f"https://open.spotify.com/{kind}/{ident}"),
+    }
+    artists = [entity_name(c.get("entity")) for c in deco.get("creators") or []]
+    artists = [a for a in artists if a]
+    if artists:
+        meta["xesam:artist"] = GLib.Variant("as", artists)
+        meta["xesam:albumArtist"] = GLib.Variant("as", artists[:1])
+    album = entity_name((deco.get("parent") or {}).get("entity"))
+    if album:
+        meta["xesam:album"] = GLib.Variant("s", album)
+    covers = {c.get("size"): c.get("url") for c in (deco.get("visual_identity") or {}).get("cover") or []}
+    art = covers.get("large") or covers.get("default") or covers.get("xlarge") or covers.get("small")
+    if art:
+        meta["mpris:artUrl"] = GLib.Variant("s", art)
+    length = (deco.get("playback") or {}).get("duration_ms")
+    if length:
+        meta["mpris:length"] = GLib.Variant("x", int(length) * 1000)
+    return meta
+
+
+class Bridge:
+    def __init__(self):
+        self.loop = GLib.MainLoop()
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.node = Gio.DBusNodeInfo.new_for_xml(XML)
+        self.reg_ids = []
+        self.owner_id = 0
+        self.ws = None
+        self.aio = asyncio.new_event_loop()
+        self.reset()
+
+    def reset(self):
+        self.logged_in = False
+        self.active = False
+        self.status = "idle"
+        self.item = None
+        self.volume = 100
+        self.shuffle = False
+        self.repeat = "off"
+        self.actions = {}
+        self.anchor = (0, 0, 0.0)  # position_ms, timestamp_ms, speed
+
+    # ── D-Bus side (GLib main thread) ─────────────────────────────────────────
+    def position_us(self):
+        pos, ts, speed = self.anchor
+        if speed and ts:
+            pos += (time.time() * 1000 - ts) * speed
+        length = (((self.item or {}).get("decorations") or {}).get("playback") or {}).get("duration_ms")
+        if length:
+            pos = min(pos, length)
+        return int(max(pos, 0) * 1000)
+
+    def props(self):
+        status = STATUS.get(self.status, "Stopped") if self.active else "Stopped"
+        a = self.actions
+        return {
+            ROOT_IFACE: {
+                "CanQuit": GLib.Variant("b", False),
+                "CanRaise": GLib.Variant("b", False),
+                "HasTrackList": GLib.Variant("b", False),
+                "Identity": GLib.Variant("s", "Spotify"),
+                "DesktopEntry": GLib.Variant("s", "spotify"),
+                "SupportedUriSchemes": GLib.Variant("as", ["spotify"]),
+                "SupportedMimeTypes": GLib.Variant("as", []),
+            },
+            PLAYER_IFACE: {
+                "PlaybackStatus": GLib.Variant("s", status),
+                "LoopStatus": GLib.Variant("s", LOOP_TO_MPRIS.get(self.repeat, "None")),
+                "Rate": GLib.Variant("d", 1.0),
+                "Shuffle": GLib.Variant("b", self.shuffle),
+                "Metadata": GLib.Variant("a{sv}", metadata_for(self.item)),
+                "Volume": GLib.Variant("d", self.volume / 100),
+                "Position": GLib.Variant("x", self.position_us()),
+                "MinimumRate": GLib.Variant("d", 1.0),
+                "MaximumRate": GLib.Variant("d", 1.0),
+                "CanGoNext": GLib.Variant("b", "skip_next" in a),
+                "CanGoPrevious": GLib.Variant("b", "skip_prev" in a),
+                # Play also works when another device is active (activate first)
+                "CanPlay": GLib.Variant("b", self.logged_in),
+                "CanPause": GLib.Variant("b", "pause" in a),
+                "CanSeek": GLib.Variant("b", "seek" in a),
+                "CanControl": GLib.Variant("b", True),
+            },
+        }
+
+    def snapshot(self):
+        p = self.props()
+        p[PLAYER_IFACE].pop("Position")  # never signalled, clients poll it
+        return {i: {k: v.print_(False) for k, v in d.items()} for i, d in p.items()}
+
+    def emit_changes(self, before):
+        if not self.reg_ids:
+            return
+        after_props = self.props()
+        after = self.snapshot()
+        for iface, values in after.items():
+            changed = {k: after_props[iface][k] for k, v in values.items() if before.get(iface, {}).get(k) != v}
+            if changed:
+                self.bus.emit_signal(None, OBJ_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                                     GLib.Variant("(sa{sv}as)", (iface, changed, [])))
+
+    def on_get(self, conn, sender, path, iface, prop):
+        return self.props().get(iface, {}).get(prop)
+
+    def on_set(self, conn, sender, path, iface, prop, value):
+        v = value.unpack()
+        if prop == "Volume":
+            self.send("set_volume", volume=round(min(max(v, 0.0), 1.0) * 100))
+        elif prop == "Shuffle":
+            self.send("set_shuffle", enabled=bool(v))
+        elif prop == "LoopStatus":
+            mode = LOOP_FROM_MPRIS.get(v, "off")
+            if mode == "track":
+                self.send("set_repeat_context", enabled=False)
+                self.send("set_repeat_track", enabled=True)
+            else:
+                self.send("set_repeat_track", enabled=False)
+                self.send("set_repeat_context", enabled=mode == "context")
+        return True
+
+    def play(self, uri=None):
+        if not self.active:
+            self.send("activate")
+        self.send("play", **({"uri": uri} if uri else {}))
+
+    def on_call(self, conn, sender, path, iface, method, params, invocation):
+        try:
+            self.dispatch(method, params.unpack())
+        except Exception as e:  # always answer, or the caller waits for the D-Bus timeout
+            invocation.return_dbus_error("org.mpris.MediaPlayer2.Error", str(e))
+            return
+        invocation.return_value(None)
+
+    def dispatch(self, method, args):
+        if method == "Next":
+            self.send("skip_next")
+        elif method == "Previous":
+            self.send("skip_prev")
+        elif method in ("Pause", "Stop"):
+            self.send("pause")
+        elif method == "Play":
+            self.play()
+        elif method == "PlayPause":
+            if self.active and self.status in ("playing", "buffering"):
+                self.send("pause")
+            else:
+                self.play()
+        elif method == "Seek":
+            self.send("seek", position_ms=max(0, (self.position_us() + args[0]) // 1000))
+        elif method == "SetPosition":
+            if args[0] == metadata_for(self.item)["mpris:trackid"].unpack():
+                self.send("seek", position_ms=max(0, args[1] // 1000))
+        elif method == "OpenUri":
+            uri = args[0]
+            if uri.startswith("https://open.spotify.com/"):
+                parts = [p for p in uri.split("?")[0].removeprefix("https://open.spotify.com/").split("/") if p]
+                if len(parts) < 2:
+                    raise ValueError(f"not a Spotify item link: {uri}")
+                uri = f"spotify:{parts[-2]}:{parts[-1]}"
+            self.play(uri)
+
+    def publish(self):
+        if self.reg_ids:
+            return
+        for iface in self.node.interfaces:
+            self.reg_ids.append(self.bus.register_object(OBJ_PATH, iface, self.on_call, self.on_get, self.on_set))
+        self.owner_id = Gio.bus_own_name_on_connection(self.bus, BUS_NAME, Gio.BusNameOwnerFlags.NONE, None, None)
+
+    def unpublish(self):
+        if self.owner_id:
+            Gio.bus_unown_name(self.owner_id)
+            self.owner_id = 0
+        for rid in self.reg_ids:
+            self.bus.unregister_object(rid)
+        self.reg_ids = []
+
+    def apply(self, ev):
+        """One Soloist event → state, signals (main thread)."""
+        before = self.snapshot()
+        old_pos = self.position_us()
+        old_track = (self.item or {}).get("uri")
+        t = ev.get("type")
+        if t == "auth_state":
+            self.logged_in = ev.get("logged_in", False)
+            self.active = ev.get("is_active", False)
+        elif t == "playback_state":
+            self.status = ev.get("status", "idle")
+            self.item = ev.get("item")
+            self.volume = ev.get("volume", self.volume)
+            self.active = ev.get("is_active", self.active)
+            opts = ev.get("options") or {}
+            self.shuffle = opts.get("shuffle", self.shuffle)
+            self.repeat = opts.get("repeat", self.repeat)
+            self.actions = ev.get("available_actions") or {}
+            self.set_anchor(ev.get("position"))
+        elif t == "track_changed":
+            self.item = ev.get("item")
+        elif t == "playback_changed":
+            self.status = ev.get("status", self.status)
+            if self.status not in ("playing", "buffering"):
+                # Freeze the clock until Soloist sends a fresh position_sync
+                self.anchor = (self.position_us() // 1000, time.time() * 1000, 0.0)
+        elif t == "volume_changed":
+            self.volume = ev.get("volume", self.volume)
+        elif t == "options_changed":
+            opts = ev.get("options") or {}
+            self.shuffle = opts.get("shuffle", self.shuffle)
+            self.repeat = opts.get("repeat", self.repeat)
+        elif t == "device_changed":
+            self.active = ev.get("is_active", self.active)
+        elif t == "position_sync":
+            self.set_anchor(ev.get("position"))
+        elif t == "error":
+            print("soloist error:", ev.get("message"), flush=True)
+        if t in ("track_changed", "device_changed", "playback_changed"):
+            self.send("get_state")  # refresh available actions and position
+
+        if self.logged_in:
+            self.publish()
+        else:
+            self.unpublish()
+        self.emit_changes(before)
+        # A jump of more than a second within the same track is a seek, not drift
+        if t in ("position_sync", "playback_state") and self.reg_ids \
+                and (self.item or {}).get("uri") == old_track and abs(self.position_us() - old_pos) > 1_000_000:
+            self.bus.emit_signal(None, OBJ_PATH, PLAYER_IFACE, "Seeked", GLib.Variant("(x)", (self.position_us(),)))
+        return False
+
+    def set_anchor(self, pos):
+        if pos:
+            self.anchor = (pos.get("position_ms", 0), pos.get("timestamp_ms", 0), pos.get("speed", 0.0))
+
+    def disconnected(self):
+        self.unpublish()
+        self.reset()
+        return False
+
+    # ── WEBSOCKET SIDE (asyncio thread) ───────────────────────────────────────
+    def send(self, command, **fields):
+        ws = self.ws
+        if ws is None:
+            return
+        msg = json.dumps({"type": "command", "command": command, **fields})
+        asyncio.run_coroutine_threadsafe(ws.send(msg), self.aio)
+
+    def endpoint(self):
+        try:
+            with open(os.path.join(DATA_DIR, "ws.port")) as f:
+                port = f.read().strip()
+            addr = "127.0.0.1"
+            try:
+                with open(os.path.join(DATA_DIR, "ws.addr")) as f:
+                    addr = f.read().strip() or addr
+            except OSError:
+                pass
+            if addr in ("0.0.0.0", "::"):
+                addr = "127.0.0.1"
+            return f"ws://{addr}:{port}"
+        except OSError:
+            return None
+
+    async def run_ws(self):
+        while True:
+            url = self.endpoint()
+            if url:
+                try:
+                    async with connect(url, max_size=None, ping_interval=20) as ws:
+                        self.ws = ws
+                        print("connected to", url, flush=True)
+                        # Soloist pushes the state on connect; ask anyway in case it did not
+                        await ws.send(json.dumps({"type": "command", "command": "get_auth_state"}))
+                        async for raw in ws:
+                            try:
+                                GLib.idle_add(self.apply, json.loads(raw))
+                            except ValueError:
+                                pass
+                except (OSError, Exception) as e:  # refused, closed, handshake errors
+                    print("soloist unreachable:", e, flush=True)
+                finally:
+                    self.ws = None
+                    GLib.idle_add(self.disconnected)
+            await asyncio.sleep(3)  # Soloist restarts on a new random port
+
+    def start(self):
+        threading.Thread(target=lambda: self.aio.run_until_complete(self.run_ws()), daemon=True).start()
+        self.loop.run()
+
+
+if __name__ == "__main__":
+    Bridge().start()

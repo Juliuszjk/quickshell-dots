@@ -25,10 +25,11 @@ Singleton {
     property bool busy:      false
     property bool loggingIn: false
 
-    // "/com/spotify/track/<id>" → "<id>"
+    // "/com/spotify/track/<id>" → "<id>". Not anchored at the end: an object-path
+    // trackid (Soloist's MPRIS bridge) stringifies as `QVariant(QDBusObjectPath, …("…"))`
     readonly property string trackId: {
         const raw = String(Media.spotify?.metadata?.["mpris:trackid"] ?? "")
-        const m = raw.match(/track[/:]([A-Za-z0-9]{22})$/)
+        const m = raw.match(/track[/:]([A-Za-z0-9]{22})(?![A-Za-z0-9])/)
         return m ? m[1] : ""
     }
 
