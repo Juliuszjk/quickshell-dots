@@ -114,7 +114,7 @@ Item {
         root.sleepMouse()
         root.activeMode   = ""
         root.activePrefix = ""
-        search.prepare(mode === "clipboard")
+        search.prepare()
 
         if (mode === "clipboard" || mode === "gif") {
             inputField.text = ""

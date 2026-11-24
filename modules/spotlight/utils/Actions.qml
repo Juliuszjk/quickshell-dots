@@ -40,7 +40,9 @@ Item {
 
         case "clip_text":
         case "clip_image":
-            execAndNotify(["bash", "-c", "cliphist list | grep -m1 '^" + item.action + "\t' | cliphist decode | wl-copy"], "Clipboard Restored", "Item copied to your clipboard")
+            // A stale id would pipe nothing into wl-copy and wipe the clipboard
+            execAndNotify(["bash", "-c", "if cliphist list | grep -q \"^$0\t\"; then cliphist decode \"$0\" | wl-copy && notify-send -a Spotlight -t 1500 'Clipboard Restored' 'Item copied to your clipboard'; "
+                         + "else notify-send -a Spotlight -t 1500 'Clipboard entry gone' 'It is no longer in the history'; fi", item.action])
             break
 
         case "ssh":

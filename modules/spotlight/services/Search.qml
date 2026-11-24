@@ -102,12 +102,15 @@ Item {
 
     // ── LIFECYCLE ─────────────────────────────────────────────────────────────
     // Fresh data each time Spotlight opens
-    function prepare(clipboard) {
+    function prepare() {
         windowEngine.refresh()
         webSearchEngine.refresh()
-        if (clipboard) clipboardEngine.refresh()
         root.reset()
     }
+
+    // On entering the mode rather than on open, so typing the prefix by hand gets
+    // fresh ids too: cliphist re-ids an entry each time it is restored
+    onModeChanged: if (mode === commands.cmdClip) clipboardEngine.refresh()
 
     function reset() {
         root.isSkinToneMode             = false

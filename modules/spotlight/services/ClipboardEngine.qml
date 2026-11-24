@@ -67,6 +67,8 @@ print(json.dumps(results))
     // Call refresh() to reload the clipboard history (e.g. when Spotlight opens).
     // Resets ready so callers can react via onReadyChanged.
     function refresh() {
+        // A killed run could leave a half-written thumbnail that is never decoded again
+        if (loader.running) return
         root.ready  = false
         loader.running = false
         loader.running = true

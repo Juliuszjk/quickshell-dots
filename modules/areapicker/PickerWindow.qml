@@ -4,7 +4,6 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import "../../theme.js" as Theme
 import "../../services" as Svc
 import "../../utils"
@@ -112,19 +111,23 @@ PanelWindow {
 
     // ── WINDOWS (once, at open) ───────────────────────────────────────────────
     // Visible windows of the monitor's workspace, most recently focused first,
-    // which is the order they're stacked in for the hit test
+    // which is the order they're stacked in for the hit test. An open special
+    // workspace sits above the regular one, so its windows come first
     Process {
         id: clients
-        command: ["hyprctl", "clients", "-j"]
+        command: ["sh", "-c", "printf '[%s,%s]' \"$(hyprctl clients -j)\" \"$(hyprctl monitors -j)\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                let list = []
-                try { list = JSON.parse(text) } catch (e) { return }
-                const ws = Hyprland.focusedMonitor?.activeWorkspace?.id
+                let list = [], mons = []
+                try { [list, mons] = JSON.parse(text) } catch (e) { return }
+                const mon = mons.find(m => m.name === win.screen?.name) ?? mons.find(m => m.focused)
+                if (!mon) return
+                const ws = mon.activeWorkspace?.name, special = mon.specialWorkspace?.name || ""
+                const layer = c => c.workspace?.name === special ? 0 : 1
                 const ox = win.screen ? win.screen.x : 0, oy = win.screen ? win.screen.y : 0
                 win.wins = list
-                    .filter(c => c.mapped && !c.hidden && c.workspace?.id === ws)
-                    .sort((a, b) => a.focusHistoryID - b.focusHistoryID)
+                    .filter(c => c.mapped && !c.hidden && (c.workspace?.name === ws || (special && c.workspace?.name === special)))
+                    .sort((a, b) => layer(a) - layer(b) || a.focusHistoryID - b.focusHistoryID)
                     .map(c => ({ name: c.class || c.title || "Window",
                                  x: c.at[0] - ox, y: c.at[1] - oy, w: c.size[0], h: c.size[1] }))
             }
