@@ -17,6 +17,7 @@ RowLayout {
     signal closeRequested()
     signal settingsRequested()
     signal performanceRequested()
+    signal mediaRequested()
     signal calendarRequested(string dateStr)
     signal powerAction(string action)
 
@@ -78,6 +79,6 @@ RowLayout {
     Tiles.MediaTile {
         id: media
         Layout.fillHeight: true
-        onCloseRequested:  root.closeRequested()
+        onMediaRequested:  root.mediaRequested()
     }
 }

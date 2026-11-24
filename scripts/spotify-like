@@ -1,18 +1,45 @@
 #!/usr/bin/env python3
-# spotify-like — like / unlike Spotify tracks through the Web API (/me/library),
-# for the heart in the Dashboard media tile and the Media tab.
+# spotify-like — Spotify Web API for the Dashboard: like / unlike tracks
+# (/me/library) for the heart, and the library and search for the Media tab.
 #   spotify-like login          sign in once (PKCE in the browser, no client secret)
 #   spotify-like check  <id>    prints "true" / "false"
 #   spotify-like save   <id>    adds the track to Liked Songs, prints "true"
 #   spotify-like remove <id>    removes it, prints "false"
+#   spotify-like playlists      JSON list of your playlists, Liked Songs first, then
+#                               by last played or pinned ("played": epoch, 0 = never),
+#                               with the Spotify-made ones you played or pinned
+#                               ("spotify": true) mixed in; "playedAt" is the last play
+#                               alone; hidden ones stay listed with "hidden": true
+#   spotify-like hide   <id>    hides a playlist (yours or Spotify-made) from the grid,
+#   spotify-like unhide <id>    or shows it again; prints {id, hidden}
+#   spotify-like tracks <id> [offset] [count] [--cached]
+#                               JSON {total, offset, items} of a playlist, `count`
+#                               (100) tracks per call ("liked" = Liked Songs)
+#   spotify-like album <id>     JSON {total, offset, items, name, sub, image}, all tracks
+#   spotify-like artist <id>    JSON {name, sub, image, tracks, albums}: popular tracks
+#                               (from search) and albums & singles
+#   spotify-like search <q>     JSON {tracks, playlists, albums, artists}
+#   spotify-like preview <link> JSON {id, uri, name, image} of a playlist link or URI
+#   spotify-like pin <link>     adds that playlist to the grid, prints its entry
+#   spotify-like capture        stores the tracks of the playlist Soloist is playing
+#                               (from its queue), prints {context, entry, tracks, at}
+# Spotify-made playlists (Discover Weekly, Daily Mix…) and ones you only follow are
+# closed to third-party apps and missing from /me/playlists. They are found in
+# /me/player/recently-played, named via the public oEmbed endpoint, and their
+# tracks are read from Soloist's queue while they play (`capture`); all of it is
+# kept in $XDG_STATE_HOME/quickshell/spotify-playlists.json. `tracks` prints
+# {"error": "unavailable", "cached": [...], "at": epoch} for them (--cached skips
+# the Web API).
 # Errors print "noauth" (not signed in) or "error: …" and exit non-zero.
 # The client id comes from private/private.json ("spotifyClientId"); tokens live
 # in $XDG_STATE_HOME/quickshell/spotify-token.json, outside the repo.
 import base64
+import fcntl
 import hashlib
 import http.server
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -20,15 +47,24 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
+from datetime import datetime
 
 SHELL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 PRIVATE = os.path.join(SHELL_DIR, "private", "private.json")
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "quickshell")
 TOKEN_FILE = os.path.join(STATE_DIR, "spotify-token.json")
+PLAYLISTS_FILE = os.path.join(STATE_DIR, "spotify-playlists.json")
+SOLOIST_API = os.path.join(SHELL_DIR, "scripts", "soloist-api")
+FRESH = 24 * 3600     # a capture merges with a cached list younger than this
+META_AGE = 7 * 86400  # oEmbed names and covers are refreshed after this
+META_RETRY = 86400    # a playlist oEmbed had no answer for is asked again after this
+META_BUDGET = 3       # seconds all oEmbed lookups of one `playlists` call may take
 
 PORT = 8888
 REDIRECT = f"http://127.0.0.1:{PORT}/callback"
-SCOPES = "user-library-read user-library-modify"
+SCOPES = "user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-read-recently-played"
 API = "https://api.spotify.com/v1/"
 ACCOUNTS = "https://accounts.spotify.com/"
 
@@ -61,6 +97,9 @@ def save_token(tok, old=None):
     # Spotify may or may not rotate the refresh token
     if "refresh_token" not in tok and old:
         tok["refresh_token"] = old.get("refresh_token")
+    # The scope check in access_token needs it on every refreshed token too
+    if "scope" not in tok and old:
+        tok["scope"] = old.get("scope", "")
     os.makedirs(STATE_DIR, exist_ok=True)
     fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
@@ -72,6 +111,10 @@ def access_token():
         with open(TOKEN_FILE) as f:
             tok = json.load(f)
     except (OSError, ValueError):
+        fail("noauth", 2)
+    # A token from before a scope was added gets 403 where it needs that scope,
+    # which get() takes for a hidden resource: sign in again instead
+    if not set(SCOPES.split()) <= set(tok.get("scope", "").split()):
         fail("noauth", 2)
     if time.time() < tok.get("expires_at", 0):
         return tok["access_token"]
@@ -100,6 +143,370 @@ def api(method, path, uris):
         fail(f"error: {method} {path} {e.code}")
     except urllib.error.URLError as e:
         fail(f"error: {e.reason}")
+
+
+def get(path, params=None):
+    """GET → parsed JSON; None when Spotify hides the resource (403/404)."""
+    url = path if path.startswith("https://") else API + path
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + access_token()})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            fail("noauth", 2)
+        if e.code in (403, 404):
+            return None
+        fail(f"error: GET {path} {e.code}")
+    except urllib.error.URLError as e:
+        fail(f"error: {e.reason}")
+
+
+def pages(path, params, cap):
+    """Follows `next` links until `cap` items → (items, total, found)."""
+    out, page = [], get(path, params)
+    found, total = page is not None, (page or {}).get("total", 0)
+    while page and len(out) < cap:
+        out += [i for i in page.get("items") or [] if i]
+        page = get(page["next"]) if page.get("next") else None
+    return out[:cap], total, found
+
+
+def image(images, want=300):
+    """Smallest image at least `want` px wide (Spotify lists them largest first)."""
+    images = [i for i in images or [] if i and i.get("url")]
+    if not images:
+        return ""
+    fits = [i for i in images if (i.get("width") or want) >= want]
+    return (fits[-1] if fits else images[0])["url"]
+
+
+def names(artists):
+    return ", ".join(a.get("name", "") for a in artists or [])
+
+
+def track(t):
+    album = t.get("album") or {}
+    return {"uri": t.get("uri", ""), "name": t.get("name", ""), "artists": names(t.get("artists")),
+            "album": album.get("name", ""), "duration": t.get("duration_ms", 0),
+            "image": image(album.get("images"), 64)}
+
+
+def playlist(p):
+    count = (p.get("items") or p.get("tracks") or {}).get("total", 0)
+    owner = (p.get("owner") or {}).get("display_name", "")
+    return {"id": p.get("id", ""), "uri": p.get("uri", ""), "name": p.get("name", ""),
+            "sub": f"{owner} · {count} songs" if owner else f"{count} songs",
+            "count": count, "image": image(p.get("images"))}
+
+
+# ── SPOTIFY-MADE PLAYLISTS ─────────────────────────────────────────────────────
+@contextmanager
+def playlists_state():
+    """Locked read-modify-write of the playlists file → its "playlists" dict."""
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(PLAYLISTS_FILE + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = read_state()
+        yield state
+        tmp = PLAYLISTS_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"playlists": state}, f)
+        os.replace(tmp, PLAYLISTS_FILE)
+
+
+def read_state():
+    try:
+        with open(PLAYLISTS_FILE) as f:
+            return json.load(f).get("playlists") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def liked_or_playlist(uri):
+    """A context URI → "liked" (Liked Songs), a playlist id, or ""."""
+    if uri.startswith("spotify:user:") and uri.endswith(":collection"):
+        return "liked"
+    return uri.rsplit(":", 1)[-1] if uri.startswith("spotify:playlist:") else ""
+
+
+def playlist_id(link):
+    m = re.search(r"playlist[/:]([A-Za-z0-9]{22})", link)
+    return m.group(1) if m else ""
+
+
+def oembed(pid, timeout=6):
+    """Public name and cover of any playlist → {name, image}; {} when Spotify has
+    none for it, None when oEmbed can't be reached."""
+    url = "https://open.spotify.com/oembed?" + urllib.parse.urlencode(
+        {"url": f"https://open.spotify.com/playlist/{pid}"})
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            res = json.load(r)
+    except (urllib.error.HTTPError, ValueError):
+        return {}
+    except OSError:   # unreachable or timed out
+        return None
+    return {"name": res.get("title") or "", "image": res.get("thumbnail_url") or ""} if res.get("title") else {}
+
+
+def meta_due(e, now):
+    """Whether a playlist needs a name and cover: none or an old one, and no
+    failed lookup in the last META_RETRY."""
+    if e.get("name") and now - e.get("metaAt", 0) < META_AGE:
+        return False
+    return now - e.get("metaFailAt", 0) >= META_RETRY
+
+
+def fill_meta(state, ids):
+    """Names and covers for `ids` (oEmbed), looked up in parallel within
+    META_BUDGET. One Spotify has no answer for is marked (metaFailAt) so it waits
+    META_RETRY; one cut off or unreachable is simply tried on the next call."""
+    now = time.time()
+    pool = ThreadPoolExecutor(max_workers=8)
+    jobs = {pool.submit(oembed, pid, META_BUDGET): pid for pid in ids}
+    try:
+        for job in as_completed(jobs, timeout=META_BUDGET):
+            meta = job.result()
+            if meta:
+                state.setdefault(jobs[job], {}).update(meta, metaAt=now)
+            elif meta is not None:
+                state.setdefault(jobs[job], {})["metaFailAt"] = now
+    except TimeoutError:
+        pass
+    # Running lookups end by their own timeout (the same budget)
+    pool.shutdown(wait=False, cancel_futures=True)
+
+
+def epoch(iso):
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return 0
+
+
+def recent(e):
+    """Sort key: last played, or when it was pinned."""
+    return max(e.get("played", 0), e.get("added", 0))
+
+
+def spotify_entry(pid, e):
+    n = len(e.get("tracks") or [])
+    entry = {"id": pid, "uri": f"spotify:playlist:{pid}", "name": e.get("name") or "Spotify playlist",
+             "sub": f"Spotify · {n} songs" if n else "Spotify", "count": n, "image": e.get("image", ""),
+             "spotify": True, "played": recent(e), "playedAt": e.get("played", 0)}
+    if e.get("hidden"):
+        entry["hidden"] = True
+    return entry
+
+
+def cmd_playlists():
+    me = get("me") or {}
+    liked = get("me/tracks", {"limit": 1}) or {}
+    raw = pages("me/playlists", {"limit": 50}, 500)[0]
+    # The few Spotify-owned ones /me/playlists still lists count as Spotify-made
+    own = [{**playlist(p), "spotify": (p.get("owner") or {}).get("id") == "spotify"} for p in raw]
+    own_ids = {p["id"] for p in own}
+
+    # Playlist and Liked Songs contexts of the last 50 plays: when each was last
+    # played (Liked Songs is kept as "liked")
+    played = {}
+    for item in (get("me/player/recently-played", {"limit": 50}) or {}).get("items") or []:
+        uri = ((item or {}).get("context") or {}).get("uri") or ""
+        pid = liked_or_playlist(uri)
+        if pid:
+            played[pid] = max(played.get(pid, 0), epoch(item.get("played_at")))
+
+    # oEmbed outside the lock (network), then merge into a fresh read
+    known, now = read_state(), time.time()
+    meta = {}
+    fill_meta(meta, [pid for pid in set(known) | set(played)
+                     if pid not in own_ids and pid != "liked" and meta_due(known.get(pid) or {}, now)])
+    with playlists_state() as state:
+        for pid, ts in played.items():
+            e = state.setdefault(pid, {})
+            e["played"] = max(e.get("played", 0), ts)
+        for pid, m in meta.items():
+            state.setdefault(pid, {}).update(m)
+        snapshot = {pid: dict(e) for pid, e in state.items()}
+
+    for p in own:
+        e = snapshot.get(p["id"], {})
+        p["played"], p["playedAt"] = recent(e), e.get("played", 0)
+        if e.get("hidden"):
+            p["hidden"] = True
+    # Entries of your own playlists (played, hidden) have no name: only named
+    # ones not in /me/playlists are Spotify-made
+    rest = own + [spotify_entry(pid, e) for pid, e in snapshot.items()
+                  if pid not in own_ids and pid != "liked" and e.get("name")]
+    rest.sort(key=lambda p: -p["played"])   # stable: never-played ones keep Spotify's order
+    out = [{"id": "liked", "uri": f"spotify:user:{me.get('id', '')}:collection", "name": "Liked Songs",
+            "sub": f"{liked.get('total', 0)} songs", "count": liked.get("total", 0), "image": "", "played": 0,
+            "playedAt": (snapshot.get("liked") or {}).get("played", 0), "spotify": False}]
+    print(json.dumps(out + rest))
+
+
+def cmd_hide(link, hidden):
+    pid = playlist_id(link) or (link if re.fullmatch(r"[A-Za-z0-9]{22}", link) else "")
+    if not pid:
+        fail("error: Liked Songs can't be hidden" if link == "liked" else "error: not a playlist id")
+    with playlists_state() as state:
+        e = state.setdefault(pid, {})
+        if hidden:
+            e["hidden"] = True
+        else:
+            e.pop("hidden", None)
+            if not e:   # nothing else was known about it
+                del state[pid]
+    print(json.dumps({"id": pid, "hidden": hidden}))
+
+
+def cmd_preview(link, pin=False):
+    pid = playlist_id(link)
+    if not pid:
+        fail("error: not a playlist link")
+    meta = oembed(pid)
+    if not meta:
+        fail("error: playlist not found")
+    if not pin:
+        print(json.dumps({"id": pid, "uri": f"spotify:playlist:{pid}", **meta}))
+        return
+    with playlists_state() as state:
+        e = state.setdefault(pid, {})
+        e.update(meta, metaAt=time.time(), added=time.time(), pinned=True)
+        entry = spotify_entry(pid, e)
+    print(json.dumps(entry))
+
+
+def cmd_capture():
+    """Soloist's queue → the playing playlist's tracks in the state file."""
+    try:
+        out = subprocess.run([SOLOIST_API, "context"], capture_output=True, text=True, timeout=8).stdout
+        ctx = json.loads(out)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        fail("error: soloist did not answer")
+    uri = ctx.get("context") or ""
+    if liked_or_playlist(uri) == "liked":
+        now = time.time()
+        with playlists_state() as state:
+            state.setdefault("liked", {})["played"] = now
+        print(json.dumps({"context": uri, "entry": {"id": "liked", "played": 0, "playedAt": now}}))
+        return
+    if not uri.startswith("spotify:playlist:"):
+        print(json.dumps({"context": uri}))
+        return
+    pid = uri.rsplit(":", 1)[-1]
+    tracks, seen = [], set()
+    for t in ctx.get("previous", []) + [ctx.get("current")] + ctx.get("upcoming", []):
+        if t and t.get("uri", "").startswith("spotify:track:") and t["uri"] not in seen:
+            seen.add(t["uri"])
+            tracks.append(t)
+    meta = {} if (read_state().get(pid) or {}).get("name") else (oembed(pid) or {})
+    now = time.time()
+    with playlists_state() as state:
+        e = state.setdefault(pid, {})
+        e.update(meta)
+        if meta:
+            e["metaAt"] = now
+        # Tracks that fell out of Soloist's history were played earlier
+        if now - e.get("tracksAt", 0) < FRESH:
+            tracks = [t for t in e.get("tracks") or [] if t["uri"] not in seen] + tracks
+        if tracks:
+            e["tracks"], e["tracksAt"] = tracks, now
+        e["played"] = now
+        res = {"context": uri, "entry": spotify_entry(pid, e), "tracks": e.get("tracks") or [],
+               "at": e.get("tracksAt", 0)}
+    print(json.dumps(res))
+
+
+# ── LIBRARY ────────────────────────────────────────────────────────────────────
+def cmd_tracks(pid, offset=0, count=100, cached_only=False):
+    def cached():
+        e = read_state().get(pid) or {}
+        print(json.dumps({"error": "unavailable", "cached": e.get("tracks") or [], "at": e.get("tracksAt", 0)}))
+
+    if cached_only:
+        return cached()
+    params = {"limit": 50, "offset": offset}
+    if pid == "liked":
+        items, total, found = pages("me/tracks", params, count)
+    else:
+        # /items is the current name of /tracks; older apps still get /tracks
+        items, total, found = pages(f"playlists/{pid}/items", params, count)
+        if not found:
+            items, total, found = pages(f"playlists/{pid}/tracks", params, count)
+    if not found:  # Spotify-made playlists are hidden from third-party apps
+        return cached()
+    tracks = [i.get("item") or i.get("track") for i in items]
+    print(json.dumps({"total": total, "offset": offset, "items":
+                      [track(t) for t in tracks if t and t.get("uri", "").startswith("spotify:track:")]}))
+
+
+def cmd_search(query):
+    res = get("search", {"q": query, "type": "track,playlist,album,artist", "limit": 10}) or {}
+    items = lambda k: [i for i in (res.get(k) or {}).get("items") or [] if i]
+    print(json.dumps({
+        "tracks": [track(t) for t in items("tracks")],
+        "playlists": [playlist(p) for p in items("playlists")],
+        "albums": [{"id": a.get("id", ""), "uri": a.get("uri", ""), "name": a.get("name", ""),
+                    "sub": names(a.get("artists")), "image": image(a.get("images"))} for a in items("albums")],
+        "artists": [{"id": a.get("id", ""), "uri": a.get("uri", ""), "name": a.get("name", ""), "sub": "Artist",
+                     "image": image(a.get("images"))} for a in items("artists")],
+    }))
+
+
+def year(a):
+    return (a.get("release_date") or "")[:4]
+
+
+def cmd_album(aid):
+    a = get(f"albums/{aid}")
+    if not a:
+        print(json.dumps({"error": "unavailable"}))
+        return
+    page, items = a.get("tracks") or {}, []
+    while page and len(items) < 500:
+        items += [t for t in page.get("items") or [] if t]
+        page = get(page["next"]) if page.get("next") else None
+    # Album tracks come without the album: give them its name and cover
+    info = {"name": a.get("name", ""), "images": a.get("images")}
+    tracks = [track({**t, "album": info}) for t in items if t.get("uri", "").startswith("spotify:track:")]
+    sub = " · ".join(x for x in (names(a.get("artists")), year(a), f"{len(tracks)} songs") if x)
+    print(json.dumps({"total": len(tracks), "offset": 0, "items": tracks, "name": a.get("name", ""),
+                      "sub": sub, "image": image(a.get("images"))}))
+
+
+def cmd_artist(aid):
+    a = get(f"artists/{aid}")
+    if not a:
+        print(json.dumps({"error": "unavailable"}))
+        return
+    # /artists/{id}/top-tracks is closed to development-mode apps (403); the
+    # search's own ranking of the artist's name is the closest stand-in
+    tracks, seen = [], set()
+    for offset in (0, 10):   # search pages hold at most 10 for these apps
+        res = get("search", {"q": a.get("name", ""), "type": "track", "limit": 10, "offset": offset}) or {}
+        for t in (res.get("tracks") or {}).get("items") or []:
+            key = (t or {}).get("name", "").lower()
+            if t and key not in seen and any(x.get("id") == aid for x in t.get("artists") or []):
+                seen.add(key)
+                tracks.append(track(t))
+    albums, seen = [], set()
+    page = get(f"artists/{aid}/albums", {"include_groups": "album,single", "limit": 10})
+    while page and len(albums) < 30:
+        for al in page.get("items") or []:
+            key = (al or {}).get("name", "").lower()
+            if al and key not in seen:
+                seen.add(key)
+                kind = "Single" if al.get("album_type") == "single" else "Album"
+                albums.append({"id": al.get("id", ""), "uri": al.get("uri", ""), "name": al.get("name", ""),
+                               "sub": " · ".join(x for x in (kind, year(al)) if x),
+                               "image": image(al.get("images"))})
+        page = get(page["next"]) if page.get("next") else None
+    print(json.dumps({"name": a.get("name", ""), "sub": "Artist", "image": image(a.get("images")),
+                      "tracks": tracks[:10], "albums": albums[:30]}))
 
 
 def login():
@@ -152,6 +559,24 @@ def main():
     cmd = sys.argv[1]
     if cmd == "login":
         return login()
+    if cmd == "playlists":
+        return cmd_playlists()
+    if cmd == "capture":
+        return cmd_capture()
+    if cmd in ("hide", "unhide") and len(sys.argv) >= 3:
+        return cmd_hide(sys.argv[2], cmd == "hide")
+    if cmd in ("tracks", "search", "album", "artist", "preview", "pin") and len(sys.argv) >= 3:
+        if cmd == "tracks":
+            args = [x for x in sys.argv[3:] if x != "--cached"]
+            return cmd_tracks(sys.argv[2], int(args[0]) if args else 0,
+                              min(1000, int(args[1])) if len(args) > 1 else 100, "--cached" in sys.argv)
+        if cmd == "album":
+            return cmd_album(sys.argv[2])
+        if cmd == "artist":
+            return cmd_artist(sys.argv[2])
+        if cmd in ("preview", "pin"):
+            return cmd_preview(sys.argv[2], cmd == "pin")
+        return cmd_search(" ".join(sys.argv[2:]))
     if len(sys.argv) < 3 or cmd not in ("check", "save", "remove"):
         fail("usage: spotify-like login | check|save|remove <track-id>")
     uri = "spotify:track:" + sys.argv[2].rsplit("/", 1)[-1].rsplit(":", 1)[-1]

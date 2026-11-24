@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+# soloist-api — one-shot calls to Spotify Soloist's local WebSocket API for the
+# Dashboard's Media tab (the `soloist ctl` CLI prints the queue only as text).
+#   soloist-api queue [n]              JSON [{uri, name, artists, album, duration, image}]
+#                                      of the next n tracks (default 10)
+#   soloist-api context                JSON {context, previous, current, upcoming}: the
+#                                      playing context's URI and its tracks around the
+#                                      current one (Soloist keeps ~80 upcoming; tracks
+#                                      you queued yourself are left out)
+#   soloist-api play <uri> [--shuffle] plays a track / album / playlist / artist URI;
+#                                      takes over playback first when another device
+#                                      is active, and turns shuffle on with --shuffle
+#   soloist-api skip <n>               skips n tracks (Next n times), so the n-th track
+#                                      of the queue plays within the same context
+# Errors print "error: …" and exit 1; prints "ok" after a play or skip was accepted.
+import asyncio
+import json
+import os
+import sys
+
+from websockets.asyncio.client import connect
+from websockets.exceptions import WebSocketException
+
+DATA_DIR = os.environ.get("SOLOIST_DATA_DIR") or os.path.join(
+    os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "soloist")
+TIMEOUT = 4
+
+
+def fail(msg):
+    print("error: " + msg)
+    sys.exit(1)
+
+
+def endpoint():
+    try:
+        with open(os.path.join(DATA_DIR, "ws.port")) as f:
+            port = f.read().strip()
+    except OSError:
+        fail("soloist is not running")
+    addr = "127.0.0.1"
+    try:
+        with open(os.path.join(DATA_DIR, "ws.addr")) as f:
+            addr = f.read().strip() or addr
+    except OSError:
+        pass
+    if addr in ("0.0.0.0", "::"):
+        addr = "127.0.0.1"
+    return f"ws://{addr}:{port}"
+
+
+def name(entity):
+    return (((entity or {}).get("decorations") or {}).get("identity") or {}).get("name") or ""
+
+
+def entry(item):
+    deco = item.get("decorations") or {}
+    covers = {c.get("size"): c.get("url") for c in (deco.get("visual_identity") or {}).get("cover") or []}
+    artists = [name(c.get("entity")) for c in deco.get("creators") or []]
+    return {"uri": item.get("uri", ""), "name": name(item), "artists": ", ".join(a for a in artists if a),
+            "album": name((deco.get("parent") or {}).get("entity")),
+            "duration": (deco.get("playback") or {}).get("duration_ms") or 0,
+            "image": covers.get("small") or covers.get("default") or ""}
+
+
+async def wait_for(ws, kind, command=None):
+    """Next event of `kind` (a command_result for `command`)."""
+    while True:
+        ev = json.loads(await ws.recv())
+        if ev.get("type") == "error":
+            fail(ev.get("message") or "soloist error")
+        if ev.get("type") == kind and (command is None or ev.get("command") == command):
+            return ev
+
+
+async def send(ws, command, **fields):
+    await ws.send(json.dumps({"type": "command", "command": command, **fields}))
+
+
+async def queue(ws, n):
+    await send(ws, "get_queue", limit=n)
+    ev = await wait_for(ws, "queue_changed")
+    print(json.dumps([entry(e.get("item") or {}) for e in (ev.get("upcoming") or [])[:n] if e.get("item")]))
+
+
+async def context(ws):
+    await send(ws, "get_state")
+    state = await wait_for(ws, "playback_state")
+    await send(ws, "get_queue", limit=0)   # 0 = everything Soloist holds
+    ev = await wait_for(ws, "queue_changed")
+    tracks = lambda key: [entry(e["item"]) for e in ev.get(key) or []
+                          if e.get("item") and e.get("source", "context") == "context"]
+    item = state.get("item")
+    print(json.dumps({"context": (state.get("context") or {}).get("uri", ""),
+                      "previous": tracks("previous"), "current": entry(item) if item else None,
+                      "upcoming": tracks("upcoming")}))
+
+
+async def play(ws, uri, shuffle):
+    await send(ws, "get_auth_state")
+    auth = await wait_for(ws, "auth_state")
+    if not auth.get("logged_in"):
+        fail("soloist is not signed in")
+    if not auth.get("is_active"):
+        await send(ws, "activate")   # as the MPRIS bridge's Play: the next command follows at once
+    if shuffle:
+        await send(ws, "set_shuffle", enabled=True)
+    await send(ws, "play", uri=uri)
+    res = await wait_for(ws, "command_result", "play")
+    # Soloist reports a refused command as an "error" event (see wait_for) and
+    # answers {type, command} otherwise; a result that carries a failure anyway
+    # isn't taken for "ok"
+    if res.get("error") or res.get("success") is False:
+        fail(res.get("message") or res.get("error") or "play failed")
+    print("ok")
+
+
+async def skip(ws, n):
+    await send(ws, "get_state")
+    uri = ((await wait_for(ws, "playback_state")).get("item") or {}).get("uri")
+    # One Next at a time: each waits until the track changed, so none is lost
+    # to a skip still in flight
+    for _ in range(n):
+        await send(ws, "skip_next")
+        while True:
+            ev = json.loads(await ws.recv())
+            if ev.get("type") == "error":
+                fail(ev.get("message") or "soloist error")
+            now = (ev.get("item") or {}).get("uri")
+            if ev.get("type") in ("track_changed", "playback_state") and now and now != uri:
+                uri = now
+                break
+    print("ok")
+
+
+async def main(args):
+    async with connect(endpoint(), max_size=None) as ws:
+        if args[0] == "queue":
+            await queue(ws, int(args[1]) if len(args) > 1 else 10)
+        elif args[0] == "context":
+            await context(ws)
+        elif args[0] == "skip":
+            await skip(ws, int(args[1]))
+        else:
+            await play(ws, args[1], "--shuffle" in args[2:])
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if (not a or a[0] not in ("queue", "context", "play", "skip") or (a[0] in ("play", "skip") and len(a) < 2)
+            or (a[0] == "skip" and not a[1].isdigit())):
+        fail("usage: soloist-api queue [n] | context | play <uri> [--shuffle] | skip <n>")
+    # Each skip waits for its track change
+    timeout = TIMEOUT + (int(a[1]) if a[0] == "skip" else 0)
+    try:
+        asyncio.run(asyncio.wait_for(main(a), timeout))
+    except (asyncio.TimeoutError, TimeoutError):
+        fail("soloist did not answer")
+    except OSError as e:
+        fail(f"soloist unreachable ({e})")
+    except WebSocketException as e:
+        fail(f"soloist connection failed ({e})")

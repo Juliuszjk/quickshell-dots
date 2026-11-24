@@ -2,49 +2,160 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
-import "../../../components/widgets"
 import "../../../utils"
 import "../media" as Media
+import "../shared" as Shared
 
-// MediaTab — Caelestia's media page on Svc.Media: the cover with the cava
-// visualiser, the track details and controls, and synced lyrics from lrclib.net
-// with the player selector, over slowly drifting shapes. Cava runs and lyrics
-// are fetched only while this tab is shown.
+// MediaTab — the Dashboard's music page ("C · Search first"), Spotify only: a
+// big search field over a content card on the left (the home: recently played,
+// made for you, your playlists → an opened playlist, album or artist, with a
+// breadcrumb back; typing shows search results), and the now-playing column for
+// Svc.Media.spotify on the right ("Playing from" and Up next open the playing
+// playlist on the left), over
+// the old tab's slowly drifting shapes. The Lyrics toggle (or Ctrl+L) turns the
+// left side into synced lyrics with a header in the search field's place; the
+// toggle, Ctrl+L, the header's close button or Esc go back to the view it came
+// from. The library
+// (Svc.SpotifyLibrary) is fetched only while this tab is shown.
 
 Item {
     id: root
 
-    property bool active: true
+    property bool active:    true
+    property real maxHeight: 500
 
-    readonly property var player: Svc.Media.active
+    // Opened playlists, albums and artists, the shown one last (an album opened
+    // from an artist sits on top of it); empty = the playlist grid. Search
+    // results cover the left side while typing.
+    property var    stack:      []
+    property string returnTo:   ""      // query the first one was opened from (crumb back)
+    property bool   lyricsMode: false
+    // Every album / artist / playlist opened this session by URI, so "Playing
+    // from" can name an album or artist Soloist plays
+    property var    opened:     ({})
+    readonly property var playingFrom: Svc.SpotifyLibrary.playingFrom
+                                     ?? root.opened[Svc.SpotifyLibrary.contextUri] ?? null
 
-    implicitHeight: 330
+    readonly property var    shown: root.stack.length > 0 ? root.stack[root.stack.length - 1] : null
+    readonly property string view:  !root.shown ? "grid" : root.shown.kind === "artist" ? "artist" : "playlist"
+    readonly property string crumbFrom: root.stack.length > 1 ? root.stack[root.stack.length - 2].name
+                                      : root.returnTo !== "" ? "Search “" + root.returnTo.trim() + "”" : "Your playlists"
+
+    readonly property bool searching: search.text.trim() !== ""
+    readonly property var  player:    Svc.Media.spotify
+
+    implicitHeight: root.maxHeight
+
+    Binding {
+        target:   Svc.SpotifyLibrary
+        property: "running"
+        value:    root.active
+    }
+    // A destroyed Binding doesn't restore the old value
+    Component.onDestruction: {
+        Svc.SpotifyLibrary.running = false
+        if (root.ticking) Motion.release()
+    }
+
+    // Typing goes straight into the search field while the tab is shown
+    Component.onCompleted: {
+        if (root.active) search.focusInput()
+        updateLyrics()
+        if (root.ticking) Motion.acquire()
+    }
+    onActiveChanged: { if (root.active) search.focusInput(); updateLyrics() }
 
     // ── MOTION ────────────────────────────────────────────────────────────────
-    // The cover and the background shapes step on the shared Motion clock
+    // The background shapes step on the shared 60 fps clock, only while shown
+    // and playing
     readonly property bool ticking: root.active && root.visible && (root.player?.isPlaying ?? false)
-    onTickingChanged:        ticking ? Motion.acquire() : Motion.release()
-    Component.onCompleted:   { if (ticking) Motion.acquire(); updateLyrics() }
+    onTickingChanged: ticking ? Motion.acquire() : Motion.release()
 
     Connections {
         target:  Motion
         enabled: root.ticking
-        function onTick(dt) {
-            cover.step(dt)
-            shapes.step(dt)
-        }
+        function onTick(dt) { shapes.step(dt) }
     }
 
-    Binding {
-        target:   Svc.Cava
-        property: "running"
-        value:    root.active && (root.player?.isPlaying ?? false)
+    // ── NAVIGATION ────────────────────────────────────────────────────────────
+    // Opening from search starts a new trail back to that query
+    function open(item) {
+        root.remember(item)
+        if (root.searching || root.stack.length === 0) {
+            root.returnTo = root.searching ? search.text : ""
+            root.stack = [item]
+        } else {
+            root.stack = root.stack.concat([item])
+        }
+        root.show(item)
+        search.text = ""
+        search.focusInput()
     }
-    // A destroyed Binding doesn't restore the old value, so stop cava explicitly
-    // when the tab is unloaded (closing the drawer or switching tabs)
-    Component.onDestruction: {
-        if (ticking) Motion.release()
-        Svc.Cava.running = false
+    // From the player column: a fresh trail with just that list, out of lyrics
+    // mode and search
+    function openFresh(item) {
+        root.remember(item)
+        if (root.lyricsMode) root.setLyrics(false)
+        search.text = ""
+        root.returnTo = ""
+        if (!(root.stack.length === 1 && root.shown.uri === item.uri)) {
+            root.stack = [item]
+            root.show(item)
+        }
+        search.focusInput()
+    }
+    function remember(item) {
+        if (!item.uri || root.opened[item.uri]) return
+        const o = Object.assign({}, root.opened)   // a new object, so playingFrom re-evaluates
+        o[item.uri] = item
+        root.opened = o
+    }
+    function show(item) {
+        if (item.kind === "artist") Svc.SpotifyLibrary.openArtist(item)
+        else Svc.SpotifyLibrary.openPlaylist(item)
+    }
+    function back() {
+        root.stack = root.stack.slice(0, -1)
+        if (root.shown) {
+            root.show(root.shown)
+        } else {
+            Svc.SpotifyLibrary.closePlaylist()
+            Svc.SpotifyLibrary.closeArtist()
+            if (root.returnTo !== "") search.text = root.returnTo
+            root.returnTo = ""
+        }
+        search.focusInput()
+    }
+    // A pasted playlist link: pin it (or open it when it's already there)
+    function pinPasted() {
+        const lib = Svc.SpotifyLibrary
+        lib.pin(() => {
+            const p = lib.playlists.find(x => x.id === lib.pinId)
+            search.text = ""
+            if (p) root.open(p)
+        })
+    }
+    function setLyrics(on) {
+        root.lyricsMode = on
+        if (on) root.forceActiveFocus()
+        else search.focusInput()
+    }
+
+    // Esc closes the home's context menu, leaves lyrics mode, then clears the
+    // search; otherwise it goes on to the drawer, which closes
+    Keys.onEscapePressed: (event) => {
+        if (home.menuOpen) home.closeMenu()
+        else if (root.lyricsMode) root.setLyrics(false)
+        else if (root.searching) search.text = ""
+        else event.accepted = false
+    }
+    // Ctrl+L toggles lyrics mode; plain letters belong to the search field, which
+    // passes unknown Ctrl combinations up to here
+    Keys.onPressed: (event) => {
+        if (event.key === Qt.Key_L && (event.modifiers & Qt.ControlModifier)) {
+            root.setLyrics(!root.lyricsMode)
+            event.accepted = true
+        }
     }
 
     // ── LYRICS ────────────────────────────────────────────────────────────────
@@ -55,76 +166,126 @@ Item {
                                              root.player.lengthSupported ? root.player.length : 0)
         else Svc.Lyrics.clearTrack()
     }
-    onTrackKeyChanged:     updateLyrics()
-    onActiveChanged:       updateLyrics()
+    onTrackKeyChanged: updateLyrics()
 
-    Rectangle {
+    // Behind the whole tab
+    Media.BackgroundShapes {
+        id: shapes
         anchors.fill: parent
-        radius: Theme.radiusOuter
-        color:  Theme.subtleFill
-        clip:   true
-
-        Media.BackgroundShapes { id: shapes; anchors.fill: parent }
     }
 
     RowLayout {
-        anchors { fill: parent; margins: Theme.padCard + 4 }
-        spacing: 24
+        anchors.fill: parent
+        spacing: Theme.gapCard
 
-        Media.CoverVisualiser {
-            id: cover
-            Layout.fillHeight:     true
-            Layout.preferredWidth: 280
-        }
-
-        // Nothing playing
+        // ── LEFT ──────────────────────────────────────────────────────────────
         ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            visible: !root.player
-            spacing: 8
+            Layout.fillWidth:  true
+            Layout.fillHeight: true
+            spacing: Theme.gapCard
 
-            ScallopShape {
-                Layout.alignment: Qt.AlignHCenter
-                implicitSize: 96
-                lobes:  4
-                color:  Qt.alpha(Theme.accent, 0.2)
+            Item {
+                Layout.fillWidth:       true
+                Layout.preferredHeight: Theme.btnH
 
-                Text {
-                    anchors.centerIn: parent
-                    text:           "󰲸"
-                    font.family:    Theme.iconFont
-                    font.pixelSize: 40
-                    color:          Theme.accent
+                Media.SearchField {
+                    id: search
+                    anchors.fill: parent
+                    opacity: root.lyricsMode ? 0 : 1
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+
+                    onTextChanged: Svc.SpotifyLibrary.setQuery(text)
+                    onTabPressed:  if (root.searching) results.nextFilter()
+                    // Enter plays the first track of the current results, or pins a pasted playlist
+                    onAccepted: {
+                        const lib = Svc.SpotifyLibrary
+                        const first = (lib.results.tracks ?? [])[0]
+                        if (lib.pinId !== "") root.pinPasted()
+                        else if (root.searching && first && lib.resultsFor === text.trim()) lib.play(first.uri, false)
+                    }
+                }
+                Media.LyricsHeader {
+                    anchors.fill: parent
+                    opacity: root.lyricsMode ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    onCloseRequested: root.setLyrics(false)
                 }
             }
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text:           "Nothing playing"
-                font.family:    Theme.textFont
-                font.pixelSize: 22
-                font.weight:    600
-                color:          Theme.fgMain
-            }
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text:           "Play something for it to show up here!"
-                font.family:    Theme.textFont
-                font.pixelSize: 14
-                color:          Theme.fgMuted
+
+            // One view at a time; switching cross-fades
+            Shared.Tile {
+                Layout.fillWidth:  true
+                Layout.fillHeight: true
+                clip: true
+
+                Item {
+                    anchors.fill: parent
+                    opacity: !root.lyricsMode && !root.searching && root.view === "grid" ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.HomeView {
+                        id: home
+                        anchors { fill: parent; margins: Theme.padCard }
+                        onOpenRequested: p => root.open(p)
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    opacity: !root.lyricsMode && !root.searching && root.view === "playlist" ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.PlaylistView {
+                        anchors { fill: parent; margins: Theme.padCard }
+                        from: root.crumbFrom
+                        onBackRequested: root.back()
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    opacity: !root.lyricsMode && !root.searching && root.view === "artist" ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.ArtistView {
+                        anchors { fill: parent; margins: Theme.padCard }
+                        from: root.crumbFrom
+                        onBackRequested:  root.back()
+                        onAlbumRequested: a => root.open(a)
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    opacity: !root.lyricsMode && root.searching ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.SearchResults {
+                        id: results
+                        anchors { fill: parent; margins: Theme.padCard }
+                        onOpenRequested: item => root.open(item)
+                        onPinRequested:  root.pinPasted()
+                    }
+                }
+                Item {
+                    anchors.fill: parent
+                    opacity: root.lyricsMode ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.LyricList {
+                        anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
+                    }
+                }
             }
         }
 
-        Media.Details {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            visible: !!root.player
-        }
-
-        Media.LyricsPanel {
+        // ── NOW PLAYING ───────────────────────────────────────────────────────
+        Media.NowPlaying {
+            Layout.preferredWidth: 262
             Layout.fillHeight:     true
-            Layout.preferredWidth: 270
-            visible: !!root.player
+            lyricsOn:        root.lyricsMode
+            contextEntry:    root.playingFrom
+            onLyricsToggled: root.setLyrics(!root.lyricsMode)
+            onOpenRequested: e => root.openFresh(e)
         }
     }
 }

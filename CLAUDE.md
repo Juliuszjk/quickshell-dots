@@ -131,7 +131,7 @@ private/       private.json (git-ignored) + private.example.json
   fresh into the scratchpad when needed. Opens only by pushing the pointer against the
   top edge (no keybind, keep IPC), disabled over fullscreen, always opens on the
   Dashboard tab, every tab has the same width.
-- **MediaTile is Spotify-only on purpose**; the Media tab follows `Svc.Media.active`.
+- **MediaTile and the Media tab are Spotify-only on purpose** (`Svc.Media.spotify`, no player picker).
 - **Spotify like:** Web API via `scripts/spotify-like` (PKCE, only `spotifyClientId` in
   private.json, tokens in `$XDG_STATE_HOME/quickshell/`, needs Premium).
 - **Gotchas:** skip nvidia-smi while the dGPU's runtime_status is `suspended` (never wake

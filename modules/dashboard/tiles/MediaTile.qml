@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Qt5Compat.GraphicalEffects
 import "../../../components" as Lib
 import "../../../services" as Svc
@@ -9,7 +8,7 @@ import "../shared" as Shared
 
 // MediaTile — the Dashboard's media column (Spotify, see Svc.Media): round cover,
 // title and artist, seek bar and playback buttons, after Caelestia's dashboard
-// media block. Clicking the cover focuses Spotify, the heart likes the track
+// media block. Clicking the cover opens the Media tab, the heart likes the track
 // (SpotifyLike); Space toggles playback while the pointer is over the tile.
 
 Shared.Tile {
@@ -24,7 +23,7 @@ Shared.Tile {
     readonly property real lenSec: root.player?.lengthSupported ? root.player.length : 0
     readonly property real posSec: root.player ? Math.max(0, Math.min(root.lenSec || Infinity, root.player.position)) : 0
 
-    signal closeRequested()
+    signal mediaRequested()
 
     function togglePlaying() { playBtn.togglePlaying() }
 
@@ -89,10 +88,7 @@ Shared.Tile {
             MouseArea {
                 anchors.fill: parent
                 cursorShape:  Qt.PointingHandCursor
-                onClicked: {
-                    Quickshell.execDetached(["bash", "-lc", "pgrep -x spotify >/dev/null && hyprctl dispatch \"hl.dsp.focus({ window = 'class:Spotify' })\""])
-                    root.closeRequested()
-                }
+                onClicked:    root.mediaRequested()
             }
         }
 

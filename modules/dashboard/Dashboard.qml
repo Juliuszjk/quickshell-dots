@@ -224,6 +224,13 @@ Scope {
                 onRunningChanged: if (!running) drawer.bulge = 0
             }
 
+            // The Media tab's search field takes the keys while it is shown; any
+            // other tab hands them back to the drawer (Escape, Space)
+            Connections {
+                target: root
+                function onCurrentTabChanged() { if (root.currentTab !== root.tabMedia) drawer.forceActiveFocus() }
+            }
+
             Keys.onEscapePressed: root.hide()
             Keys.onPressed: (event) => {
                 if (event.key === Qt.Key_Space && dashLoader.item?.mediaTile?.hovered) {
@@ -303,6 +310,7 @@ Scope {
                                 onCloseRequested:       root.hide()
                                 onSettingsRequested:    { root.hide(); root.settingsRequested() }
                                 onPerformanceRequested: root.currentTab = root.tabPerformance
+                                onMediaRequested:       root.currentTab = root.tabMedia
                                 onCalendarRequested:    dateStr => { root.hide(); root.calendarRequested(dateStr) }
                                 onPowerAction: act => {
                                     root.hide()
@@ -316,7 +324,10 @@ Scope {
                             visible: active
                             Layout.preferredWidth:  body.tabWidth
                             Layout.preferredHeight: item ? item.implicitHeight : 0
-                            sourceComponent: Pages.MediaTab { active: root.open }
+                            sourceComponent: Pages.MediaTab {
+                                active:    root.open
+                                maxHeight: body.tabHeight
+                            }
                         }
 
                         Loader {
