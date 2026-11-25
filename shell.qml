@@ -36,9 +36,10 @@ ShellRoot {
     DashboardModule.Dashboard {
         id: dashboard
         tabW:     mainBar.titleW
-        tabShown: mainBar.visible && Svc.BarStyle.merged
+        tabShown: !mainBar.hidden && Svc.BarStyle.merged
     }
-    BarModule.Bar                       { id: mainBar; visible: !Svc.FocusMode.active }
+    // Focus mode hides it, apart from a side revealed from the top edge
+    BarModule.Bar                       { id: mainBar }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
     AreaPickerModule.AreaPicker         { id: areaPicker }

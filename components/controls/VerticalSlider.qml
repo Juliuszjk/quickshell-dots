@@ -6,6 +6,8 @@ import "../../theme.js" as Theme
 // its foot (Dashboard brightness / volume). Same feel as ExpressiveSlider: the
 // whole pill is the handle, a press squishes it, the wheel steps by `wheelStep`.
 // Controlled: `value` is set by the owner, user input only emits moved(newValue).
+// rightClicked() fires on a right-click anywhere; with iconClickable, a left click
+// on the icon emits iconClicked() instead of moving the slider.
 
 Item {
     id: root
@@ -19,9 +21,12 @@ Item {
     property real   value:       0
     property real   wheelStep:   5
     property color  accentColor: Theme.accent
+    property bool   iconClickable: false
     readonly property bool pressed: slider.pressed
 
     signal moved(real v)
+    signal rightClicked()
+    signal iconClicked()
 
     Slider {
         id:           slider
@@ -80,6 +85,24 @@ Item {
         }
 
         handle: Item { width: 0; height: 0 }
+
+        // A child of the Slider takes the right button before the control, which
+        // would otherwise treat it as a press and jump to it
+        MouseArea {
+            anchors.fill:    parent
+            acceptedButtons: Qt.RightButton
+            onClicked:       root.rightClicked()
+        }
+
+        // Over the icon at the pill's foot; a child of the Slider, so it gets the
+        // press before the control turns it into a jump
+        MouseArea {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height:       parent.width
+            enabled:      root.iconClickable
+            cursorShape:  Qt.PointingHandCursor
+            onClicked:    root.iconClicked()
+        }
 
         // Inside the Slider, so it sees the wheel before the control swallows it
         WheelHandler {

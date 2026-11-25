@@ -16,6 +16,9 @@ Singleton {
 
     property alias wsMap: hyCache.wsMap
     property int activeWsId: Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1
+    // A special workspace (scratchpad) open on the focused monitor. focusedWorkspace
+    // keeps naming the normal workspace under it, so this is read from the monitor
+    readonly property bool specialShown: (Hyprland.focusedMonitor?.lastIpcObject?.specialWorkspace?.name ?? "") !== ""
 
     // Class from the last IPC snapshot, or the Wayland app id
     function classOf(t) { return t?.lastIpcObject?.class || t?.wayland?.appId || "" }
@@ -80,7 +83,7 @@ Singleton {
             Qt.callLater(() => { pending = false; rebuild() })
         }
 
-        Component.onCompleted: rebuild()
+        Component.onCompleted: { rebuild(); Hyprland.refreshMonitors() }
     }
 
     Connections {
@@ -109,6 +112,11 @@ Singleton {
                 break
             case "closewindow":
                 hyCache.scheduleRebuild()
+                Hyprland.refreshMonitors()    // its special workspace may be gone
+                break
+            case "movewindow":
+            case "activespecial":
+                Hyprland.refreshMonitors()    // specialWorkspace in lastIpcObject
                 break
             }
         }

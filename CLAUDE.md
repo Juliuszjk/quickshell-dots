@@ -129,8 +129,9 @@ private/       private.json (git-ignored) + private.example.json
 - **Dashboard:** modelled on caelestia-dots/shell (GPL-3.0). Port its QML and swap in our
   services/theme/`Lib.*`; never vendor it (it needs Caelestia's C++ plugin). Clone
   fresh into the scratchpad when needed. Opens only by pushing the pointer against the
-  top edge (no keybind, keep IPC), disabled over fullscreen, always opens on the
-  Dashboard tab, every tab has the same width.
+  top edge (no keybind, keep IPC), disabled over fullscreen (unless a special
+  workspace is shown over it), always opens on the Dashboard tab, every tab has the
+  same width.
 - **MediaTile and the Media tab are Spotify-only on purpose** (`Svc.Media.spotify`, no player picker).
 - **Spotify like:** Web API via `scripts/spotify-like` (PKCE, only `spotifyClientId` in
   private.json, tokens in `$XDG_STATE_HOME/quickshell/`, needs Premium).

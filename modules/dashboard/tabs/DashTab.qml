@@ -6,13 +6,17 @@ import "../tiles" as Tiles
 
 // DashTab — the Dashboard's main tab, Caelestia's dashboard grid with our controls
 // (layout "D5"): weather and user on top, clock / calendar / sliders below, the
-// toggles row at the bottom and the media column on the right.
+// toggles row at the bottom and the media column on the right, which the
+// per-app mixer covers while it is open (right-click on the volume slider).
 
 RowLayout {
     id: root
 
     property bool active: true
-    readonly property var mediaTile: media
+    // The drawer's Space shortcut plays / pauses only while the tile shows
+    readonly property var mediaTile: mixer.shown ? null : media
+    readonly property bool mixerOpen: mixer.shown
+    function closeMixer() { mixer.close() }
 
     signal closeRequested()
     signal settingsRequested()
@@ -27,6 +31,8 @@ RowLayout {
     onActiveChanged: if (active) {
         Svc.CalendarService.ensureFresh()
         Svc.Weather.refresh()
+    } else {
+        mixer.close()
     }
 
     ColumnLayout {
@@ -64,6 +70,7 @@ RowLayout {
             }
             Tiles.SlidersTile {
                 Layout.fillHeight: true
+                onMixerRequested:  mixer.toggle()
             }
         }
 
@@ -79,6 +86,29 @@ RowLayout {
     Tiles.MediaTile {
         id: media
         Layout.fillHeight: true
+        covered:           mixer.shown
         onMediaRequested:  root.mediaRequested()
+
+        // ── APP MIXER ─────────────────────────────────────────────────────────
+        // Children of the tile, so the layout leaves them alone. Any click or
+        // scroll elsewhere on the tab closes the card (a right-click on the
+        // volume slider included)
+        MouseArea {
+            x:               -media.x
+            y:               -media.y
+            width:           root.width
+            height:          root.height
+            visible:         mixer.shown
+            z:               2
+            acceptedButtons: Qt.AllButtons
+            onPressed:       mixer.close()
+            onWheel:         mixer.close()
+        }
+
+        Tiles.AppMixer {
+            id: mixer
+            anchors.fill: parent
+            z:            3
+        }
     }
 }

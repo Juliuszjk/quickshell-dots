@@ -27,7 +27,8 @@ Singleton {
     // ── STATE ─────────────────────────────────────────────────────────────────
     readonly property string style:  styles.some(s => s.id === adapter.style) ? adapter.style : "pills"
     readonly property bool   merged: style !== "pills"
-    readonly property bool   frame:  style === "frame"
+    // Focus mode hides the bar, frame included: its revealed parts look docked
+    readonly property bool   frame:  style === "frame" && !FocusMode.active
     // Merged, the blocks are drawn by BarBackground and the pills stay clear
     readonly property color  pillBg: merged ? "transparent" : Colors.bg
 

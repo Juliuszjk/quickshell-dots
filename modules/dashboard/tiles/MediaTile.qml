@@ -19,6 +19,8 @@ Shared.Tile {
     readonly property bool   hovered:  tileHover.hovered
     readonly property string artUrl:   root.player?.trackArtUrl || ""
     property string lastArtUrl: ""
+    // The app mixer is shown over the tile (DashTab): the content fades out
+    property bool covered: false
 
     readonly property real lenSec: root.player?.lengthSupported ? root.player.length : 0
     readonly property real posSec: root.player ? Math.max(0, Math.min(root.lenSec || Infinity, root.player.position)) : 0
@@ -40,6 +42,9 @@ Shared.Tile {
         anchors { top: parent.top; right: parent.right; margins: Theme.padCard }
         size: 34
         z:    1
+        opacity: root.covered ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
     }
 
     ColumnLayout {
@@ -47,6 +52,9 @@ Shared.Tile {
         anchors.centerIn: parent
         width:   parent.width - Theme.padCard * 2
         spacing: 10
+        opacity: root.covered ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
         // ── COVER ─────────────────────────────────────────────────────────────
         Item {

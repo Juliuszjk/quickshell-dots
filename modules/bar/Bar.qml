@@ -9,7 +9,8 @@ import "../notifications" as NotifUi
 // Bar — the top panel: workspaces on the left, window title / playing track in
 // the middle, tray, updates, connectivity, battery and clock on the right. Drawn
 // as separate pills, or, in the merged styles (Svc.BarStyle), as blocks of one
-// BarBackground shape.
+// BarBackground shape. In focus mode it hides, and each side slides back down
+// on its own while the pointer is pushed against the top edge above it.
 
 PanelWindow {
     id: win
@@ -22,7 +23,7 @@ PanelWindow {
 
     // Merged, the bar shows the notification popups; over a fullscreen window it
     // can't be seen, so they go back to the pills window (shell.qml)
-    readonly property bool showsPopups: Svc.BarStyle.merged && visible
+    readonly property bool showsPopups: Svc.BarStyle.merged && visible && !hidden
                                         && !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
 
     anchors { top: true; left: true; right: true }
@@ -33,7 +34,9 @@ PanelWindow {
     implicitHeight: win.screen ? win.screen.height : 1080
     color: "transparent"
     mask: Region {
-        x: 0; y: 0; width: win.width; height: win.barH
+        x: 0; y: 0; width: win.width; height: win.hidden ? 0 : win.barH
+        Region { item: win.hidden ? leftReveal : null }
+        Region { item: win.hidden ? rightReveal : null }
         Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.hitArea : null }
         Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.extraHitArea : null }
         Region { item: menuLayer.otherMenu?.hitArea ?? null }
@@ -45,8 +48,9 @@ PanelWindow {
     // Keys reach the bar only while a menu shows a text field (Wi-Fi password)
     WlrLayershell.keyboardFocus: menuLayer.activeMenu?.wantsKeyboard || menuLayer.otherMenu?.wantsKeyboard
                                  ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    // "frame": FrameZones reserves every edge, the bar spans the whole screen
-    exclusionMode:               Svc.BarStyle.frame ? ExclusionMode.Ignore : ExclusionMode.Normal
+    // "frame": FrameZones reserves every edge, the bar spans the whole screen;
+    // focus mode: the revealed sides float over the windows
+    exclusionMode:               Svc.BarStyle.frame || win.hidden ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.exclusiveZone: win.barH
     WlrLayershell.namespace:     "shell-bar"
 
@@ -57,10 +61,12 @@ PanelWindow {
         color:    Colors.bg
         leftEnd:  win.leftEnd
         rightEnd: win.rightEnd
+        leftP:    leftReveal.p
+        rightP:   rightReveal.p
         panelX:   notifPanel.x
         panelH:   notifPanel.panelH
         titleL:   barContent.x + titleCenter.x
-        titleR:   titleL + titleCenter.width
+        titleR:   titleL + (win.hidden ? 0 : titleCenter.width)
     }
 
     // Open dropdowns' bodies, as liquid hanging from the background (or from
@@ -114,6 +120,91 @@ PanelWindow {
         readonly property real blockR: win.leftEnd    // the left block's inner edge
     }
 
+    // ── FOCUS-MODE REVEAL ─────────────────────────────────────────────────────
+    // Focus mode (Svc.FocusMode) hides the bar but keeps this surface, floating
+    // over the windows, with input only on a strip along the top edge above each
+    // side (the Dashboard's trigger keeps the centre). Pushing the pointer there
+    // reveals that side alone, out of the top edge: pills slide down, a merged
+    // block grows down like the drawer and its content fades in once it is mostly
+    // out. It goes 250 ms after the pointer has left it and its dropdowns are gone.
+    readonly property bool hidden: Svc.FocusMode.active
+
+    // Shown dropdowns, each keeping its own side out (a tray submenu only shows
+    // with its menu, which counts for it)
+    readonly property var shownMenus: Array.from(menuLayer.children)
+        .filter(m => m.isVisible === true && m.pill !== undefined)
+    function menuOnLeft(m) { return m.pill.x + m.pill.width / 2 < win.width / 2 }
+
+    function slideY(p)    { return Svc.BarStyle.merged ? 0 : -win.barH * (1 - p) }
+    function partShown(p) { return Svc.BarStyle.merged ? p > 0.4 : p > 0.001 }
+
+    // One side's hot strip (the whole side while it is out) and its reveal
+    // progress `p`: 0 hidden, 1 out (OutBack overshoots it)
+    component Reveal: Item {
+        id: rv
+
+        property bool hidden:         false   // focus mode
+        property real barH:           0
+        property bool contentHovered: false
+        property bool menuShown:      false
+        readonly property bool wanted: !hidden || zoneHover.hovered || contentHovered || menuShown
+
+        property bool shown: true
+        property real p:     1
+
+        y:      0
+        height: shown ? barH : 2
+
+        HoverHandler { id: zoneHover }
+
+        Timer {
+            id: hideTimer
+            interval: 250
+            onTriggered: if (!rv.wanted) rv.shown = false
+        }
+        onWantedChanged: {
+            if (wanted) { hideTimer.stop(); shown = true }
+            else hideTimer.restart()
+        }
+        // Turning focus mode on hides at once (after `wanted` has caught up)
+        onHiddenChanged: Qt.callLater(rv.settle)
+        function settle() { if (!rv.wanted) { hideTimer.stop(); rv.shown = false } }
+        Component.onCompleted: if (!wanted) { p = 0; shown = false }
+
+        // Pills 300 ms in / 220 ms out, merged blocks 420 / 260 ms as in the
+        // mockup; a reversal mid-way takes the remaining share
+        NumberAnimation { id: anim; target: rv; property: "p" }
+        onShownChanged: {
+            anim.stop()
+            const merged = Svc.BarStyle.merged, to = shown ? 1 : 0
+            anim.to               = to
+            anim.duration         = Math.max(1, (shown ? (merged ? 420 : 300) : (merged ? 260 : 220)) * Math.abs(to - p))
+            anim.easing.type      = shown ? Easing.OutBack : Easing.InOutCubic
+            anim.easing.overshoot = merged ? 1.3 : 1.70158
+            anim.start()
+        }
+    }
+
+    Reveal {
+        id: leftReveal
+        x:              0
+        width:          win.leftEnd
+        hidden:         win.hidden
+        barH:           win.barH
+        contentHovered: wsHover.hovered
+        menuShown:      win.shownMenus.some(m => win.menuOnLeft(m))
+    }
+
+    Reveal {
+        id: rightReveal
+        x:              win.rightEnd
+        width:          win.width - win.rightEnd
+        hidden:         win.hidden
+        barH:           win.barH
+        contentHovered: rightHover.hovered
+        menuShown:      win.shownMenus.some(m => !win.menuOnLeft(m))
+    }
+
     Item {
         id: barContent
         anchors {
@@ -131,11 +222,18 @@ PanelWindow {
             overlay:    menuLayer
             anchors.left:           parent.left
             anchors.verticalCenter: parent.verticalCenter
+            opacity:    win.partShown(leftReveal.p) ? 1 : 0
+            // Hidden, not just transparent: its looping animations stop with it
+            visible:    opacity > 0
+            transform:  Translate { y: win.slideY(leftReveal.p) }
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+            HoverHandler { id: wsHover }
         }
 
         TitleCenter {
             id:         titleCenter
             anchors.centerIn: parent
+            visible:    !win.hidden
         }
 
         Row {
@@ -143,6 +241,11 @@ PanelWindow {
             spacing: 10
             anchors.right:          parent.right
             anchors.verticalCenter: parent.verticalCenter
+            opacity:   win.partShown(rightReveal.p) ? 1 : 0
+            visible:   opacity > 0
+            transform: Translate { y: win.slideY(rightReveal.p) }
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+            HoverHandler { id: rightHover }
 
             RecordingPill {}
 

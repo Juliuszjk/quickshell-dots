@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// FocusMode — distraction-free toggle: hides the bar (shell.qml) and drops gaps,
+// FocusMode — distraction-free toggle: hides the bar (Bar) and drops gaps,
 // borders, rounding and inactive opacity. The values are written to theme.lua
 // through HyprOverrides, which restores the previous ones when it is turned off.
 

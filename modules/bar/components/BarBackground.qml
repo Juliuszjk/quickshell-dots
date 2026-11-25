@@ -14,6 +14,8 @@ Shape {
 
     property real  leftEnd:  0     // inner edge of the left block's body
     property real  rightEnd: 0     // inner edge of the right block's body
+    property real  leftP:    1     // focus mode: how far each block is out of the top edge
+    property real  rightP:   1     // (0 gone, 1 full height; OutBack overshoots it)
     property real  titleL:   0     // the title tab's body; hidden while titleR <= titleL
     property real  titleR:   0
     property real  panelX:   0     // NotificationPanel under the right block: its left edge
@@ -24,6 +26,7 @@ Shape {
     readonly property real frameW: Svc.BarStyle.frameW
 
     readonly property string style: Svc.BarStyle.style
+    readonly property bool   framed: Svc.BarStyle.frame   // not in focus mode
     readonly property real   w: width
     readonly property real   h: height
     readonly property real   v: Theme.radiusInner      // convex bottom corners
@@ -36,37 +39,46 @@ Shape {
     // ── PATH ──────────────────────────────────────────────────────────────────
     function arc(rad, sweep, x, y) { return ` A ${rad} ${rad} 0 0 ${sweep} ${x} ${y}` }
 
-    // Blocks and the tab for "docked" / "liquid", each a clockwise subpath
+    // Blocks and the tab for "docked" / "liquid" (and "frame" in focus mode),
+    // each a clockwise subpath. A block partly out of the top edge (leftP,
+    // rightP) is that much of its height, its corners and tail scaled with it
     function blocks() {
-        const R = r, c = R, H = barH, e = leftEnd, f = rightEnd
+        const H = barH, e = leftEnd, f = rightEnd
         const liquid = style === "liquid"
+        let d = ""
 
-        let d = `M 0 0 L ${e + c} 0` + arc(c, 0, e, c) + ` L ${e} ${H - v}` + arc(v, 1, e - v, H)
-        d += liquid ? ` L ${3 * R} ${H} C 12 ${H} 0 ${H + 22} 0 ${H + 75} Z`
-                    : ` L ${R} ${H}` + arc(R, 0, 0, H + R) + " Z"
+        if (leftP > 0.001) {
+            const s = Math.min(1, leftP), R = r * s, c = R, vl = v * s, Hl = H * leftP
+            d += `M 0 0 L ${e + c} 0` + arc(c, 0, e, c) + ` L ${e} ${Hl - vl}` + arc(vl, 1, e - vl, Hl)
+            d += liquid ? ` L ${3 * R} ${Hl} C ${12 * s} ${Hl} 0 ${Hl + 22 * s} 0 ${Hl + 75 * s} Z`
+                        : ` L ${R} ${Hl}` + arc(R, 0, 0, Hl + R) + " Z"
+        }
 
         // The right block grows down by the notification panel: the screen-side
         // corner (or liquid tail) moves to the panel's bottom, and a panel narrower
         // than the block joins it through an inverted corner. Radii shrink with a
         // short panel, so it grows out of the plain block.
-        const P = Math.max(0, panelH), Hb = H + P, px = panelX, flush = px <= f + 0.5
-        const k = Math.min(R, P * 0.6), ve = Math.min(v, P * 0.4)
-        d += ` M ${f - c} 0 L ${w} 0`
-        d += liquid ? ` L ${w} ${Hb + 75} C ${w} ${Hb + 22} ${w - 12} ${Hb} ${w - 3 * R} ${Hb}`
-                    : ` L ${w} ${Hb + R}` + arc(R, 0, w - R, Hb)
-        if (flush)
-            d += ` L ${f + v} ${Hb}` + arc(v, 1, f, Hb - v)
-        else
-            d += ` L ${px + ve} ${Hb}` + arc(ve, 1, px, Hb - ve) + ` L ${px} ${H + k}` + arc(k, 0, px - k, H)
-               + ` L ${f + v} ${H}` + arc(v, 1, f, H - v)
-        d += ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
+        if (rightP > 0.001) {
+            const s = Math.min(1, rightP), R = r * s, c = R, vr = v * s, Hr = H * rightP
+            const P = Math.max(0, panelH), Hb = Hr + P, px = panelX, flush = px <= f + 0.5
+            const k = Math.min(R, P * 0.6), ve = Math.min(vr, P * 0.4)
+            d += ` M ${f - c} 0 L ${w} 0`
+            d += liquid ? ` L ${w} ${Hb + 75 * s} C ${w} ${Hb + 22 * s} ${w - 12 * s} ${Hb} ${w - 3 * R} ${Hb}`
+                        : ` L ${w} ${Hb + R}` + arc(R, 0, w - R, Hb)
+            if (flush)
+                d += ` L ${f + vr} ${Hb}` + arc(vr, 1, f, Hb - vr)
+            else
+                d += ` L ${px + ve} ${Hb}` + arc(ve, 1, px, Hb - ve) + ` L ${px} ${Hr + k}` + arc(k, 0, px - k, Hr)
+                   + ` L ${f + vr} ${Hr}` + arc(vr, 1, f, Hr - vr)
+            d += ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
+        }
 
         if (titleR > titleL) {
-            const a = titleL, b = titleR
+            const a = titleL, b = titleR, c = r
             d += ` M ${a - c} 0 L ${b + c} 0` + arc(c, 0, b, c) + ` L ${b} ${H - v}` + arc(v, 1, b - v, H)
                + ` L ${a + v} ${H}` + arc(v, 1, a, H - v) + ` L ${a} ${c}` + arc(c, 0, a - c, 0) + " Z"
         }
-        return d
+        return d.trim()
     }
 
     // "frame": the screen minus a hole; the hole's outline is listed clockwise
@@ -117,7 +129,7 @@ Shape {
 
         PathSvg {
             path: !root.visible || root.w <= 0 ? ""
-                : (root.style === "frame" ? root.frame() : root.blocks())
+                : (root.framed ? root.frame() : root.blocks())
         }
     }
 }

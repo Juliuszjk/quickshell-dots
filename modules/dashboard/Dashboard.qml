@@ -97,8 +97,9 @@ Scope {
 
     // ── HOVER TRIGGER ─────────────────────────────────────────────────────────
     // A thin strip on the top edge; off while a window is fullscreen (games), so
-    // nothing sits over it. While the drawer is open it only stops taking input:
-    // hiding it would destroy and recreate the surface on every open and close
+    // nothing sits over it, unless a special workspace is shown above it. While
+    // the drawer is open it only stops taking input: hiding it would destroy and
+    // recreate the surface on every open and close
     PanelWindow {
         id: trigger
 
@@ -106,7 +107,7 @@ Scope {
         implicitWidth:  root.triggerWidth
         implicitHeight: root.triggerHeight
         color:          "transparent"
-        visible:        !(Hyprland.focusedWorkspace?.hasFullscreen ?? false)
+        visible:        !(Hyprland.focusedWorkspace?.hasFullscreen ?? false) || Svc.Hypr.specialShown
         mask:           Region { item: root.open ? null : hoverArea }
 
         exclusionMode:           ExclusionMode.Ignore
@@ -231,7 +232,11 @@ Scope {
                 function onCurrentTabChanged() { if (root.currentTab !== root.tabMedia) drawer.forceActiveFocus() }
             }
 
-            Keys.onEscapePressed: root.hide()
+            // The Dashboard tab's app mixer closes first
+            Keys.onEscapePressed: {
+                if (root.currentTab === root.tabDash && dashLoader.item?.mixerOpen) dashLoader.item.closeMixer()
+                else root.hide()
+            }
             Keys.onPressed: (event) => {
                 if (event.key === Qt.Key_Space && dashLoader.item?.mediaTile?.hovered) {
                     dashLoader.item.mediaTile.togglePlaying()
