@@ -267,6 +267,9 @@ Item {
                     }
                 }
             }
+
+            // The voice-commands daemon, as an eleventh slot
+            VoiceSlot {}
         }
     }
 }
