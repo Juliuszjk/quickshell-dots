@@ -516,8 +516,8 @@ Em Quad kwadrat
 ⊟ Squared Minus kwadratowy minus
 ⊠ Squared Times kwadratowe czasy
 ⊡ Squared Dot Operator operator kropki kwadratowej
-⊢ Right Tack prawy takt
-⊣ Left Tack lewy hals
+⊢ Right Tack Turnstile Yields vdash prawy takt przejście krok
+⊣ Left Tack Reverse Turnstile Yields dashv lewy hals przejście krok
 ⊤ Down Tack takt w dół
 ⊥ Up Tack takt w górę
 ⊦ Assertion twierdzenie

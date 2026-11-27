@@ -118,21 +118,24 @@ Singleton {
 
     // ── SAVED PROFILES (nmcli) ────────────────────────────────────────────────
     // Profiles are looked up by SSID, since a profile's name can differ from it.
-    // Answers once both the exit code and the full stdout are in
+    // Answers once the exit code, the full stdout and stderr are in
     component NmcliCall: Process {
         id: call
         property var    callback: null
         property int    _code:    -1
         property string _output:  ""
+        property string _error:   ""
         property bool   _read:    false
+        property bool   _errRead: false
 
         function _finish() {
-            if (call._code < 0 || !call._read) return
-            if (call.callback) call.callback({ success: call._code === 0, output: call._output })
+            if (call._code < 0 || !call._read || !call._errRead) return
+            if (call.callback) call.callback({ success: call._code === 0, output: call._output, error: call._error.trim() })
             call.destroy()
         }
 
         stdout: StdioCollector { onStreamFinished: { call._output = text; call._read = true; call._finish() } }
+        stderr: StdioCollector { onStreamFinished: { call._error = text; call._errRead = true; call._finish() } }
         onExited: code => { call._code = code; call._finish() }
     }
     Component { id: nmcliCall; NmcliCall {} }
@@ -187,39 +190,46 @@ Singleton {
         return d
     }
 
-    // Edits the saved profile for `ssid` (or creates one), then brings it up
-    function applyAdvancedProfile(ssid, config, callback) {
+    // callback({ uuid, settings }): every "setting.property" of the profile for `ssid`
+    // as nmcli prints it (secrets read "<hidden>"); uuid is "" when nothing is saved
+    function getProfileSettings(ssid, callback) {
         root.findProfile(ssid, uuid => {
-            const args = uuid
-                ? ["nmcli", "connection", "modify", uuid]
-                : ["nmcli", "connection", "add", "type", "wifi", "con-name", ssid, "ifname", Hardware.wifiIface, "ssid", ssid]
-
-            if (config.securityType === "None") {
-                args.push("802-11-wireless-security.key-mgmt", "none")
-            } else if (config.securityType === "WPA/WPA2 Personal") {
-                args.push("802-11-wireless-security.key-mgmt", "wpa-psk")
-                if (config.eapPassword) args.push("802-11-wireless-security.psk", config.eapPassword)
-            } else if (config.securityType === "WPA/WPA2 Enterprise") {
-                args.push("802-11-wireless-security.key-mgmt", "wpa-eap")
-                if (config.eapAuth)     args.push("802-1x.eap", config.eapAuth)
-                if (config.eapInner)    args.push("802-1x.phase2-auth", config.eapInner)
-                if (config.eapUser)     args.push("802-1x.identity", config.eapUser)
-                if (config.eapPassword) args.push("802-1x.password", config.eapPassword)
-            }
-
-            // BSSID lock: an empty value clears it on an existing profile
-            if (config.bssid)  args.push("802-11-wireless.bssid", config.bssid)
-            else if (uuid)     args.push("802-11-wireless.bssid", "")
-
-            args.push("ipv4.method", config.ipv4Method === "Manual" ? "manual" : "auto")
-            if (config.ipv4Dns) args.push("ipv4.dns", config.ipv4Dns)
-            args.push("ipv6.method", config.ipv6Method === "Disabled" ? "ignore" : "auto")
-
-            root.run(args, r => {
-                if (!r.success) { if (callback) callback(r); return }
-                root.run(["nmcli", "connection", "up", uuid || ssid], up => { if (callback) callback(up) })
+            if (!uuid) { callback({ uuid: "", settings: {} }); return }
+            root.run(["nmcli", "-t", "connection", "show", uuid], r => {
+                const settings = {}
+                if (r.success) for (const line of r.output.split("\n")) {
+                    const i = line.indexOf(":")
+                    if (i > 0) settings[line.slice(0, i)] = line.slice(i + 1)
+                }
+                callback({ uuid: uuid, settings: settings })
             })
         })
+    }
+
+    // Writes `pairs` (flat [property, value, …], only what the user changed) to the
+    // profile, or creates it when `uuid` is "", then removes whole `removals` settings
+    // (dropping one beforehand fails verification) and reconnects when asked.
+    // Stops at the first failing step and hands its result to callback. Answers once
+    // saved: reconnecting runs on in the background, since a network that rejects the
+    // new settings keeps nmcli waiting for up to 90 s.
+    function saveProfileSettings(uuid, ssid, pairs, removals, reconnect, callback) {
+        const id = uuid || ssid
+        const steps = []
+        if (!uuid)             steps.push(["nmcli", "connection", "add", "type", "wifi", "con-name", ssid,
+                                           "ifname", Hardware.wifiIface, "ssid", ssid, ...pairs])
+        else if (pairs.length) steps.push(["nmcli", "connection", "modify", uuid, ...pairs])
+        for (const s of removals) steps.push(["nmcli", "connection", "modify", id, "remove", s])
+
+        const next = () => {
+            const args = steps.shift()
+            if (!args) {
+                callback({ success: true, output: "" })
+                if (reconnect) root.run(["nmcli", "connection", "up", id], () => {})
+                return
+            }
+            root.run(args, r => r.success ? next() : callback(r))
+        }
+        next()
     }
 
     // Saved network: only touches autoconnect when it differs, then connects natively
