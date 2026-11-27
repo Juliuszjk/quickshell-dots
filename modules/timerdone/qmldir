@@ -1,0 +1,8 @@
+module TimerDone
+
+TimerDone 1.0 TimerDone.qml
+Sheet 1.0 Sheet.qml
+DoneView 1.0 DoneView.qml
+StepView 1.0 StepView.qml
+AlarmRing 1.0 AlarmRing.qml
+PopButton 1.0 PopButton.qml

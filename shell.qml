@@ -19,6 +19,10 @@ import "modules/settings"
 ShellRoot {
     id: root
 
+    // Timers tick, ring and answer IPC with no view open, but a singleton only
+    // exists once code reads it (an unread property binding doesn't count)
+    Component.onCompleted: Svc.Timers.now
+
     Loader {
         id: wpPickerLoader
         active: false
@@ -39,7 +43,10 @@ ShellRoot {
         tabShown: !mainBar.hidden && Svc.BarStyle.merged
     }
     // Focus mode hides it, apart from a side revealed from the top edge
-    BarModule.Bar                       { id: mainBar }
+    BarModule.Bar {
+        id: mainBar
+        dashboardShown: dashboard.shown
+    }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
     AreaPickerModule.AreaPicker         { id: areaPicker }
@@ -133,6 +140,16 @@ ShellRoot {
         function onRequestSettingsOpen(tabIndex) {
             settingsWindow.openTab(tabIndex)
         }
+
+        function onRequestSpotlight(mode) { spotlight._show(mode) }
+    }
+
+    // A timer finishing closes the Dashboard; the bar's curtain comes down once
+    // the drawer is gone
+    Connections {
+        target: Svc.Timers
+
+        function onFinished(id) { if (dashboard.open) dashboard.hide() }
     }
 
     Connections {

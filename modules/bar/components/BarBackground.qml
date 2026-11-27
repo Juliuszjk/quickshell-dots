@@ -7,7 +7,9 @@ import "../../../theme.js" as Theme
 // block, the right-side block and the title tab hang from the top edge and end
 // in the Dashboard drawer's inverted corners; their outer ends run into the
 // screen sides ("docked", "liquid") or into a frame around the screen ("frame").
-// Open dropdowns hang from it as liquid, drawn over it by BarGoo.
+// The title tab splits in two while a timer and the stopwatch both show
+// (TitleCenter), and a finished timer's tab is tinted. Open dropdowns hang from
+// it as liquid, drawn over it by BarGoo.
 
 Shape {
     id: root
@@ -16,8 +18,14 @@ Shape {
     property real  rightEnd: 0     // inner edge of the right block's body
     property real  leftP:    1     // focus mode: how far each block is out of the top edge
     property real  rightP:   1     // (0 gone, 1 full height; OutBack overshoots it)
-    property real  titleL:   0     // the title tab's body; hidden while titleR <= titleL
-    property real  titleR:   0
+    // The title tab(s): [{ l, r, hf }], left and right edge and height (1 = the
+    // bar's; focus mode and the split's dip and gulp change it). Tabs may overlap
+    property var   tabs:     []
+    property int   tintTab:  -1                // a tab drawn over in tintColor
+    property color tintColor: "transparent"
+    // Their span, for BarGoo (a body never hangs from the gap between them)
+    readonly property real titleL: tabs.length ? Math.min(...tabs.map(t => t.l)) : 0
+    readonly property real titleR: tabs.length ? Math.max(...tabs.map(t => t.r)) : 0
     property real  panelX:   0     // NotificationPanel under the right block: its left edge
     property real  panelH:   0     // and height; at panelX <= rightEnd it spans the block
     property color color
@@ -73,13 +81,24 @@ Shape {
             d += ` L ${f} ${c}` + arc(c, 0, f - c, 0) + " Z"
         }
 
-        if (titleR > titleL) {
-            const a = titleL, b = titleR, c = r
-            d += ` M ${a - c} 0 L ${b + c} 0` + arc(c, 0, b, c) + ` L ${b} ${H - v}` + arc(v, 1, b - v, H)
-               + ` L ${a + v} ${H}` + arc(v, 1, a, H - v) + ` L ${a} ${c}` + arc(c, 0, a - c, 0) + " Z"
-        }
         return d.trim()
     }
+
+    // A title tab as its own clockwise subpath: under the winding fill, tabs
+    // overlapping each other (the split) or the frame's top strip join it. Its
+    // inverted corners sit on `top` (the frame's inner edge); above them it runs
+    // straight up to the screen edge, so it shares no edge with the frame
+    function tab(t) {
+        const a = t.l, b = t.r, top = framed ? frameW : 0
+        if (b - a < 0.5 || t.hf <= 0.001) return ""
+        const s = Math.min(1, t.hf), Hh = barH * t.hf
+        if (Hh <= top + 1) return ""   // still inside the frame strip while it slides
+        const c = (framed ? r - frameW : r) * s, vv = Math.min(v * s, (b - a) / 2, (Hh - top) / 2)
+        return ` M ${a - c} 0 L ${b + c} 0 L ${b + c} ${top}` + arc(c, 0, b, top + c) + ` L ${b} ${Hh - vv}`
+             + arc(vv, 1, b - vv, Hh) + ` L ${a + vv} ${Hh}` + arc(vv, 1, a, Hh - vv) + ` L ${a} ${top + c}`
+             + arc(c, 0, a - c, top) + " Z"
+    }
+    function tabsPath() { return tabs.map(t => tab(t)).join("") }
 
     // "frame": the screen minus a hole; the hole's outline is listed clockwise
     // (easier to follow) and emitted reversed, so it cancels the outer rectangle
@@ -92,13 +111,6 @@ Shape {
         seg(T, H + R);          seg(T + R, H, R, 1)
         seg(e - v, H);          seg(e, H - v, v, 0)
         seg(e, T + c);          seg(e + c, T, c, 1)
-        if (titleR > titleL) {
-            const a = titleL, b = titleR
-            seg(a - c, T);      seg(a, T + c, c, 1)
-            seg(a, H - v);      seg(a + v, H, v, 0)
-            seg(b - v, H);      seg(b, H - v, v, 0)
-            seg(b, T + c);      seg(b + c, T, c, 1)
-        }
         seg(f - c, T);          seg(f, T + c, c, 1)
         // The notification panel, as in blocks()
         const P = Math.max(0, panelH), Hb = H + P, px = panelX
@@ -129,7 +141,19 @@ Shape {
 
         PathSvg {
             path: !root.visible || root.w <= 0 ? ""
-                : (root.framed ? root.frame() : root.blocks())
+                : (root.framed ? root.frame() : root.blocks()) + root.tabsPath()
+        }
+    }
+
+    // A finished timer's tab, flashing, then tinted until dismissed
+    ShapePath {
+        fillColor:   root.tintColor
+        strokeColor: "transparent"
+        fillRule:    ShapePath.WindingFill
+
+        PathSvg {
+            path: !root.visible || root.tintTab < 0 || root.tintTab >= root.tabs.length || root.tintColor.a <= 0
+                  ? "" : root.tab(root.tabs[root.tintTab]).trim()
         }
     }
 }

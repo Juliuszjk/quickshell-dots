@@ -27,6 +27,9 @@ Item {
     property real  titleR:     0
     property real  panelX:     0
     property real  panelH:     0
+    // Other bodies hanging from the top edge, with the menus' API (isVisible,
+    // open, goo, gooReach, fromBar): the timer-done curtain and its drips
+    property var   extra:      []
 
     readonly property real k:     Theme.radiusInner   // fillet radius = smooth-min radius
     readonly property real barH:  Svc.BarStyle.barH
@@ -40,7 +43,7 @@ Item {
     // go first, as a closing body's content has already faded out. With pills a
     // shown dropdown counts before its body has grown, as its pill is drawn here
     readonly property int slots: 8
-    readonly property var menus: !menuHost ? [] : Array.from(menuHost.children)
+    readonly property var menus: !menuHost ? [] : Array.from(menuHost.children).concat(extra)
         .filter(m => m.isVisible && m.goo !== undefined && (m.goo.w > 0 || (!merged && m.fromBar !== false)))
         .sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0))
         .slice(0, slots)

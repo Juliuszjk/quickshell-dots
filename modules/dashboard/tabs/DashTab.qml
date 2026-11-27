@@ -61,6 +61,7 @@ RowLayout {
 
             Tiles.ClockTile {
                 Layout.fillHeight: true
+                active:            root.active
             }
             Tiles.CalendarTile {
                 Layout.fillWidth:      true

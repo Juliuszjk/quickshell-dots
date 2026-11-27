@@ -20,6 +20,8 @@ Item {
     property string lastQuery:         ""
     property bool   isWeatherMode:     false
     property bool   isGifMode:         false
+    property bool   isTimerMode:       false
+    property bool   isStopwatchMode:   false
     property bool   isSkinToneMode:    false
     property string activeEmojiAction: ""
 
@@ -116,6 +118,8 @@ Item {
         root.isSkinToneMode             = false
         root.isWeatherMode              = false
         root.isGifMode                  = false
+        root.isTimerMode                = false
+        root.isStopwatchMode            = false
         root.transTargetManuallyChanged = false
         root.lastTransMode              = ""
     }
@@ -209,6 +213,11 @@ Item {
             return
         }
         root.isGifMode = false
+
+        // The timer and stopwatch views replace the list and read the query themselves
+        root.isTimerMode     = mode === cmd.cmdTimer
+        root.isStopwatchMode = mode === cmd.cmdSw
+        if (root.isTimerMode || root.isStopwatchMode) { resultsModel.clear(); return }
 
         if (mode === "") {
             if (q.length > 0) {

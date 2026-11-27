@@ -9,3 +9,5 @@ MediaTile 1.0 MediaTile.qml
 DeviceBatteryList 1.0 DeviceBatteryList.qml
 PowerMenuGrid 1.0 PowerMenuGrid.qml
 AppMixer 1.0 AppMixer.qml
+TimerPager 1.0 TimerPager.qml
+TimerPage 1.0 TimerPage.qml

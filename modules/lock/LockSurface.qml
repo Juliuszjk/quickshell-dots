@@ -87,6 +87,13 @@ WlSessionLockSurface {
             font.family: Theme.textFont; font.pixelSize: 26; font.weight: 600
             color: Theme.accent
         }
+        // Running / done timers and the stopwatch; a done alarm is dismissed here
+        TimerPills {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 22
+            visible: Svc.Timers.active
+            onInteracted: input.forceActiveFocus()
+        }
         Timer {
             interval: 1000; running: true; repeat: true; triggeredOnStart: true
             onTriggered: {
@@ -153,6 +160,7 @@ WlSessionLockSurface {
             TextInput {
                 id: input
                 anchors { fill: parent; leftMargin: 26; rightMargin: 66 }
+                clip: true    // a long password scrolls left; keep the dots inside the field
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
                 passwordCharacter: "•"

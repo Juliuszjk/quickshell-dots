@@ -2,3 +2,4 @@ module LockModule
 
 Lock 1.0 Lock.qml
 LockSurface 1.0 LockSurface.qml
+TimerPills 1.0 TimerPills.qml

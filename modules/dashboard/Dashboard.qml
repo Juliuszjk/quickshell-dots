@@ -59,6 +59,8 @@ Scope {
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property bool open:       false
+    // Open or still folding away (the timer-done curtain waits for it)
+    readonly property bool shown: open || drawer.shown
     property int  currentTab: 0
     property bool _entered:   false   // closing on leave only after the pointer was inside
 

@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import "../../services" as Svc
 import "../../utils"
 import "../notifications" as NotifUi
+import "../timerdone" as TimerDoneUi
 
 // Bar — the top panel: workspaces on the left, window title / playing track in
 // the middle, tray, updates, connectivity, battery and clock on the right. Drawn
@@ -16,10 +17,13 @@ PanelWindow {
     id: win
 
     signal requestSettingsOpen(int tabIndex)
+    signal requestSpotlight(string mode)   // the timer tab: "timer" / "stopwatch"
 
     readonly property int barH: Svc.BarStyle.barH
     // The title tab's width: the Dashboard opens out of it (shell.qml)
     readonly property real titleW: titleCenter.width
+    // The timer-done curtain waits while the Dashboard is out (shell.qml)
+    property bool dashboardShown: false
 
     // Merged, the bar shows the notification popups; over a fullscreen window it
     // can't be seen, so they go back to the pills window (shell.qml)
@@ -37,16 +41,20 @@ PanelWindow {
         x: 0; y: 0; width: win.width; height: win.hidden ? 0 : win.barH
         Region { item: win.hidden ? leftReveal : null }
         Region { item: win.hidden ? rightReveal : null }
+        Region { item: win.hidden && centreReveal.shown ? titleCenter : null }
         Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.hitArea : null }
         Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.extraHitArea : null }
         Region { item: menuLayer.otherMenu?.hitArea ?? null }
         Region { item: menuLayer.otherMenu?.extraHitArea ?? null }
         Region { item: notifPanel }
+        Region { item: timerDone.hitItem }
     }
 
     WlrLayershell.layer:         WlrLayer.Top
     // Keys reach the bar only while a menu shows a text field (Wi-Fi password)
+    // or the timer-done curtain is down (Esc, Enter)
     WlrLayershell.keyboardFocus: menuLayer.activeMenu?.wantsKeyboard || menuLayer.otherMenu?.wantsKeyboard
+                                 || timerDone.wantsKeyboard
                                  ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     // "frame": FrameZones reserves every edge, the bar spans the whole screen;
     // focus mode: the revealed sides float over the windows
@@ -65,8 +73,25 @@ PanelWindow {
         rightP:   rightReveal.p
         panelX:   notifPanel.x
         panelH:   notifPanel.panelH
-        titleL:   barContent.x + titleCenter.x
-        titleR:   titleL + (win.hidden ? 0 : titleCenter.width)
+        tabs:     titleCenter.tabs.map(t => ({ l: barContent.x + titleCenter.x + t.x,
+                                               r: barContent.x + titleCenter.x + t.x + t.w,
+                                               hf: t.hf * Math.max(0, centreReveal.p) }))
+        tintTab:   titleCenter.tabs.findIndex(t => t.tint.a > 0)
+        tintColor: tintTab >= 0 ? titleCenter.tabs[tintTab].tint : "transparent"
+    }
+
+    // The neck between the title tab's two halves while they split or join
+    TabGoo {
+        anchors.fill: parent
+        active:     titleCenter.morphing && titleCenter.visible
+        background: barBackground
+        color:      Colors.bg
+        rects:      titleCenter.tabs.map(t => {
+            const x = barContent.x + titleCenter.x + t.x, hf = t.hf * Math.max(0, centreReveal.p)
+            return Svc.BarStyle.merged
+                ? { x: x, y: 0, w: t.w, h: win.barH * hf }
+                : { x: x, y: barContent.y + titleCenter.y + win.slideY(centreReveal.p) + 17 - 17 * hf, w: t.w, h: 34 * hf }
+        })
     }
 
     // Open dropdowns' bodies, as liquid hanging from the background (or from
@@ -82,6 +107,7 @@ PanelWindow {
         panelH:     notifPanel.panelH
         titleL:     barBackground.titleL
         titleR:     barBackground.titleR
+        extra:      timerDone.bodies
     }
 
     // ── NOTIFICATIONS ─────────────────────────────────────────────────────────
@@ -127,6 +153,8 @@ PanelWindow {
     // reveals that side alone, out of the top edge: pills slide down, a merged
     // block grows down like the drawer and its content fades in once it is mostly
     // out. It goes 250 ms after the pointer has left it and its dropdowns are gone.
+    // The title tab comes out on its own for a timer's last 10 s and a finished
+    // timer, and stays while hovered.
     readonly property bool hidden: Svc.FocusMode.active
 
     // Shown dropdowns, each keeping its own side out (a tray submenu only shows
@@ -205,6 +233,16 @@ PanelWindow {
         menuShown:      win.shownMenus.some(m => !win.menuOnLeft(m))
     }
 
+    Reveal {
+        id: centreReveal
+        x:              barContent.x + titleCenter.x
+        width:          titleCenter.width
+        hidden:         win.hidden
+        barH:           win.barH
+        contentHovered: centreHover.hovered
+        menuShown:      titleCenter.urgent
+    }
+
     Item {
         id: barContent
         anchors {
@@ -233,7 +271,12 @@ PanelWindow {
         TitleCenter {
             id:         titleCenter
             anchors.centerIn: parent
-            visible:    !win.hidden
+            opacity:    win.partShown(centreReveal.p) ? 1 : 0
+            visible:    opacity > 0
+            transform:  Translate { y: win.slideY(centreReveal.p) }
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+            HoverHandler { id: centreHover }
+            onSpotlightRequested: (mode) => win.requestSpotlight(mode)
         }
 
         Row {
@@ -269,5 +312,16 @@ PanelWindow {
                 overlay: menuLayer
             }
         }
+    }
+
+    // ── TIMER DONE ────────────────────────────────────────────────────────────
+    // A finished timer's curtain (and a sequence step's small popup), drawn in
+    // this surface so it shares the bar's blur and fuses with it through BarGoo.
+    // It waits under a fullscreen window, where this layer can't be seen
+    TimerDoneUi.TimerDone {
+        id: timerDone
+        anchors.fill: parent
+        blocked: win.dashboardShown
+                 || ((Hyprland.focusedWorkspace?.hasFullscreen ?? false) && !Svc.Hypr.specialShown)
     }
 }

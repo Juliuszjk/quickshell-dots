@@ -37,3 +37,4 @@ singleton Laptop 1.0 Laptop.qml
 singleton LockState 1.0 LockState.qml
 singleton VoiceCommands 1.0 VoiceCommands.qml
 singleton SpotifyLibrary 1.0 SpotifyLibrary.qml
+singleton Timers 1.0 Timers.qml

@@ -1,14 +1,21 @@
 import QtQuick
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 import "../shared" as Shared
 
 // ClockTile — vertical clock (hours, dots, minutes) with the date below, after
-// Caelestia's dashboard clock. Ticks only while visible.
+// Caelestia's dashboard clock. Ticks only while visible. While a timer or the
+// stopwatch exists the tile splits: a compact clock on top, the TimerPager below.
 
 Shared.Tile {
     id: root
 
     property date now: new Date()
+    property bool active: true
+
+    // 0 = the full clock, 1 = split with the timer pager; the tile's size never changes
+    property real split: Svc.Timers.active ? 1 : 0
+    Behavior on split { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
     implicitWidth:  110
     implicitHeight: column.implicitHeight + Theme.padCard * 2
@@ -25,6 +32,9 @@ Shared.Tile {
         id: column
         anchors.centerIn: parent
         spacing: -8
+        visible: root.split < 1
+        opacity: 1 - root.split
+        scale:   1 - 0.15 * root.split
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -59,5 +69,44 @@ Shared.Tile {
             font.pixelSize: 12
             color:          Theme.fgMuted
         }
+    }
+
+    // ── SPLIT: COMPACT CLOCK + TIMERS ─────────────────────────────────────────
+    Column {
+        id: compact
+        anchors.horizontalCenter: parent.horizontalCenter
+        y:       Theme.padCard - 10 * (1 - root.split)
+        visible: root.split > 0
+        opacity: root.split
+        spacing: -2
+
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text:           Qt.formatTime(root.now, "hh:mm")
+            font.family:    Theme.textFont
+            font.pixelSize: 26
+            font.weight:    600
+            font.features:  { "tnum": 1 }
+            color:          Theme.accentBlue
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text:           Qt.formatDate(root.now, "ddd, d MMM")
+            font.family:    Theme.textFont
+            font.pixelSize: 11
+            color:          Theme.fgMuted
+        }
+    }
+
+    Loader {
+        anchors {
+            left: parent.left; right: parent.right; top: compact.bottom; bottom: parent.bottom
+            margins: Theme.padCard; topMargin: Theme.gapCard
+        }
+        active:  Svc.Timers.active || root.split > 0
+        visible: root.split > 0
+        opacity: root.split
+        transform: Translate { y: 16 * (1 - root.split) }
+        sourceComponent: TimerPager { active: root.active }
     }
 }

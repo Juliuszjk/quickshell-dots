@@ -5,6 +5,7 @@ import "../../theme.js" as Theme
 import "../../utils"
 import "./services" as Engines
 import "./utils" as SpotlightUtil
+import "./components/timers"
 
 // Main Spotlight UI — the card with the search field, language bar, weather view
 // and result list. It owns the prefix mode and the selection; the query routing
@@ -116,10 +117,12 @@ Item {
         root.activePrefix = ""
         search.prepare()
 
-        if (mode === "clipboard" || mode === "gif") {
+        const prefixed = { clipboard: commands.cmdClip, gif: commands.cmdGif,
+                           timer: commands.cmdTimer, stopwatch: commands.cmdSw }
+        if (prefixed[mode]) {
             inputField.text = ""
             Qt.callLater(() => {
-                inputField.text = (mode === "gif" ? commands.cmdGif : commands.cmdClip) + "/"
+                inputField.text = prefixed[mode] + "/"
                 inputField.input.forceActiveFocus()
             })
         } else {
@@ -171,7 +174,9 @@ Item {
                 modeIcon:    commands.iconFor(root.activeMode)
                 modeActive:  root.activeMode !== ""
                 tabCaptures: root.isTransMode
-                keyHandler:  search.isGifMode ? gifView.handleKey : null
+                keyHandler:  search.isGifMode       ? gifView.handleKey
+                           : search.isTimerMode     ? timerView.handleKey
+                           : search.isStopwatchMode ? stopwatchView.handleKey : null
 
                 onMoveRequested: (step) => root.moveSelection(step)
                 onAccepted:      root.launchSelected()
@@ -234,9 +239,23 @@ Item {
                 onNavigated: { root.blockMouse = true; mouseBlockTimer.restart() }
             }
 
+            TimerView {
+                id:      timerView
+                visible: search.isTimerMode
+                query:   search.isTimerMode ? inputField.text : ""
+                Layout.fillWidth: true
+                onClearQuery: inputField.text = ""
+            }
+
+            StopwatchView {
+                id:      stopwatchView
+                visible: search.isStopwatchMode
+                Layout.fillWidth: true
+            }
+
             ListView {
                 id:      resultsList
-                visible: !search.isWeatherMode && !search.isGifMode
+                visible: !search.isWeatherMode && !search.isGifMode && !search.isTimerMode && !search.isStopwatchMode
                 Layout.fillWidth:       true
                 Layout.preferredHeight: Math.min(contentHeight, 500)
                 model:          search.model
