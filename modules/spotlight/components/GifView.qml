@@ -449,7 +449,9 @@ Item {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 4
-                text:           "Can't reach Mercury"
+                text: root.engine.offlineReason === "server"  ? "Mercury server error"
+                    : root.engine.offlineReason === "timeout" ? "Mercury is too slow"
+                    : "Can't reach Mercury"
                 font.family:    Theme.textFont
                 font.pixelSize: 18
                 font.weight:    Font.ExtraBold
@@ -460,11 +462,18 @@ Item {
                 Layout.preferredWidth: 400
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode:       Text.WordWrap
+                textFormat:     Text.PlainText
                 lineHeight:     1.2
+                readonly property string host: root.engine.baseUrl.replace(/^https?:\/\//, "")
                 text: root.engine.baseUrl === ""
                     ? "No sticker server is set. Add reactionsUrl to private/private.json."
-                    : "The sticker server at " + root.engine.baseUrl.replace(/^https?:\/\//, "")
-                      + " didn't answer within 3 s. Check that Tailscale is up and the reactions service is running."
+                    : root.engine.offlineReason === "server"
+                    ? "The sticker server at " + host + " answered with " + root.engine.offlineDetail
+                      + ". Check the reactions container logs on Mercury."
+                    : root.engine.offlineReason === "timeout"
+                    ? "The sticker server at " + host + " didn't answer within " + root.engine.timeoutMs / 1000 + " s."
+                      + " It may be busy or still starting up."
+                    : "No connection to " + host + ". Check that Tailscale is up and the reactions container is running."
                 font.family:    Theme.textFont
                 font.pixelSize: 14
                 color:          Theme.fgMuted

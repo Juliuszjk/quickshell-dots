@@ -27,6 +27,8 @@ Item {
     property bool   loading:        false   // a search is pending: show skeleton tiles
     readonly property bool pending: loading || debounce.running   // `flat` still holds the previous query
     property bool   offline:        false   // the last request failed or timed out
+    property string offlineReason:  ""      // why: "network" | "timeout" | "server" ("" with no baseUrl)
+    property string offlineDetail:  ""      // for "server": "HTTP 500" plus the server's error message
     property bool   sessionExpired: false   // TikTok session on Mercury needs a new login
     property string lastSync:       ""
     property string query:          ""
@@ -50,24 +52,29 @@ Item {
     }
 
     // ── HTTP ──────────────────────────────────────────────────────────────────
-    // done(ok, json): ok is false on a network error, timeout or HTTP error
+    // done(ok, json, reason, detail): ok is false on a network error, timeout or HTTP error;
+    // reason is then "network" (no connection, e.g. Tailscale down), "timeout" or "server"
     function _request(method, path, body, done) {
         const xhr   = new XMLHttpRequest()
         const timer = Qt.createQmlObject("import QtQuick; Timer {}", root)
         let finished = false
-        function finish(ok, json) {
+        function finish(ok, json, reason, detail) {
             if (finished) return
             finished = true
             timer.destroy()
-            done(ok, json)
+            done(ok, json, reason, detail)
         }
         timer.interval = root.timeoutMs
-        timer.triggered.connect(() => { xhr.abort(); finish(false, null) })
+        timer.triggered.connect(() => { finish(false, null, "timeout", ""); xhr.abort() })
         xhr.onreadystatechange = () => {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status === 0) { finish(false, null, "network", ""); return }
             let json = null
             try { json = JSON.parse(xhr.responseText) } catch (e) {}
-            finish(xhr.status >= 200 && xhr.status < 300 && json !== null, json)
+            if (xhr.status >= 200 && xhr.status < 300 && json !== null) { finish(true, json, "", ""); return }
+            const msg = json && typeof json.error === "string" ? ": " + json.error.slice(0, 200)
+                      : json === null && xhr.status >= 200 && xhr.status < 300 ? ": invalid JSON" : ""
+            finish(false, json, "server", "HTTP " + xhr.status + msg)
         }
         xhr.open(method, root.baseUrl + path)
         if (body !== null) xhr.setRequestHeader("Content-Type", "application/json")
@@ -156,14 +163,18 @@ Item {
     function _fetch() {
         const seq = ++root._seq
         const q   = root.query
-        if (root.baseUrl === "") { root.offline = true; root.loading = false; root._set([]); return }
+        if (root.baseUrl === "") {
+            root.offline = true; root.offlineReason = ""; root.offlineDetail = ""; root.loading = false; root._set([]); return
+        }
         root.loading = q !== ""
         const path = q === "" ? "/home?limit=" + root.homeLimit
                               : "/search?q=" + encodeURIComponent(q) + "&limit=" + root.searchLimit
-        root._request("GET", path, null, (ok, json) => {
+        root._request("GET", path, null, (ok, json, reason, detail) => {
             if (seq !== root._seq) return
             root.loading = false
             root.offline = !ok
+            root.offlineReason = reason
+            root.offlineDetail = detail
             if (!ok) { root._set([]); return }
             if (q === "")
                 root._set([
