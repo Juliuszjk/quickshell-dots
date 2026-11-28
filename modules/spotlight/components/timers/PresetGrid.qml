@@ -7,8 +7,8 @@ import "../../../../utils"
 
 // PresetGrid — presets (filled tiles) and recent durations (outlined) in four
 // columns: name and length, a sequence also its step count and a bar of its
-// steps. Click starts one; × on hover, right click or Del removes a preset
-// (TimerView offers an undo). `view.hot` marks the keyboard position. Reads
+// steps. Click starts one; × on hover, right click or Del removes a preset or
+// a recent entry (TimerView offers an undo). `view.hot` marks the keyboard position. Reads
 // `view`'s helpers (TimerView).
 
 ColumnLayout {
@@ -98,7 +98,7 @@ ColumnLayout {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     // Leaves room for the × on hover
-                    width:          parent.width - (tile.modelData.preset ? 14 : 19)
+                    width:          parent.width - (tile.modelData.preset ? 14 : 33)
                     elide:          Text.ElideRight
                     text:           tile.view.title(tile.modelData)
                     font.family:    Theme.textFont
@@ -152,9 +152,9 @@ ColumnLayout {
             }
         }
 
-        // × on hover: removes the preset (above the tile's MouseArea)
+        // × on hover: removes the tile (above the tile's MouseArea)
         Rectangle {
-            visible: tile.modelData.preset && (tileMouse.containsMouse || xMouse.containsMouse)
+            visible: tileMouse.containsMouse || xMouse.containsMouse
             anchors { right: parent.right; top: parent.top; margins: 5 }
             width: 20; height: 20
             radius: 10

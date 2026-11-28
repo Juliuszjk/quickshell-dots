@@ -64,6 +64,20 @@ Item {
 
     Timer { id: mouseBlockTimer; interval: 300; onTriggered: root.blockMouse = false }
 
+    // A bare command word ("timer") enters its mode once typing pauses, so a
+    // longer word ("timers") keeps searching apps. Enter skips the wait
+    Timer { id: wordTimer; interval: 350; onTriggered: root.enterWordMode() }
+
+    function enterWordMode() {
+        wordTimer.stop()
+        const w = root.activeMode === "" ? commands.wordCommand(inputField.text) : null
+        if (!w) return false
+        root.activeMode   = w.mode
+        root.activePrefix = w.prefix
+        inputField.text   = w.payload
+        return true
+    }
+
     // ── MOUSE ─────────────────────────────────────────────────────────────────
     // The pointer only selects rows after it really moves, so a cursor resting
     // over the list doesn't steal the selection when Spotlight opens.
@@ -179,7 +193,7 @@ Item {
                            : search.isStopwatchMode ? stopwatchView.handleKey : null
 
                 onMoveRequested: (step) => root.moveSelection(step)
-                onAccepted:      root.launchSelected()
+                onAccepted:      if (!root.enterWordMode()) root.launchSelected()
                 onEscaped:       root.hide()
                 onTabPressed:    langBar.swapRequested()
 
@@ -195,7 +209,9 @@ Item {
                     root.sleepMouse()
                     if (search.isSkinToneMode) search.isSkinToneMode = false
 
+                    wordTimer.stop()
                     if (root.activeMode === "") {
+                        if (commands.wordCommand(text)) wordTimer.start()
                         const p = commands.parsePrefix(text)
                         if (p) {
                             root.activeMode   = p.mode

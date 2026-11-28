@@ -66,12 +66,22 @@ RowLayout {
             tint:      sat.tint
 
             Text {
+                id: miniDigits
                 anchors.centerIn: parent
                 text: sat.t.done ? "󰂞" : Svc.Timers.fmt(sat.view.remSec(sat.t))
                 font.family:    sat.t.done ? Theme.iconFont : Theme.textFont
-                font.pixelSize: sat.t.done ? 16 : 11
+                // 11 px fits m:ss; h:mm:ss shrinks to the ring's inner 36 px less a margin
+                font.pixelSize: sat.t.done ? 16 : Math.max(7, Math.min(11, Math.floor(11 * 31 / Math.max(1, miniMetrics.advanceWidth))))
                 font.weight:    Font.DemiBold
                 font.features:  { "tnum": 1 }
+                TextMetrics {
+                    id: miniMetrics
+                    text:           miniDigits.text
+                    font.family:    Theme.textFont
+                    font.pixelSize: 11
+                    font.weight:    Font.DemiBold
+                    font.features:  { "tnum": 1 }
+                }
                 color: sat.t.done || sat.t.paused || sat.view.last10(sat.t) ? sat.tint : Theme.fgMain
             }
         }

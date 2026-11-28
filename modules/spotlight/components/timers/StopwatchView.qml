@@ -140,7 +140,11 @@ Item {
                             spacing: 6
 
                             Row {
+                                id: digitsRow
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                // Both parts shrink together once h:mm:ss.cs gets wider
+                                // than the dial's inner 160 px less a margin
+                                readonly property real fit: Math.min(1, 136 / Math.max(1, mainMetrics.advanceWidth + csMetrics.advanceWidth))
                                 // Paused: breathes down to 40 % every 1.6 s
                                 opacity: root.sw.active && !root.sw.running
                                          ? 0.7 + 0.3 * Math.cos(2 * Math.PI * (root.nowMs % 1600) / 1600) : 1
@@ -148,19 +152,36 @@ Item {
                                     id: mainDigits
                                     text:           Svc.Timers.fmt(Math.floor(root.elapsed / 1000))
                                     font.family:    Theme.textFont
-                                    font.pixelSize: 40
+                                    font.pixelSize: Math.floor(40 * digitsRow.fit)
                                     font.weight:    Font.Light
                                     font.features:  { "tnum": 1 }
                                     color:          Theme.fgMain
+                                    TextMetrics {
+                                        id: mainMetrics
+                                        text:           mainDigits.text
+                                        font.family:    Theme.textFont
+                                        font.pixelSize: 40
+                                        font.weight:    Font.Light
+                                        font.features:  { "tnum": 1 }
+                                    }
                                 }
                                 Text {
+                                    id: csDigits
                                     anchors.baseline: mainDigits.baseline
                                     text:           "." + root.cs(root.elapsed)
                                     font.family:    Theme.textFont
-                                    font.pixelSize: 20
+                                    font.pixelSize: Math.floor(20 * digitsRow.fit)
                                     font.weight:    Font.Light
                                     font.features:  { "tnum": 1 }
                                     color:          Theme.fgMuted
+                                    TextMetrics {
+                                        id: csMetrics
+                                        text:           csDigits.text
+                                        font.family:    Theme.textFont
+                                        font.pixelSize: 20
+                                        font.weight:    Font.Light
+                                        font.features:  { "tnum": 1 }
+                                    }
                                 }
                             }
                             Text {

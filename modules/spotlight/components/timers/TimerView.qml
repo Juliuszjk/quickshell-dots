@@ -114,14 +114,20 @@ Item {
         root.clearQuery()
     }
     function savePreset(d) { if (d) Svc.Timers.addPreset(d.name || stepsLabel(d.steps), d.steps) }
-    // A removed preset can come back for 5 s (Undo bubble, Ctrl+Z)
-    property var removed: null   // { name, steps, at }
+    // A removed preset or recent entry can come back for 5 s (Undo bubble, Ctrl+Z)
+    property var removed: null   // { preset, name, steps, at }
     function removeTile(i) {
         const t = tiles[i]
-        if (!t || !t.preset) return
-        const at = Svc.Timers.presets.findIndex(p => p.name.toLowerCase() === t.name.toLowerCase())
-        if (!Svc.Timers.removePreset(t.name)) return
-        root.removed = { name: t.name, steps: t.steps, at: at }
+        if (!t) return
+        let at = -1
+        if (t.preset) {
+            at = Svc.Timers.presets.findIndex(p => p.name.toLowerCase() === t.name.toLowerCase())
+            if (!Svc.Timers.removePreset(t.name)) return
+        } else {
+            at = Svc.Timers.removeRecent(t.name, t.steps)
+            if (at < 0) return
+        }
+        root.removed = { preset: t.preset, name: t.name, steps: t.steps, at: at }
         undoTimer.restart()
     }
     function undoRemove() {
@@ -129,6 +135,7 @@ Item {
         if (!r) return
         root.removed = null
         undoTimer.stop()
+        if (!r.preset) { Svc.Timers.restoreRecent(r.name, r.steps, r.at); return }
         // addPreset appends: take the later ones off and add them back after it
         const later = Svc.Timers.presets.slice(Math.max(0, r.at))
         later.forEach(p => Svc.Timers.removePreset(p.name))
@@ -299,6 +306,7 @@ Item {
                             }
                         }
                         Text {
+                            id: bigDigits
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: {
                                 const t = ring.t
@@ -306,9 +314,19 @@ Item {
                                 return root.draft ? Svc.Timers.fmt(root.draft.steps[0]) : "0:00"
                             }
                             font.family:    Theme.textFont
-                            font.pixelSize: 46
+                            // 46 px fits m:ss / mm:ss; longer formats shrink to the
+                            // ring's inner width (154 px) less a margin
+                            font.pixelSize: Math.min(46, Math.floor(46 * 128 / Math.max(1, bigMetrics.advanceWidth)))
                             font.weight:    Font.Light
                             font.features:  { "tnum": 1 }
+                            TextMetrics {
+                                id: bigMetrics
+                                text:           bigDigits.text
+                                font.family:    Theme.textFont
+                                font.pixelSize: 46
+                                font.weight:    Font.Light
+                                font.features:  { "tnum": 1 }
+                            }
                             color: ring.t && root.last10(ring.t) ? Theme.accentRed : Theme.fgMain
                             // Paused: breathes down to 40 % every 1.6 s
                             opacity: ring.t && ring.t.paused ? 0.7 + 0.3 * Math.cos(2 * Math.PI * root.phase(1600)) : 1
@@ -453,7 +471,8 @@ Item {
         id: undoBubble
         readonly property bool shown: root.removed !== null
         property string label: ""
-        onShownChanged: if (shown) label = "Removed preset " + root.removed.name
+        onShownChanged: if (shown) label = root.removed.preset ? "Removed preset " + root.removed.name
+                                                               : "Removed " + root.title(root.removed)
 
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         implicitWidth:  undoRow.implicitWidth + 2 * Theme.padCard

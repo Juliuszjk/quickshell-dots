@@ -22,6 +22,7 @@ Singleton {
 
     readonly property int maxSec:     100 * 3600   // longest step parse()/start() accept
     readonly property int recentMax:  8
+    readonly property int recentMinSec: 10           // shorter starts aren't remembered in `recent`
     readonly property int ringMaxMs:  30000        // a done alarm stops on its own after this
     readonly property int ringGapMs:  800          // pause between plays of the (6 s) clip
     readonly property int chimeMs:    1500         // a sequence step's short ring
@@ -239,6 +240,25 @@ Singleton {
         _save()
         return true
     }
+    // ── RECENT ────────────────────────────────────────────────────────────────
+    // Removes a recent entry (same name, case-insensitive, and steps); returns
+    // its index for restoreRecent(), or -1 when there was none
+    function removeRecent(name, steps) {
+        const key = String(name ?? "").trim().toLowerCase() + "|" + (Array.isArray(steps) ? steps : [steps]).join(",")
+        const at = recent.findIndex(x => x.name.toLowerCase() + "|" + x.steps.join(",") === key)
+        if (at < 0) return -1
+        recent = recent.filter((x, i) => i !== at)
+        _save()
+        return at
+    }
+    // Undo of removeRecent: puts the entry back at `at`
+    function restoreRecent(name, steps, at) {
+        removeRecent(name, steps)   // never twice
+        const r = recent.slice()
+        r.splice(Math.max(0, Math.min(r.length, at)), 0, { name: String(name ?? "").trim(), steps: steps })
+        recent = r.slice(0, recentMax)
+        _save()
+    }
     function startPreset(name) {
         const key = String(name ?? "").trim().toLowerCase()
         const p = presets.find(x => x.name.toLowerCase() === key)
@@ -319,6 +339,8 @@ Singleton {
     }
 
     function _remember(steps, name) {
+        // Tests and accidental starts would only crowd the grid
+        if (steps.reduce((a, b) => a + b, 0) < recentMinSec) return
         const key = name.toLowerCase() + "|" + steps.join(",")
         const r = recent.filter(x => x.name.toLowerCase() + "|" + x.steps.join(",") !== key)
         recent = [{ name: name, steps: steps }].concat(r).slice(0, recentMax)

@@ -1,7 +1,7 @@
 import QtQuick
 
 // Command prefixes, help catalogue, and global search limits for Spotlight.
-// parsePrefix() recognises a typed prefix ("/w ", "w/", "= ", "? ").
+// parsePrefix() recognises a typed prefix ("/w ", "w/", "= ", "? ", "timer ").
 Item {
     id: root
 
@@ -66,16 +66,16 @@ Item {
         { name: "Power",        iconText: modeIcons[cmdPower],      action: "/" + cmdPower   + " ", desc: "Power options and lock (/"     + cmdPower   + ")"           },
         { name: "Tools",        iconText: modeIcons[cmdTools],      action: "/" + cmdTools   + " ", desc: "OCR, colour picker, send file to phone (/" + cmdTools + ")" },
         { name: "Calculator",   iconText: modeIcons["calc"],        action: "= ",                   desc: "Math calculations (= 2+2*2)"                                },
-        { name: "Clipboard",    iconText: modeIcons[cmdClip],       action: "/" + cmdClip    + " ", desc: "Clipboard history (/"          + cmdClip    + " text)"      },
+        { name: "Clipboard",    iconText: modeIcons[cmdClip],       action: "/" + cmdClip    + " ", desc: "Clipboard history (clipboard, /" + cmdClip + " text)"        },
         { name: "Windows",      iconText: modeIcons[cmdWin],        action: "/" + cmdWin     + " ", desc: "Switch open windows (/"        + cmdWin     + " name)"      },
-        { name: "Translate",    iconText: modeIcons[cmdTrans],      action: "/" + cmdTrans   + " ", desc: "Auto-detect translate (/"      + cmdTrans   + " word)"      },
+        { name: "Translate",    iconText: modeIcons[cmdTrans],      action: "/" + cmdTrans   + " ", desc: "Auto-detect translate (translate, /" + cmdTrans + " word)"  },
         { name: "Dictionary",   iconText: modeIcons[cmdDef],        action: "/" + cmdDef     + " ", desc: "English dictionary (/"         + cmdDef     + " word)"      },
-        { name: "Emoji",        iconText: modeIcons[cmdEmoji],      action: "/" + cmdEmoji   + " ", desc: "Search emojis (/"             + cmdEmoji   + " heart)"     },
+        { name: "Emoji",        iconText: modeIcons[cmdEmoji],      action: "/" + cmdEmoji   + " ", desc: "Search emojis (emoji, /"     + cmdEmoji   + " heart)"     },
         { name: "Processes",    iconText: modeIcons[cmdKill],       action: "/" + cmdKill    + " ", desc: "Search and kill process (/"    + cmdKill    + " discord)"   },
         { name: "Web Search",   iconText: modeIcons[cmdWeb],        action: "?",                   desc: "Quick web search (? linux)"                                 },
-        { name: "SSH",          iconText: modeIcons[cmdSsh],        action: "/" + cmdSsh     + " ", desc: "SSH connect (/"               + cmdSsh     + " server)"    },
-        { name: "Weather",      iconText: modeIcons[cmdWeather],    action: "/" + cmdWeather,       desc: "Full forecast (/"             + cmdWeather + ")"           },
-        { name: "Stickers",     iconText: modeIcons[cmdGif],        action: "/" + cmdGif     + " ", desc: "Reaction GIFs, copied as a file (/" + cmdGif + " cat)"   },
+        { name: "SSH",          iconText: modeIcons[cmdSsh],        action: "/" + cmdSsh     + " ", desc: "SSH connect ("               + cmdSsh     + " server)"    },
+        { name: "Weather",      iconText: modeIcons[cmdWeather],    action: "/" + cmdWeather,       desc: "Full forecast ("             + cmdWeather + ")"           },
+        { name: "Stickers",     iconText: modeIcons[cmdGif],        action: "/" + cmdGif     + " ", desc: "Reaction GIFs, copied as a file (" + cmdGif + " cat)"    },
         { name: "Timer",        iconText: modeIcons[cmdTimer],      action: "/" + cmdTimer   + " ", desc: "Countdowns and presets (timer 4m tea)"                    },
         { name: "Stopwatch",    iconText: modeIcons[cmdSw],         action: "/" + cmdSw,            desc: "Stopwatch with laps (stopwatch, /sw)"                     }
     ]
@@ -93,17 +93,39 @@ Item {
     readonly property var skinToneWhitelist: ["hand", "thumb", "finger", "fist", "wave", "clap", "pray", "muscle", "peace", "vulcan", "shaka", "nail polish"]
 
     // ── PREFIX PARSING ────────────────────────────────────────────────────────
+    // Whole words that enter a mode without a slash: "timer " / "timer 4m tea" at
+    // once, a bare "timer" through wordCommand() after a typing pause (Content.qml),
+    // so "timers" still searches apps. Letters, "def", "power", "help" and the like
+    // stay slash-only: they would swallow searches or app names ("Help", "Power …")
+    readonly property var wordCmds: ({
+        timer:     cmdTimer,
+        stopwatch: cmdSw,
+        weather:   cmdWeather,
+        gif:       cmdGif,
+        clipboard: cmdClip,
+        translate: cmdTrans,
+        emoji:     cmdEmoji,
+        ssh:       cmdSsh
+    })
+
+    // { mode, prefix, payload } when `t` is exactly a command word, else null
+    function wordCommand(t) {
+        if (!Object.prototype.hasOwnProperty.call(wordCmds, t)) return null
+        return { mode: wordCmds[t], prefix: t + " ", payload: "" }
+    }
+
     // A command that a longer one starts with ("g" → "gif"); "/w" and "/t" stay
     // instant for windows and translate ("/timer" pasted, "timer " or "timer/" still work)
     function isAmbiguous(c) { return c !== cmdWin && c !== cmdTrans && allCmds.some(o => o !== c && o.startsWith(c)) }
 
     // { mode, prefix, payload } when `t` starts with a command prefix, else null
     function parsePrefix(t) {
-        // Plain words too, once a space follows: "timer ", "timer 4m tea",
-        // "stopwatch " (a bare word would block app search for "timers"). "sw"
-        // only with a slash, a bare "sw" would swallow app names ("Sword x Staff")
-        if (t.startsWith(cmdTimer + " ")) return { mode: cmdTimer, prefix: cmdTimer + " ", payload: t.substring(cmdTimer.length + 1) }
-        if (t.startsWith(cmdSw + " "))    return { mode: cmdSw,    prefix: cmdSw + " ",    payload: t.substring(cmdSw.length + 1) }
+        // "sw" only with a slash, a bare "sw" would swallow app names ("Sword x Staff")
+        const sp = t.indexOf(" ")
+        if (sp > 0) {
+            const w = wordCommand(t.substring(0, sp))
+            if (w) return { mode: w.mode, prefix: w.prefix, payload: t.substring(sp + 1) }
+        }
         if (t === "/sw" || t.startsWith("sw/"))
             return { mode: cmdSw, prefix: t.substring(0, 3), payload: t.substring(3) }
         if (t === "=")          return { mode: "calc", prefix: "=",  payload: "" }

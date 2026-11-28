@@ -39,7 +39,7 @@ Item {
     // ── PAGES ─────────────────────────────────────────────────────────────────
     ListView {
         id: list
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: dots.top; bottomMargin: 6 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: dots.top; bottomMargin: dots.visible ? Theme.gapCard : 0 }
         orientation:           ListView.Horizontal
         clip:                  true
         snapMode:              ListView.SnapOneItem
@@ -62,7 +62,7 @@ Item {
             visible: x + width > list.contentX && x < list.contentX + list.width
 
             TimerPage {
-                anchors.centerIn: parent
+                anchors.fill: parent
                 isSw:  page.isSw
                 timer: page.t
                 now:   root.now

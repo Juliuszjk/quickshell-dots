@@ -78,22 +78,33 @@ Shared.Tile {
         y:       Theme.padCard - 10 * (1 - root.split)
         visible: root.split > 0
         opacity: root.split
-        spacing: -2
+        spacing: -8
 
+        // Hours over minutes like the full clock (no dots), large enough to fill the upper half
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text:           Qt.formatTime(root.now, "hh:mm")
+            text:           Qt.formatTime(root.now, "hh")
             font.family:    Theme.textFont
-            font.pixelSize: 26
+            font.pixelSize: 48
             font.weight:    600
             font.features:  { "tnum": 1 }
             color:          Theme.accentBlue
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            text:           Qt.formatTime(root.now, "mm")
+            font.family:    Theme.textFont
+            font.pixelSize: 48
+            font.weight:    600
+            font.features:  { "tnum": 1 }
+            color:          Theme.accentBlue
+        }
+        Item { width: 1; height: 14 }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
             text:           Qt.formatDate(root.now, "ddd, d MMM")
             font.family:    Theme.textFont
-            font.pixelSize: 11
+            font.pixelSize: 12
             color:          Theme.fgMuted
         }
     }
