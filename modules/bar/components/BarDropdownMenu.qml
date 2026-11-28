@@ -38,7 +38,6 @@ Item {
     default property alias content: menuColumn.data
 
     readonly property bool  isVisible: anchorItem !== null && (open || gooP > 0.001 || sinking)
-    readonly property alias menuHover: menuHover
     readonly property alias bodyHover: bodyHover
     readonly property alias hitArea:   hitArea
 
@@ -100,10 +99,10 @@ Item {
     Timer {
         id: closeTimer
         interval: root.closeDelay
-        onTriggered: if (!menuHover.hovered && !root.keepOpen && root.canClose) root.requestClose()
+        onTriggered: if (!root.menuHovered && !root.keepOpen && root.canClose) root.requestClose()
     }
 
-    function scheduleClose() { if (!menuHover.hovered && root.canClose) closeTimer.restart() }
+    function scheduleClose() { if (!root.menuHovered && root.canClose) closeTimer.restart() }
     function cancelClose()   { closeTimer.stop() }
 
     onTriggerItemChanged: triggerItem ? cancelClose() : scheduleClose()
@@ -290,28 +289,56 @@ Item {
     }
 
     // ── BODY ──────────────────────────────────────────────────────────────────
-    // Input area (the Bar adds it to its mask) and hover tracking. The content is
-    // its child: rows and buttons with hover-enabled MouseAreas would otherwise
-    // take the hover away from a sibling and close the menu under the pointer.
-    // A body hanging below its neck (`dropGap`) also takes the column between
-    // them, from the pill across, so the way back to the pill keeps it open.
-    readonly property real gapH: bodyY - neckY
+    // Input area and hover tracking. The Bar's mask takes `gapArea` and
+    // `bodyArea`, so only the shapes take input: the bar beside the pill and the
+    // corners around the body stay click-through. The content is a child of the
+    // body: rows and buttons with hover-enabled MouseAreas would otherwise take
+    // the hover away from a sibling and close the menu under the pointer.
+    // A body hanging below its neck (`dropGap`) also takes the strip between
+    // them, as wide as the pill (bridging to the body when they don't overlap),
+    // so the way back to the pill keeps it open.
+    readonly property real gapH:   bodyY - neckY
+    readonly property real gapX0:  Math.min(pill.x, bodyX + menuW)
+    readonly property real gapX1:  Math.max(pill.x + pill.width, bodyX)
+    readonly property bool menuHovered: gapHover.hovered || bodyHover.hovered
+    readonly property alias gapArea:  gapArea
+    readonly property alias bodyArea: bodyArea
+    onMenuHoveredChanged: menuHovered ? cancelClose() : (closeOnLeave && scheduleClose())
+
+    // Mask items sit directly in root: a Region follows only its own item's
+    // geometry, not a moving parent's
+    Item {
+        id: gapArea
+        x:      root.gapX0
+        y:      root.neckY
+        width:  root.gapH > 0 ? root.gapX1 - root.gapX0 : 0
+        height: root.shownH > 0 ? root.gapH : 0
+
+        HoverHandler {
+            id: gapHover
+            enabled: root.open
+        }
+    }
+
+    // The body as far as it is shown (mask only)
+    Item {
+        id: bodyArea
+        x:      root.bodyX
+        y:      root.bodyY
+        width:  root.menuW
+        height: root.shownH
+    }
+
     Item {
         id: hitArea
-        x:      root.gapH > 0 ? Math.min(root.pill.x, root.bodyX) : root.bodyX
+        x:      root.gapH > 0 ? Math.min(root.gapX0, root.bodyX) : root.bodyX
         y:      root.neckY
-        width:  root.bodyX + root.menuW - x
+        width:  (root.gapH > 0 ? Math.max(root.gapX1, root.bodyX + root.menuW) : root.bodyX + root.menuW) - x
         height: root.shownH > 0 ? root.gapH + root.shownH : 0
         clip:   true
 
-        HoverHandler {
-            id: menuHover
-            enabled: root.open
-            onHoveredChanged: hovered ? root.cancelClose() : (root.closeOnLeave && root.scheduleClose())
-        }
-
         // The body itself (`bodyHover`: the pointer has been in it, not just
-        // in the column above)
+        // in the strip above)
         Item {
             x:      root.bodyX - hitArea.x
             y:      root.gapH

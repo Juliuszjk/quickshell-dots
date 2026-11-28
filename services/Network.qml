@@ -130,7 +130,7 @@ Singleton {
 
         function _finish() {
             if (call._code < 0 || !call._read || !call._errRead) return
-            if (call.callback) call.callback({ success: call._code === 0, output: call._output, error: call._error.trim() })
+            if (call.callback) call.callback({ success: call._code === 0, code: call._code, output: call._output, error: call._error.trim() })
             call.destroy()
         }
 
@@ -209,9 +209,11 @@ Singleton {
     // Writes `pairs` (flat [property, value, …], only what the user changed) to the
     // profile, or creates it when `uuid` is "", then removes whole `removals` settings
     // (dropping one beforehand fails verification) and reconnects when asked.
-    // Stops at the first failing step and hands its result to callback. Answers once
-    // saved: reconnecting runs on in the background, since a network that rejects the
-    // new settings keeps nmcli waiting for up to 90 s.
+    // Stops at the first failing step and hands its result to callback. With
+    // `reconnect` it answers only after `connection up` finishes, so a network that
+    // rejects the new settings shows its error instead of a false success. The wait
+    // is capped at 30 s (nmcli's default is 90 s); a timeout (exit 3) counts as
+    // saved, since NetworkManager keeps activating (a slow 802.1X handshake).
     function saveProfileSettings(uuid, ssid, pairs, removals, reconnect, callback) {
         const id = uuid || ssid
         const steps = []
@@ -223,8 +225,11 @@ Singleton {
         const next = () => {
             const args = steps.shift()
             if (!args) {
-                callback({ success: true, output: "" })
-                if (reconnect) root.run(["nmcli", "connection", "up", id], () => {})
+                if (!reconnect) { callback({ success: true, output: "" }); return }
+                root.run(["nmcli", "--wait", "30", "connection", "up", id], r => callback(r.success || r.code === 3 ? r : {
+                    success: false, output: r.output,
+                    error: "Saved, but connecting failed: " + (r.error.replace(/^Error:\s*/, "") || "nmcli exited with an error")
+                }))
                 return
             }
             root.run(args, r => r.success ? next() : callback(r))

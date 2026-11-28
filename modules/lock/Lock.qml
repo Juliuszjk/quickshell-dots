@@ -32,6 +32,8 @@ Scope {
 
     function lock() {
         if (sessionLock.locked || grab.running) return
+        // A remote VNC session would outlive the lock and keep the desktop open
+        Quickshell.execDetached(["killall", "-q", "wayvnc"])
         grab.command = ["bash", "-c", "mkdir -p \"$1\" && shift && for s in \"$@\"; do grim -t ppm -o \"$s\" \"$0/$s.ppm\"; done",
                         root.frameDir, root.frameDir].concat(Quickshell.screens.map(s => s.name))
         grab.running = true

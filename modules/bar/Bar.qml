@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "../../theme.js" as Theme
 import "../../services" as Svc
 import "../../utils"
 import "../notifications" as NotifUi
@@ -39,12 +40,15 @@ PanelWindow {
     color: "transparent"
     mask: Region {
         x: 0; y: 0; width: win.width; height: win.hidden ? 0 : win.barH
-        Region { item: win.hidden ? leftReveal : null }
-        Region { item: win.hidden ? rightReveal : null }
+        // In window coordinates: a Region follows only its own item's geometry
+        Region { x: leftReveal.hotX;  y: 0; width: win.hidden ? leftReveal.hotW : 0;  height: leftReveal.height }
+        Region { x: rightReveal.hotX; y: 0; width: win.hidden ? rightReveal.hotW : 0; height: rightReveal.height }
         Region { item: win.hidden && centreReveal.shown ? titleCenter : null }
-        Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.hitArea : null }
+        Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.gapArea : null }
+        Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.bodyArea : null }
         Region { item: menuLayer.activeMenu?.open ? menuLayer.activeMenu.extraHitArea : null }
-        Region { item: menuLayer.otherMenu?.hitArea ?? null }
+        Region { item: menuLayer.otherMenu?.gapArea ?? null }
+        Region { item: menuLayer.otherMenu?.bodyArea ?? null }
         Region { item: menuLayer.otherMenu?.extraHitArea ?? null }
         Region { item: notifPanel }
         Region { item: timerDone.hitItem }
@@ -167,7 +171,10 @@ PanelWindow {
     function partShown(p) { return Svc.BarStyle.merged ? p > 0.4 : p > 0.001 }
 
     // One side's hot strip (the whole side while it is out) and its reveal
-    // progress `p`: 0 hidden, 1 out (OutBack overshoots it)
+    // progress `p`: 0 hidden, 1 out (OutBack overshoots it). Hidden, the strip
+    // stays `cornerGap` away from the screen corners, so a click on a window's
+    // close button or a browser tab pushed into the corner reaches the window
+    readonly property real cornerGap: Theme.btnH
     component Reveal: Item {
         id: rv
 
@@ -175,6 +182,11 @@ PanelWindow {
         property real barH:           0
         property bool contentHovered: false
         property bool menuShown:      false
+        property real insetL:         0       // hidden: kept off the screen corner
+        property real insetR:         0
+        // The input area (Bar's mask), in window coordinates
+        readonly property real hotX:  x + (shown ? 0 : insetL)
+        readonly property real hotW:  width - (shown ? 0 : insetL + insetR)
         readonly property bool wanted: !hidden || zoneHover.hovered || contentHovered || menuShown
 
         property bool shown: true
@@ -217,6 +229,7 @@ PanelWindow {
         id: leftReveal
         x:              0
         width:          win.leftEnd
+        insetL:         win.cornerGap
         hidden:         win.hidden
         barH:           win.barH
         contentHovered: wsHover.hovered
@@ -227,6 +240,7 @@ PanelWindow {
         id: rightReveal
         x:              win.rightEnd
         width:          win.width - win.rightEnd
+        insetR:         win.cornerGap
         hidden:         win.hidden
         barH:           win.barH
         contentHovered: rightHover.hovered

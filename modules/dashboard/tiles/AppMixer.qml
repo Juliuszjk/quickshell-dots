@@ -43,12 +43,12 @@ Rectangle {
 
     ColumnLayout {
         anchors { fill: parent; margins: Theme.padCard }
-        spacing: 6
+        spacing: Theme.gapCard
 
         // ── HEADER ────────────────────────────────────────────────────────────
         RowLayout {
             Layout.fillWidth:       true
-            Layout.preferredHeight: 28
+            Layout.preferredHeight: Theme.itemH - Theme.padCard
             Layout.leftMargin:      4
             spacing: 8
 
@@ -62,8 +62,8 @@ Rectangle {
             }
 
             Rectangle {
-                Layout.preferredWidth:  28
-                Layout.preferredHeight: 28
+                Layout.preferredWidth:  Theme.itemH - Theme.padCard
+                Layout.preferredHeight: Theme.itemH - Theme.padCard
                 radius: width / 2
                 color:  closeMouse.containsMouse ? Theme.subtleFillHover : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
@@ -107,7 +107,7 @@ Rectangle {
                 readonly property int    vol:   Svc.Audio.volumeOf(node)
 
                 width:  ListView.view ? ListView.view.width : 0
-                height: rowCol.implicitHeight + 16
+                height: rowCol.implicitHeight + Theme.padCard
                 radius: Theme.radiusInner
                 color:  rowHover.hovered ? Theme.subtleFill : "transparent"
 

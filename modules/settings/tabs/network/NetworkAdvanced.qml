@@ -25,6 +25,10 @@ Item {
     property var    values:   ({})   // field values as edited
     property bool   busy:     false
     property string error:    ""
+    // The pending save's token: marked dead when this view goes, so a reconnect
+    // answering up to 30 s later doesn't touch a destroyed item
+    property var    _pending: null
+    Component.onDestruction: if (_pending) _pending.dead = true
 
     Connections {
         target: advancedRoot
@@ -150,8 +154,14 @@ Item {
 
         advancedRoot.busy  = true
         advancedRoot.error = ""
+        const pending = advancedRoot._pending = {}
+        // Reconnects only a network that is connected now: a saved-but-inactive
+        // profile is just written, never brought up (the shell doesn't switch
+        // networks on its own)
         Svc.Network.saveProfileSettings(advancedRoot.uuid, activeNetwork.name, pairs, removals,
                                         activeNetwork.connected, res => {
+            if (pending.dead) return
+            advancedRoot._pending = null
             advancedRoot.busy = false
             if (!res.success) {
                 advancedRoot.error = res.error || "nmcli failed"
