@@ -22,6 +22,7 @@ Item {
     property bool   isGifMode:         false
     property bool   isTimerMode:       false
     property bool   isStopwatchMode:   false
+    property bool   isAlarmMode:       false
     property bool   isSkinToneMode:    false
     property string activeEmojiAction: ""
 
@@ -120,6 +121,7 @@ Item {
         root.isGifMode                  = false
         root.isTimerMode                = false
         root.isStopwatchMode            = false
+        root.isAlarmMode                = false
         root.transTargetManuallyChanged = false
         root.lastTransMode              = ""
     }
@@ -214,10 +216,11 @@ Item {
         }
         root.isGifMode = false
 
-        // The timer and stopwatch views replace the list and read the query themselves
+        // The timer, stopwatch and alarm views replace the list and read the query themselves
         root.isTimerMode     = mode === cmd.cmdTimer
         root.isStopwatchMode = mode === cmd.cmdSw
-        if (root.isTimerMode || root.isStopwatchMode) { resultsModel.clear(); return }
+        root.isAlarmMode     = mode === cmd.cmdAlarm
+        if (root.isTimerMode || root.isStopwatchMode || root.isAlarmMode) { resultsModel.clear(); return }
 
         if (mode === "") {
             if (q.length > 0) {

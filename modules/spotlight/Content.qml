@@ -132,7 +132,7 @@ Item {
         search.prepare()
 
         const prefixed = { clipboard: commands.cmdClip, gif: commands.cmdGif,
-                           timer: commands.cmdTimer, stopwatch: commands.cmdSw }
+                           timer: commands.cmdTimer, stopwatch: commands.cmdSw, alarm: commands.cmdAlarm }
         if (prefixed[mode]) {
             inputField.text = ""
             Qt.callLater(() => {
@@ -190,7 +190,8 @@ Item {
                 tabCaptures: root.isTransMode
                 keyHandler:  search.isGifMode       ? gifView.handleKey
                            : search.isTimerMode     ? timerView.handleKey
-                           : search.isStopwatchMode ? stopwatchView.handleKey : null
+                           : search.isStopwatchMode ? stopwatchView.handleKey
+                           : search.isAlarmMode     ? alarmView.handleKey : null
 
                 onMoveRequested: (step) => root.moveSelection(step)
                 onAccepted:      if (!root.enterWordMode()) root.launchSelected()
@@ -269,9 +270,18 @@ Item {
                 Layout.fillWidth: true
             }
 
+            AlarmView {
+                id:      alarmView
+                visible: search.isAlarmMode
+                query:   search.isAlarmMode ? inputField.text : ""
+                Layout.fillWidth: true
+                onClearQuery: inputField.text = ""
+            }
+
             ListView {
                 id:      resultsList
                 visible: !search.isWeatherMode && !search.isGifMode && !search.isTimerMode && !search.isStopwatchMode
+                         && !search.isAlarmMode
                 Layout.fillWidth:       true
                 Layout.preferredHeight: Math.min(contentHeight, 500)
                 model:          search.model

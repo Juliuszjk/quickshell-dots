@@ -21,11 +21,12 @@ Item {
     readonly property string cmdGif:     "gif"
     readonly property string cmdTimer:   "timer"
     readonly property string cmdSw:      "stopwatch"
+    readonly property string cmdAlarm:   "alarm"
 
     readonly property var allCmds: [
         cmdApp, cmdClip, cmdWin, cmdKill, cmdSsh,
         cmdTrans, cmdDef, cmdWeb, cmdPower, cmdTools, cmdHelp,
-        cmdEmoji, cmdWeather, cmdGif, cmdTimer, cmdSw
+        cmdEmoji, cmdWeather, cmdGif, cmdTimer, cmdSw, cmdAlarm
     ]
 
     // One glyph per mode: the search field shows it, the help list reuses it
@@ -46,7 +47,8 @@ Item {
         [cmdWeather]: "󰖐",
         [cmdGif]:     "󰵸",
         [cmdTimer]:   "󰔟",
-        [cmdSw]:      "󰔛"
+        [cmdSw]:      "󰔛",
+        [cmdAlarm]:   "󰀠"
     })
 
     function iconFor(mode) { return root.modeIcons[mode] ?? "" }
@@ -77,7 +79,8 @@ Item {
         { name: "Weather",      iconText: modeIcons[cmdWeather],    action: "/" + cmdWeather,       desc: "Full forecast ("             + cmdWeather + ")"           },
         { name: "Stickers",     iconText: modeIcons[cmdGif],        action: "/" + cmdGif     + " ", desc: "Reaction GIFs, copied as a file (" + cmdGif + " cat)"    },
         { name: "Timer",        iconText: modeIcons[cmdTimer],      action: "/" + cmdTimer   + " ", desc: "Countdowns and presets (timer 4m tea)"                    },
-        { name: "Stopwatch",    iconText: modeIcons[cmdSw],         action: "/" + cmdSw,            desc: "Stopwatch with laps (stopwatch, /sw)"                     }
+        { name: "Stopwatch",    iconText: modeIcons[cmdSw],         action: "/" + cmdSw,            desc: "Stopwatch with laps (stopwatch, /sw)"                     },
+        { name: "Alarm",        iconText: modeIcons[cmdAlarm],      action: "/" + cmdAlarm   + " ", desc: "Alarms at a time, once or on days (alarm 7:30 mon-fri)"   }
     ]
 
     readonly property var skinTones: [
@@ -100,6 +103,7 @@ Item {
     readonly property var wordCmds: ({
         timer:     cmdTimer,
         stopwatch: cmdSw,
+        alarm:     cmdAlarm,
         weather:   cmdWeather,
         gif:       cmdGif,
         clipboard: cmdClip,
@@ -114,9 +118,10 @@ Item {
         return { mode: wordCmds[t], prefix: t + " ", payload: "" }
     }
 
-    // A command that a longer one starts with ("g" → "gif"); "/w" and "/t" stay
-    // instant for windows and translate ("/timer" pasted, "timer " or "timer/" still work)
-    function isAmbiguous(c) { return c !== cmdWin && c !== cmdTrans && allCmds.some(o => o !== c && o.startsWith(c)) }
+    // A command that a longer one starts with ("g" → "gif"); "/w", "/t" and "/a"
+    // stay instant for windows, translate and apps ("/timer" pasted, "timer " or
+    // "timer/" still work, likewise for "alarm")
+    function isAmbiguous(c) { return c !== cmdWin && c !== cmdTrans && c !== cmdApp && allCmds.some(o => o !== c && o.startsWith(c)) }
 
     // { mode, prefix, payload } when `t` starts with a command prefix, else null
     function parsePrefix(t) {

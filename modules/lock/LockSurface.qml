@@ -91,7 +91,7 @@ WlSessionLockSurface {
         TimerPills {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 22
-            visible: Svc.Timers.active
+            visible: Svc.Timers.active || Svc.Timers.alarms.some(a => a.firing || a.snoozeUntil > 0)
             onInteracted: input.forceActiveFocus()
         }
         Timer {

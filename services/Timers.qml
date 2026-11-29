@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 
 // Timers — countdown timers (several at once, optionally named, a preset may be
-// a sequence of steps like Pomodoro) and one stopwatch. Ends are wall-clock
+// a sequence of steps like Pomodoro), one stopwatch and alarms at a time of
+// day (once, or on picked weekdays). Ends are wall-clock
 // timestamps kept in $XDG_STATE_HOME/quickshell/timers.json, so everything
 // survives a shell restart. One tick, aligned to the next whole second of what
 // is shown, runs only while something runs. A finished timer rings through
@@ -24,6 +25,9 @@ Singleton {
     readonly property int recentMax:  8
     readonly property int recentMinSec: 10           // shorter starts aren't remembered in `recent`
     readonly property int ringMaxMs:  30000        // a done alarm stops on its own after this
+    readonly property int alarmRingMaxMs: 5 * 60000 // a wake-up alarm rings longer
+    readonly property int alarmPollMs: 30000       // the alarm check's longest sleep: a
+                                                   // suspend stops Qt's timers, so a resume is caught this late at most
     readonly property int ringGapMs:  800          // pause between plays of the (6 s) clip
     readonly property int chimeMs:    1500         // a sequence step's short ring
     readonly property int lateRingMs: 10 * 60000   // ended while qs was down: ring only if this recent
@@ -56,11 +60,12 @@ Singleton {
     readonly property bool hasTimers:  _list.length > 0
     readonly property bool active:     hasTimers || stopwatch.active
     property bool          ringing:    false                         // the alarm sound is playing
+    property int           ringCapMs:  ringMaxMs                     // when the current ringing stops on its own
 
     property var presets: []   // [{ name, steps: [sec] }], user-defined, persisted
     property var recent:  []   // [{ name, steps }], last used first, at most recentMax
 
-    signal finished(int id)      // a timer's last step ended (also once on load, see _load)
+    signal finished(int id)      // a timer's last step ended or an alarm went off (also once on load, see _load)
     signal stepAdvanced(int id)  // a sequence moved on to its next step
 
     readonly property QtObject stopwatch: QtObject {
@@ -77,8 +82,27 @@ Singleton {
         readonly property int  slowest:   root._extremeLap(laps, (a, b) => a > b)
     }
 
+    // Alarms, immutable objects like the timers: { kind: "alarm", id, name,
+    // hour, minute, days: [0 = Sun … 6], enabled, nextAt, snoozeUntil, firing,
+    // firedAt }. `days` empty = once (turns itself off when stopped). `nextAt`
+    // is the next wall-clock ring (0 for a one-off that already rang),
+    // `snoozeUntil` overrides it. Ids share the timers' counter, so an id names
+    // one thing everywhere (TimerDone's hidden list, `finished`).
+    // Order: by time of day
+    readonly property var alarms: _alarms.slice().sort((a, b) => a.hour * 60 + a.minute - b.hour * 60 - b.minute || a.id - b.id)
+    readonly property var firingAlarms: _alarms.filter(a => a.firing).sort((a, b) => a.firedAt - b.firedAt || a.id - b.id)
+    readonly property var nextAlarm: {   // the enabled alarm that rings first, or null
+        let best = null
+        for (const a of _alarms)
+            if (alarmDue(a) > 0 && (!best || alarmDue(a) < alarmDue(best))) best = a
+        return best
+    }
+
     // ── READING A TIMER ───────────────────────────────────────────────────────
     function get(id)         { return _list.find(t => t.id === id) ?? null }
+    function getAlarm(id)    { return _alarms.find(a => a.id === id) ?? null }
+    // A done timer or a ringing alarm: what the done curtain shows
+    function isWaiting(id)   { return !!(get(id)?.done || getAlarm(id)?.firing) }
     function isRunning(t)    { return !!t && !t.paused && !t.done }
     function remainingMs(t) {
         if (!t || t.done) return 0
@@ -100,6 +124,24 @@ Singleton {
     function fmtMs(ms) {   // stopwatch: 62345 → "1:02.34"
         ms = Math.max(0, Math.floor(ms))
         return fmt(Math.floor(ms / 1000)) + "." + _pad(Math.floor(ms % 1000 / 10))
+    }
+
+    function fmtClock(hour, minute) { return _pad(hour) + ":" + _pad(minute) }   // 7, 5 → "07:05"
+    readonly property var dayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    function daysLabel(days) {   // [] → "Once", [1..5] → "Weekdays", [1, 3] → "Mon, Wed"
+        const d = days ?? []
+        if (!d.length)      return "Once"
+        if (d.length === 7) return "Every day"
+        const key = d.join(",")
+        if (key === "1,2,3,4,5") return "Weekdays"
+        if (key === "0,6")       return "Weekends"
+        return d.slice().sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(i => dayNames[i]).join(", ")
+    }
+    function untilLabel(ms) {   // "in 8 h 12 min", "in 5 min", "in under a minute"
+        const min = Math.ceil(Math.max(0, ms) / 60000)
+        if (min <= 1 && ms < 60000) return "in under a minute"
+        const h = Math.floor(min / 60), m = min % 60
+        return "in " + [h ? h + " h" : "", m ? m + " min" : ""].filter(x => x).join(" ")
     }
 
     // ── PARSING ───────────────────────────────────────────────────────────────
@@ -141,6 +183,44 @@ Singleton {
             else         name.push(words[i])
         }
         return steps.length ? { steps: steps, name: name.join(" ") } : null
+    }
+
+    // Spotlight's alarm input: "7:30", "6.45 wake up", "8 mon-fri", "7:00 weekdays",
+    // "9:30 sat,sun", "22:00 daily pills". The first time is the alarm (24 h), day
+    // words pick the days, the rest is the name. null without a time
+    readonly property var _dayFull: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    function _dayOf(tok) {   // 0–6, or -1
+        if (tok.length < 2) return -1
+        return _dayFull.findIndex(f => f.startsWith(tok) && (tok.length >= 3 || tok === "tu" || tok === "th" || tok === "sa" || tok === "su"))
+    }
+    function _daysOf(tok) {   // [days], or null when tok isn't a day word
+        const named = { daily: [0, 1, 2, 3, 4, 5, 6], everyday: [0, 1, 2, 3, 4, 5, 6],
+                        weekdays: [1, 2, 3, 4, 5], weekends: [0, 6], weekend: [0, 6] }
+        if (named[tok]) return named[tok]
+        const out = []
+        for (const part of tok.split(",")) {
+            const r = part.split("-")
+            if (r.length > 2) return null
+            const a = _dayOf(r[0]), b = r.length === 2 ? _dayOf(r[1]) : a
+            if (a < 0 || b < 0) return null
+            for (let i = a; ; i = (i + 1) % 7) { out.push(i); if (i === b) break }
+        }
+        return out.length ? out : null
+    }
+    function parseAlarm(text) {
+        const words = String(text ?? "").trim().split(/\s+/).filter(w => w !== "")
+        let time = null
+        const days = new Set(), name = []
+        for (const w of words) {
+            const tok = w.toLowerCase()
+            const m = /^(\d{1,2})(?:[:.](\d{2}))?$/.exec(tok)
+            if (!time && m && +m[1] < 24 && +(m[2] ?? 0) < 60) { time = { hour: +m[1], minute: +(m[2] ?? 0) }; continue }
+            const d = _daysOf(tok)
+            if (d) { d.forEach(x => days.add(x)); continue }
+            name.push(w)
+        }
+        if (!time) return null
+        return { hour: time.hour, minute: time.minute, days: [...days].sort(), name: name.join(" ") }
     }
 
     // ── COUNTDOWN ACTIONS ─────────────────────────────────────────────────────
@@ -216,6 +296,7 @@ Singleton {
     function dismissAll() {
         _stopRing()
         if (_list.some(t => t.done)) _commit(_list.filter(t => !t.done))
+        for (const a of firingAlarms) stopAlarm(a.id)
     }
 
     // ── PRESETS ───────────────────────────────────────────────────────────────
@@ -265,6 +346,98 @@ Singleton {
         return p ? start(p.steps, p.name) : -1
     }
 
+    // ── ALARM ACTIONS ─────────────────────────────────────────────────────────
+    // The next wall-clock hour:minute after `after` on one of `days` (any day
+    // when empty); built from local dates, so DST shifts land right
+    function nextOccurrence(hour, minute, days, after) {
+        const b = new Date(after)
+        for (let off = 0; off <= 7; off++) {
+            const d = new Date(b.getFullYear(), b.getMonth(), b.getDate() + off, hour, minute, 0, 0)
+            if (d.getTime() > after && (!days.length || days.includes(d.getDay()))) return d.getTime()
+        }
+        return 0
+    }
+    function alarmDue(a) { return !a || !a.enabled ? 0 : a.snoozeUntil > 0 ? a.snoozeUntil : a.nextAt }
+
+    function _cleanDays(days) {
+        return [...new Set((Array.isArray(days) ? days : []).map(Number).filter(d => d >= 0 && d <= 6))].sort()
+    }
+    // Adds an alarm, or turns on the same one (time, days, name) if it exists.
+    // Returns its id, or -1 for an invalid time
+    function addAlarm(hour, minute, days, name) {
+        hour = Math.round(Number(hour)); minute = Math.round(Number(minute))
+        if (!(hour >= 0 && hour < 24 && minute >= 0 && minute < 60)) return -1
+        days = _cleanDays(days)
+        name = String(name ?? "").trim()
+        const same = _alarms.find(a => a.hour === hour && a.minute === minute
+                                       && a.days.join(",") === days.join(",") && a.name.toLowerCase() === name.toLowerCase())
+        if (same) { if (!same.enabled) setAlarmEnabled(same.id, true); return same.id }
+        const a = { kind: "alarm", id: root._nextId++, name: name, hour: hour, minute: minute, days: days,
+                    enabled: true, nextAt: nextOccurrence(hour, minute, days, Date.now()),
+                    snoozeUntil: 0, firing: false, firedAt: 0 }
+        _commitAlarms(_alarms.concat([a]))
+        return a.id
+    }
+    function setAlarmEnabled(id, on) {
+        const was = getAlarm(id)?.firing ?? false
+        const ok = _replaceAlarm(id, a => {
+            if (on && a.enabled && !a.firing) return null
+            if (!on && !a.enabled) return null
+            a.enabled = on; a.snoozeUntil = 0; a.firing = false
+            a.nextAt = on ? nextOccurrence(a.hour, a.minute, a.days, Date.now()) : 0
+            return a
+        })
+        if (ok && was) _quietIfNoneDone()
+        return ok
+    }
+    function toggleAlarm(id) { const a = getAlarm(id); return !!a && setAlarmEnabled(id, !a.enabled) }
+    function setAlarmDays(id, days) {
+        days = _cleanDays(days)
+        return _replaceAlarm(id, a => {
+            if (a.days.join(",") === days.join(",")) return null
+            a.days = days
+            // Also while ringing: a one-off turned repeating needs its next day
+            if (a.enabled) a.nextAt = nextOccurrence(a.hour, a.minute, days, Date.now())
+            return a
+        })
+    }
+    // Returns the removed alarm for restoreAlarm(), or null
+    function removeAlarm(id) {
+        const a = getAlarm(id)
+        if (!a) return null
+        _commitAlarms(_alarms.filter(x => x.id !== id))
+        if (a.firing) _quietIfNoneDone()
+        return a
+    }
+    function restoreAlarm(a) {
+        if (!a || getAlarm(a.id)) return
+        const r = Object.assign({}, a, { firing: false, snoozeUntil: 0 })
+        r.nextAt = r.enabled ? nextOccurrence(r.hour, r.minute, r.days, Date.now()) : 0
+        _commitAlarms(_alarms.concat([r]))
+    }
+    function snoozeAlarm(id, minutes) {
+        const ok = _replaceAlarm(id, a => {
+            if (!a.firing) return null
+            a.firing = false
+            a.snoozeUntil = Date.now() + Math.max(1, Number(minutes) || 5) * 60000
+            return a
+        })
+        if (ok) _quietIfNoneDone()
+        return ok
+    }
+    // A ringing one-off turns off; a repeating one waits for its next day
+    function stopAlarm(id) {
+        const ok = _replaceAlarm(id, a => {
+            if (!a.firing && !(a.snoozeUntil > 0)) return null
+            a.firing = false; a.snoozeUntil = 0
+            if (!a.days.length) { a.enabled = false; a.nextAt = 0 }
+            else if (!a.nextAt) a.nextAt = nextOccurrence(a.hour, a.minute, a.days, Date.now())
+            return a
+        })
+        if (ok) _quietIfNoneDone()
+        return ok
+    }
+
     // ── STOPWATCH ACTIONS ─────────────────────────────────────────────────────
     function stopwatchStart() {   // from zero or from a pause
         if (stopwatch.running) return
@@ -306,6 +479,7 @@ Singleton {
 
     // ── INTERNALS ─────────────────────────────────────────────────────────────
     property var  _list:   []
+    property var  _alarms: []
     property int  _nextId: 1
     property bool _loaded: false   // nothing is written before the state file was read
 
@@ -327,6 +501,22 @@ Singleton {
         })
         if (hit) _commit(list)
         return hit
+    }
+    function _replaceAlarm(id, fn) {
+        let hit = false
+        const list = _alarms.map(a => {
+            if (a.id !== id) return a
+            const r = fn(Object.assign({}, a))
+            if (r) hit = true
+            return r || a
+        })
+        if (hit) _commitAlarms(list)
+        return hit
+    }
+    function _commitAlarms(list) {
+        root._alarms = list
+        _scheduleAlarms()
+        _save()
     }
     function _commit(list) {
         root._list = list
@@ -409,6 +599,49 @@ Singleton {
         return true
     }
 
+    // ── ALARM CHECK ───────────────────────────────────────────────────────────
+    // Its own single-shot timer, re-armed to the soonest due alarm but never
+    // longer than alarmPollMs, so `now` (and the views bound to it) isn't
+    // touched while only alarms wait
+    Timer {
+        id: alarmTick
+        repeat: false
+        onTriggered: { root._fireAlarms(false); root._scheduleAlarms() }
+    }
+    function _scheduleAlarms() {
+        const nx = root.nextAlarm
+        if (!nx) { alarmTick.stop(); return }
+        alarmTick.interval = Math.max(1, Math.min(root.alarmPollMs, alarmDue(nx) - Date.now() + 20))
+        alarmTick.restart()
+    }
+    // Rings the alarms whose time came. One missed by more than lateRingMs
+    // (qs was down, the laptop slept) passes silently to its next day
+    function _fireAlarms(loading) {
+        const n = Date.now()
+        const fired = []
+        let changed = false
+        const list = _alarms.map(a => {
+            const due = alarmDue(a)
+            if (!(due > 0) || due > n) return a
+            a = Object.assign({}, a, { snoozeUntil: 0 })
+            a.nextAt = a.days.length ? nextOccurrence(a.hour, a.minute, a.days, n) : 0
+            if (n - due < root.lateRingMs) {
+                a.firing = true; a.firedAt = due
+                fired.push(a.id)
+            } else if (!a.days.length && !a.firing) {
+                a.enabled = false
+            }
+            changed = true
+            return a
+        })
+        if (!changed) return false
+        root._alarms = list
+        _save()
+        if (fired.length) _ring(root.alarmRingMaxMs)
+        for (const id of fired) root.finished(id)
+        return true
+    }
+
     // ── ALARM SOUND ───────────────────────────────────────────────────────────
     // pw-play (PipeWire) with paplay as the fallback; exec so a kill stops the
     // player itself
@@ -426,13 +659,18 @@ Singleton {
         }
     }
     Timer { id: gap;       interval: root.ringGapMs; onTriggered: if (root.ringing) player.running = true }
-    Timer { id: ringLimit; interval: root.ringMaxMs; onTriggered: root._stopRing() }
+    Timer { id: ringLimit; interval: root.ringCapMs; onTriggered: root._stopRing() }
     Timer { id: chimeCut;  interval: root.chimeMs;   onTriggered: if (!root.ringing) player.running = false }
 
-    function _ring() {
+    // `cap`: how long it may ring; a longer ring already going keeps its cap
+    function _ring(cap) {
+        cap = cap ?? root.ringMaxMs
+        // A short timer ending during a wake-up alarm doesn't extend its 5 min
+        const restart = !root.ringing || cap >= root.ringCapMs
+        if (restart) root.ringCapMs = cap
         root.ringing = true
         chimeCut.stop()
-        ringLimit.restart()
+        if (restart) ringLimit.restart()
         if (!player.running && !gap.running) player.running = true
     }
     function _chime() {
@@ -442,7 +680,11 @@ Singleton {
     }
     // Another finished timer still waiting keeps the alarm going (within the
     // 30 s since the latest finish)
-    function _quietIfNoneDone() { if (!_list.some(t => t.done)) _stopRing() }
+    // An alarm left firing past its own cap no longer keeps the sound going
+    function _quietIfNoneDone() {
+        const n = Date.now()
+        if (!_list.some(t => t.done) && !_alarms.some(a => a.firing && n - a.firedAt < root.alarmRingMaxMs)) _stopRing()
+    }
     function _stopRing() {
         root.ringing = false
         ringLimit.stop()
@@ -479,7 +721,8 @@ Singleton {
             stopwatch: { running: stopwatch.running, startedAt: stopwatch.startedAt,
                          baseMs: stopwatch.baseMs, laps: stopwatch.laps },
             presets:   root.presets,
-            recent:    root.recent
+            recent:    root.recent,
+            alarms:    root._alarms
         }, null, 1) + "\n")
     }
 
@@ -503,9 +746,28 @@ Singleton {
                      paused: !!t.paused, done: !!t.done, doneAt: Number(t.doneAt) || 0,
                      createdAt: Number(t.createdAt) || 0 }
         }).filter(t => t !== null)
-        root._nextId = Math.max(Number(s.nextId) || 1, ...root._list.map(t => t.id + 1), 1)
+        const earlyAlarms = root._alarms
+        const seen = new Set(root._list.map(t => t.id))
+        root._alarms = (Array.isArray(s.alarms) ? s.alarms : []).map(a => {
+            const hour = Number(a?.hour), minute = Number(a?.minute)
+            if (!(a?.id > 0) || seen.has(a.id) || !(hour >= 0 && hour < 24 && minute >= 0 && minute < 60)) return null
+            seen.add(a.id)
+            const r = { kind: "alarm", id: a.id, name: String(a.name ?? ""), hour: hour, minute: minute,
+                        days: root._cleanDays(a.days), enabled: !!a.enabled, nextAt: Number(a.nextAt) || 0,
+                        snoozeUntil: Number(a.snoozeUntil) || 0, firing: !!a.firing, firedAt: Number(a.firedAt) || 0 }
+            // Still ringing from before the restart only if that was recent
+            if (r.firing && Date.now() - r.firedAt >= root.lateRingMs) {
+                r.firing = false
+                if (!r.days.length) r.enabled = false
+            }
+            return r
+        }).filter(a => a !== null)
+        root._nextId = Math.max(Number(s.nextId) || 1, ...root._list.map(t => t.id + 1),
+                                ...root._alarms.map(a => a.id + 1), 1)
         if (early.length)
             root._list = root._list.concat(early.map(t => Object.assign({}, t, { id: root._nextId++ })))
+        if (earlyAlarms.length)
+            root._alarms = root._alarms.concat(earlyAlarms.map(a => Object.assign({}, a, { id: root._nextId++ })))
 
         const sw = s.stopwatch ?? {}
         if (!earlySw) {
@@ -523,7 +785,10 @@ Singleton {
 
         root._loaded = true
         root._advance(true)
-        _afterChange(firstRun || early.length > 0 || earlySw)
+        root._fireAlarms(true)
+        if (!root.ringing && root._alarms.some(a => a.firing)) _ring(root.alarmRingMaxMs)
+        _scheduleAlarms()
+        _afterChange(firstRun || early.length > 0 || earlySw || earlyAlarms.length > 0)
     }
 
     // ── IPC ───────────────────────────────────────────────────────────────────
@@ -559,6 +824,22 @@ Singleton {
             return t && root.dismiss(t.id) ? "dismissed " + t.id : "no finished timer"
         }
         function dismissAll(): void      { root.dismissAll() }
+        // "7:30 mon-fri wake up", as typed in Spotlight
+        function alarmAdd(spec: string): string {
+            const p = root.parseAlarm(spec)
+            const id = p ? root.addAlarm(p.hour, p.minute, p.days, p.name) : -1
+            return id > 0 ? "alarm " + id + " at " + root.fmtClock(p.hour, p.minute) : "can't parse: " + spec
+        }
+        function alarmRemove(id: int): string { return root.removeAlarm(id) ? "removed " + id : "no alarm " + id }
+        // The oldest ringing alarm
+        function alarmStop(): string {
+            const a = root.firingAlarms[0]
+            return a && root.stopAlarm(a.id) ? "stopped " + a.id : "no ringing alarm"
+        }
+        function alarmSnooze(minutes: int): string {
+            const a = root.firingAlarms[0]
+            return a && root.snoozeAlarm(a.id, minutes > 0 ? minutes : 5) ? "snoozed " + a.id : "no ringing alarm"
+        }
         function stopwatchReset(): void  { root.stopwatchReset() }
         function stopwatchStart(): void  { root.stopwatchStart() }
         function stopwatchStop(): void   { root.stopwatchPause() }
@@ -569,6 +850,9 @@ Singleton {
                                                  step: t.step, steps: t.steps, paused: t.paused, done: t.done })),
                 stopwatch: { running: root.stopwatch.running, elapsedMs: Math.round(root.stopwatch.elapsedMs),
                              laps: root.stopwatch.laps },
+                alarms: root.alarms.map(a => ({ id: a.id, name: a.name, time: root.fmtClock(a.hour, a.minute),
+                                                 days: a.days, enabled: a.enabled, firing: a.firing,
+                                                 next: root.alarmDue(a) ? new Date(root.alarmDue(a)).toString() : "" })),
                 ringing: root.ringing
             })
         }

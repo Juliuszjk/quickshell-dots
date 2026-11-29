@@ -9,8 +9,9 @@ import "../../utils"
 // notification), not under the lock (the lock screen has its own Dismiss; it
 // comes back after unlocking while timers are still done), and waits while
 // `blocked` (the Dashboard is out, a fullscreen window covers the bar). Esc
-// hides it and stops the alarm; the timers stay done in the bar. A sequence
-// moving on to its next step gets a small popup for 4 s.
+// hides it and stops the alarm; the timers stay done in the bar. A ringing
+// alarm (Svc.Timers alarms) stands in the curtain the same way, with Snooze /
+// Stop. A sequence moving on to its next step gets a small popup for 4 s.
 // Lives in the bar's surface (Bar.qml) so it shares the bar's blur, and BarGoo
 // draws its liquid body from `bodies`.
 
@@ -39,12 +40,18 @@ Item {
     // A hidden timer that runs again (+1 min elsewhere) shows when it next ends
     Connections {
         target: Svc.Timers
+        function onFiringAlarmsChanged() {
+            const kept = root.hiddenIds.filter(id => Svc.Timers.isWaiting(id))
+            if (kept.length !== root.hiddenIds.length) root.hiddenIds = kept
+        }
         function onTimersChanged() {
-            const kept = root.hiddenIds.filter(id => Svc.Timers.get(id)?.done)
+            const kept = root.hiddenIds.filter(id => Svc.Timers.isWaiting(id))
             if (kept.length !== root.hiddenIds.length) root.hiddenIds = kept
         }
     }
-    readonly property var waiting: Svc.Timers.doneTimers.filter(t => !hiddenIds.includes(t.id))
+    // Ids are unique across timers and alarms (Svc.Timers shares the counter)
+    readonly property var waiting: Svc.Timers.doneTimers.concat(Svc.Timers.firingAlarms)
+                                       .filter(t => !hiddenIds.includes(t.id))
     readonly property bool want:   waiting.length > 0 && !Svc.LockState.locked && !blocked
 
     // What the curtain shows, kept while it folds away; replaced only when the
@@ -61,7 +68,7 @@ Item {
 
     function hideCurtain() {
         root.hiddenIds = root.hiddenIds
-            .filter(id => Svc.Timers.get(id)?.done)
+            .filter(id => Svc.Timers.isWaiting(id))
             .concat(root.shownTimers.map(t => t.id))
         Svc.Timers.silence()
     }
@@ -77,14 +84,18 @@ Item {
             if (Svc.Timers.ringing) root.ringStart = Date.now()
             else root.ringStop = Date.now()
         }
-        // A new finish restarts the cap while it rings
-        function onFinished(id) { if (Svc.Timers.ringing) root.ringStart = Date.now() }
+        // A new finish restarts the cap while it rings; a repeating alarm hidden
+        // with Esc yesterday comes back when it rings again
+        function onFinished(id) {
+            if (Svc.Timers.ringing) root.ringStart = Date.now()
+            if (root.hiddenIds.includes(id)) root.hiddenIds = root.hiddenIds.filter(x => x !== id)
+        }
         function onStepAdvanced(id) { root.showStep(id) }
     }
     Component.onCompleted: if (Svc.Timers.ringing) ringStart = Date.now()
 
     readonly property bool ringing: Svc.Timers.ringing
-    readonly property real capSec:  Svc.Timers.ringMaxMs / 1000
+    readonly property real capSec:  Svc.Timers.ringCapMs / 1000
     readonly property string alarmText: {
         if (ringing) return `Alarm ${Svc.Timers.fmt(Math.floor(Math.max(0, clock - ringStart) / 1000))} / ${Svc.Timers.fmt(capSec)}`
         if (ringStart > 0 && ringStop > ringStart)
@@ -111,7 +122,8 @@ Item {
 
     // ── KEYS ──────────────────────────────────────────────────────────────────
     // Enter dismisses the first, Shift+Enter all, + / 5 add 1 / 5 min to the
-    // first, Esc hides (mockup C's hints)
+    // first, Esc hides (mockup C's hints). An alarm first: Enter stops it,
+    // S / + snooze 5 min
     // Keys typed into another app just as the curtain drops are swallowed
     // instead of acting on timers; only Esc works during the guard
     readonly property int keyGuardMs: 600
@@ -125,7 +137,12 @@ Item {
         else if (Date.now() < root.keysFrom) {}
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (event.modifiers & Qt.ShiftModifier) Svc.Timers.dismissAll()
+            else if (t.kind === "alarm") Svc.Timers.stopAlarm(t.id)
             else Svc.Timers.dismiss(t.id)
+        }
+        else if (t.kind === "alarm") {
+            if (k === Qt.Key_S || k === Qt.Key_Plus || k === Qt.Key_Equal) Svc.Timers.snoozeAlarm(t.id, 5)
+            else return
         }
         else if (k === Qt.Key_Plus || k === Qt.Key_Equal) Svc.Timers.addTime(t.id, 60)
         else if (k === Qt.Key_5) Svc.Timers.addTime(t.id, 300)
@@ -163,6 +180,8 @@ Item {
             onAddTime:    (id, sec) => Svc.Timers.addTime(id, sec)
             onDismiss:    (id) => Svc.Timers.dismiss(id)
             onDismissAll: Svc.Timers.dismissAll()
+            onSnooze:     (id, min) => Svc.Timers.snoozeAlarm(id, min)
+            onStop:       (id) => Svc.Timers.stopAlarm(id)
         }
     }
 

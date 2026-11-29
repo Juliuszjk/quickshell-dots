@@ -1,5 +1,6 @@
 module spotlight.components.timers
 ActionButton 1.0 ActionButton.qml
+AlarmView 1.0 AlarmView.qml
 KeyHint 1.0 KeyHint.qml
 PresetGrid 1.0 PresetGrid.qml
 SatelliteRail 1.0 SatelliteRail.qml

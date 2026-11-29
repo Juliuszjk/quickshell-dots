@@ -6,7 +6,8 @@ import "../../components" as Lib
 // TimerPills — the lock screen's row of running / done timers and the
 // stopwatch, under the date: a small ring, digits and name per pill. A done
 // timer gets "+1 min" and "Dismiss", so its alarm can be stopped without
-// unlocking; a running one pauses / resumes. Follows the service's 1 Hz tick.
+// unlocking; a running one pauses / resumes. A ringing or snoozed alarm gets
+// Snooze / Stop. Follows the service's 1 Hz tick.
 
 Row {
     id: root
@@ -156,6 +157,34 @@ Row {
                 label:     "Dismiss"
                 filled:    true
                 onClicked: Svc.Timers.dismiss(tp.t.id)
+            }
+        }
+    }
+
+    // ── ALARMS ────────────────────────────────────────────────────────────────
+    Repeater {
+        model: Svc.Timers.alarms.filter(a => a.firing || a.snoozeUntil > 0)
+        delegate: Pill {
+            id: ap
+            required property var modelData
+            readonly property var a: modelData
+
+            value:  1
+            tint:   a.firing ? Theme.accent : Theme.fgMuted
+            glyph:  a.firing ? "󰂞" : "󰒲"
+            digits: a.firing ? Svc.Timers.fmtClock(a.hour, a.minute) : Qt.formatTime(new Date(a.snoozeUntil), "HH:mm")
+            name:   a.firing ? a.name : "Snoozed"
+            dim:    !a.firing
+
+            PillButton {
+                visible:   ap.a.firing
+                label:     "Snooze"
+                onClicked: Svc.Timers.snoozeAlarm(ap.a.id, 5)
+            }
+            PillButton {
+                label:     "Stop"
+                filled:    true
+                onClicked: Svc.Timers.stopAlarm(ap.a.id)
             }
         }
     }

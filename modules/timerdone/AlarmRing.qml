@@ -15,6 +15,7 @@ Item {
     property real digitSize: 84
     property bool ringing:   false
     property real beat:      0
+    property string digits:  "0:00"   // an alarm shows its time instead
 
     implicitWidth:  size
     implicitHeight: size
@@ -79,7 +80,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text:               "0:00"
+            text:               root.digits
             font.family:        Theme.textFont
             font.pixelSize:     root.digitSize
             font.weight:        Font.Light

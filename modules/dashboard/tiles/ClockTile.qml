@@ -6,6 +6,7 @@ import "../shared" as Shared
 // ClockTile — vertical clock (hours, dots, minutes) with the date below, after
 // Caelestia's dashboard clock. Ticks only while visible. While a timer or the
 // stopwatch exists the tile splits: a compact clock on top, the TimerPager below.
+// An enabled alarm shows as a bell and its time under the date.
 
 Shared.Tile {
     id: root
@@ -69,6 +70,8 @@ Shared.Tile {
             font.pixelSize: 12
             color:          Theme.fgMuted
         }
+        Item { width: 1; height: 20; visible: Svc.Timers.nextAlarm !== null }
+        AlarmBadge { anchors.horizontalCenter: parent.horizontalCenter }
     }
 
     // ── SPLIT: COMPACT CLOCK + TIMERS ─────────────────────────────────────────
@@ -107,6 +110,8 @@ Shared.Tile {
             font.pixelSize: 12
             color:          Theme.fgMuted
         }
+        Item { width: 1; height: 20; visible: Svc.Timers.nextAlarm !== null }
+        AlarmBadge { anchors.horizontalCenter: parent.horizontalCenter }
     }
 
     Loader {
