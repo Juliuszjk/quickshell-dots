@@ -5,8 +5,8 @@ import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
 // CalendarHeader — the window's title bar and toolbar: glyph, previous / next,
-// shown range, Today, Week / Month, the Classes layer filter, search, New event
-// and close. Dragging its empty parts moves the window.
+// shown range, Today, Week / Month, the Classes layer filter, search and New
+// event. Dragging its empty parts moves the window.
 
 Rectangle {
     id: root
@@ -89,11 +89,6 @@ Rectangle {
             icon:    "󰐕"
             label:   "New event"
             onClicked: root.menu.newEvent()
-        }
-
-        Controls.NavBtn {
-            icon: "󰅖"
-            onClicked: root.menu.close()
         }
     }
 
