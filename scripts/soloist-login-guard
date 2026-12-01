@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# soloist-login-guard — ExecStartPost of soloist.service. When Soloist's first login
+# fails (seen at boot, right after the network came up), it logs "login failed" and
+# then idles forever instead of exiting, so Restart=on-failure never fires. This
+# watches the current run's log and fails the start on "login failed", which makes
+# systemd restart the service. No verdict within 30 s → leave it running.
+set -uo pipefail
+
+for _ in $(seq 60); do
+    log=$(journalctl --user -q -o cat _SYSTEMD_INVOCATION_ID="$INVOCATION_ID" 2>/dev/null)
+    if grep -q 'logged in as' <<<"$log"; then exit 0; fi
+    if grep -q 'login failed' <<<"$log"; then
+        echo "soloist-login-guard: login failed, restarting Soloist" >&2
+        exit 1
+    fi
+    sleep 0.5
+done
+exit 0
