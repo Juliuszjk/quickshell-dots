@@ -10,6 +10,7 @@ import "modules/dashboard" as DashboardModule
 import "modules/calendar" as CalendarModule
 import "modules/areapicker" as AreaPickerModule
 import "modules/lock" as LockModule
+import "modules/dictation" as DictationModule
 import "modules/settings"
 
 // shell.qml — entry point: creates every module window and the global shortcuts
@@ -51,11 +52,14 @@ ShellRoot {
     BarModule.Bar {
         id: mainBar
         dashboardShown: dashboard.shown
+        dictation:      dictation
     }
     BarModule.FrameZones                { active: mainBar.visible && Svc.BarStyle.frame }
     SettingsWindow                      { id: settingsWindow }
     AreaPickerModule.AreaPicker         { id: areaPicker }
     LockModule.Lock                     { id: lockScreen }
+    // Speech to text: drag overlay, caption window, IPC `dictation`
+    DictationModule.Dictation           { id: dictation }
 
     // The calendar menu exists only while it's shown, like the wallpaper picker
     Loader {
@@ -137,6 +141,20 @@ ShellRoot {
         name: "lockKeys"
         description: "Caps / Num Lock pressed (toast)"
         onPressed: Svc.Toasts.checkLockKeys()
+    }
+
+    // Dictate into the focused field (start / stop)
+    GlobalShortcut {
+        name: "dictationToggle"
+        description: "Start / stop dictation into the focused field"
+        onPressed: dictation.toggle()
+    }
+
+    // The pinned caption window on its own (opens listening, or closes it)
+    GlobalShortcut {
+        name: "dictationWindow"
+        description: "Open / close the dictation caption window"
+        onPressed: dictation.toggleWindow()
     }
 
     Connections {

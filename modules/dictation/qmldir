@@ -1,0 +1,5 @@
+module DictationModule
+
+Dictation 1.0 Dictation.qml
+DragOverlay 1.0 DragOverlay.qml
+CaptionWindow 1.0 CaptionWindow.qml

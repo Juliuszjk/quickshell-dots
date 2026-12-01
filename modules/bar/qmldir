@@ -26,3 +26,6 @@ BarGoo 1.0 components/BarGoo.qml
 UpdatesMenu 1.0 popouts/UpdatesMenu.qml
 TimerChip 1.0 components/TimerChip.qml
 TabGoo 1.0 components/TabGoo.qml
+DictationPill 1.0 components/DictationPill.qml
+DictationCard 1.0 components/DictationCard.qml
+DictationWave 1.0 components/DictationWave.qml

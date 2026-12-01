@@ -38,4 +38,5 @@ singleton LockState 1.0 LockState.qml
 singleton VoiceCommands 1.0 VoiceCommands.qml
 singleton SpotifyLibrary 1.0 SpotifyLibrary.qml
 singleton Timers 1.0 Timers.qml
+singleton Dictation 1.0 Dictation.qml
 singleton UsosService 1.0 UsosService.qml

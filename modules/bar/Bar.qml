@@ -25,6 +25,8 @@ PanelWindow {
     readonly property real titleW: titleCenter.width
     // The timer-done curtain waits while the Dashboard is out (shell.qml)
     property bool dashboardShown: false
+    // modules/dictation (shell.qml): the mic pill's and the card's state
+    property var dictation: null
 
     // Merged, the bar shows the notification popups; over a fullscreen window it
     // can't be seen, so they go back to the pills window (shell.qml)
@@ -52,6 +54,8 @@ PanelWindow {
         Region { item: menuLayer.otherMenu?.extraHitArea ?? null }
         Region { item: notifPanel }
         Region { item: timerDone.hitItem }
+        // The mic held down: the whole surface, so a drag out of the bar keeps the pointer
+        Region { x: 0; y: 0; width: dictationPill.holding ? win.width : 0; height: win.height }
     }
 
     WlrLayershell.layer:         WlrLayer.Top
@@ -306,6 +310,11 @@ PanelWindow {
 
             RecordingPill {}
 
+            DictationPill {
+                id: dictationPill
+                dictation: win.dictation
+            }
+
             Updates {
                 overlay: menuLayer
             }
@@ -326,6 +335,15 @@ PanelWindow {
                 overlay: menuLayer
             }
         }
+    }
+
+    // ── DICTATION CARD ────────────────────────────────────────────────────────
+    // Under the bar while dictating by click or shortcut; its right edge 60 px
+    // past the mic's, as in the mockup
+    DictationCard {
+        dictation: win.dictation
+        x: Math.min(barContent.x + rightRow.x + dictationPill.x + dictationPill.width + 60, win.width - 12) - width
+        y: win.barH + 10
     }
 
     // ── TIMER DONE ────────────────────────────────────────────────────────────
