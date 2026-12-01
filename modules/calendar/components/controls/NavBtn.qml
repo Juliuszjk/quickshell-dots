@@ -2,27 +2,28 @@ import QtQuick
 import QtQuick.Controls
 import "../../../../theme.js" as Theme
 
-// NavBtn — small round icon button (month arrows, editor actions).
+// NavBtn — round icon button (week / month arrows, close buttons).
 
 Rectangle {
     id: root
 
     property string icon: ""
+    property color  tint: Theme.fgMain
 
     signal clicked()
 
-    width: 28; height: 28; radius: 8
+    width: 34; height: 34; radius: 17
     color: ma.containsMouse
-           ? Qt.alpha(Theme.fgMain, 0.08)
+           ? Theme.subtleFillHover
            : "transparent"
     Behavior on color { ColorAnimation { duration: 100 } }
 
     Label {
         anchors.centerIn: parent
-        text: icon
+        text: root.icon
         font.family: Theme.iconFont
-        font.pixelSize: 14
-        color: Theme.fgMain
+        font.pixelSize: 16
+        color: root.tint
     }
 
     MouseArea {

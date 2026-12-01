@@ -27,8 +27,13 @@ FocusScope {
     readonly property var _weekdays: ["M", "T", "W", "T", "F", "S", "S"]
 
     // ── SIZES ─────────────────────────────────────────────────────────────────
-    readonly property int _rowHeight: compact ? 24 : 34
-    readonly property int _cellSize:  compact ? 24 : 30
+    // Overridable for a denser grid (Dashboard tile: 26 px rows, no row gap)
+    property int rowHeight: compact ? 24 : 34
+    property int cellSize:  compact ? 24 : 30
+    property int rowGap:    compact ? 6 : 4
+
+    readonly property int _rowHeight: rowHeight
+    readonly property int _cellSize:  cellSize
     readonly property int _radius:    compact ? 4  : _cellSize / 2
 
     implicitWidth:  grid.implicitWidth
@@ -61,7 +66,7 @@ FocusScope {
         id: grid
         width:         root.compact ? implicitWidth : root.width
         columns:       7
-        rowSpacing:    root.compact ? 6 : 4
+        rowSpacing:    root.rowGap
         columnSpacing: root.compact ? 6 : 0
 
         Repeater {

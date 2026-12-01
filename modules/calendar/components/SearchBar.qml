@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../theme.js" as Theme
 
-// SearchBar — calendar menu search field; emits searchChanged(q) as you type.
+// SearchBar — calendar window search pill; emits searchChanged(q) as you type.
 
 Rectangle {
     id: root
@@ -12,17 +12,18 @@ Rectangle {
 
     signal searchChanged(string q)
 
-    height: 36
-    radius: 8
-    color: Qt.alpha(Theme.fgMain, 0.05)
-    border.width: 1
-    border.color: searchTi.activeFocus ? accent : Theme.border
+    implicitHeight: 34
+    radius:         height / 2
+    color:          Theme.subtleFill
+    border.width:   1
+    border.color:   searchTi.activeFocus ? Qt.alpha(Theme.accent, 0.6) : Theme.outline
+    Behavior on border.color { ColorAnimation { duration: 100 } }
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 12
         anchors.rightMargin: 12
-        spacing: 8
+        spacing: 6
 
         Label {
             text: "󰍉"
@@ -39,17 +40,19 @@ Rectangle {
             color: Theme.fgMain
             clip: true
             text: root.query
-            onTextChanged: {
-                root.query = text
-                root.searchChanged(text)
-            }
+            // The owner feeds the text back through `query`, so clearing it there
+            // clears the field
+            onTextChanged: if (text !== root.query) root.searchChanged(text)
 
             Text {
                 visible: !parent.text
-                text: "Search events..."
-                color: Qt.alpha(Theme.fgMain, 0.3)
+                text: "Search"
+                color: Theme.fgMuted
+                opacity: 0.7
                 font: parent.font
             }
         }
     }
+
+    function forceActiveFocus() { searchTi.forceActiveFocus() }
 }

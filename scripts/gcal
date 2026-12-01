@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# gcal — Google Calendar for Svc.CalendarService, through the Calendar API with
+# gcalcli's stored sign-in (run `gcalcli init` once). A refreshed access token is
+# written back to gcalcli's file, so the next run needn't refresh it again.
+#
+# Usage:
+#   gcal list                        JSON on stdout (shape below)
+#   gcal create '<json>'             prints the new event (event shape)
+#   gcal update CAL_ID EVENT_ID '<json>'   patches only the given fields
+#   gcal delete CAL_ID EVENT_ID
+# Input JSON (every key optional for update): {"title", "location", "description",
+#   "calendarId" (create: target, default primary; update: moves the event there),
+#   "allDay", "start", "end"}; start/end are "YYYY-MM-DD HH:MM" (local time) or, for
+#   all-day events, "YYYY-MM-DD" with end the last day covered. start, end and
+#   allDay go together.
+# Output of list: {"fetched": ms, "calendars": [{id, name, writable, primary}],
+#   "events": [{id, calendarId, calendar, writable, title, location, description,
+#   allDay, startDate, startTime, endDate, endTime, start, end}]}, sorted by start.
+#   Dates are local "YYYY-MM-DD", times "HH:MM" ("" for all-day events). An all-day
+#   event's endDate is the LAST day it covers (the API's end date is exclusive);
+#   start/end are epoch ms, all-day ones from local midnight to the midnight after.
+# Errors: a one-line reason on stderr and exit 1; nothing is printed on stdout.
+import json
+import os
+import pickle
+import socket
+import sys
+import tempfile
+from datetime import date, datetime, timedelta
+
+TIMEOUT = 20
+PAST_DAYS = 60
+FUTURE_DAYS = 365
+WRITABLE_ROLES = ("owner", "writer")
+
+
+class Fail(Exception):
+    pass
+
+
+# ── API ACCESS ─────────────────────────────────────────────────────────────────
+
+def service():
+    import google_auth_httplib2
+    import httplib2
+    from gcalcli import env
+    from googleapiclient.discovery import build
+
+    path = env.data_file_paths("oauth")[0]
+    try:
+        with path.open("rb") as f:
+            creds = pickle.load(f)
+    except (OSError, pickle.UnpicklingError, EOFError) as e:
+        raise Fail(f"no gcalcli sign-in ({e.__class__.__name__}); run `gcalcli init`")
+    if creds.expired or not creds.token:
+        creds.refresh(google_auth_httplib2.Request(httplib2.Http(timeout=TIMEOUT)))
+        save_creds(path, creds)
+    http = google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=TIMEOUT))
+    return build("calendar", "v3", http=http, cache_discovery=False, static_discovery=True)
+
+
+def save_creds(path, creds):
+    """Atomic, so a crash can't leave gcalcli with a half-written sign-in."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".oauth.")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            pickle.dump(creds, f)
+        os.replace(tmp, path)
+    except OSError:
+        os.unlink(tmp)  # the old sign-in still works; only the refresh is lost
+
+
+def api_error(e):
+    try:
+        return json.loads(e.content)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return f"HTTP {e.resp.status}"
+
+
+# ── CONVERSION ─────────────────────────────────────────────────────────────────
+
+def local(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone()
+
+
+def midnight(day):
+    return datetime(day.year, day.month, day.day).astimezone()
+
+
+def ms(dt):
+    return int(dt.timestamp() * 1000)
+
+
+def to_event(ev, cal):
+    start, end = ev.get("start", {}), ev.get("end", {})
+    all_day = "date" in start
+    if all_day:
+        s = date.fromisoformat(start["date"])
+        e = date.fromisoformat(end.get("date", start["date"]))
+        last = max(s, e - timedelta(days=1))
+        times = ("", "", s.isoformat(), last.isoformat(),
+                 ms(midnight(s)), ms(midnight(last + timedelta(days=1))))
+    else:
+        s = local(start["dateTime"])
+        e = local(end.get("dateTime", start["dateTime"]))
+        times = (s.strftime("%H:%M"), e.strftime("%H:%M"), s.strftime("%Y-%m-%d"),
+                 e.strftime("%Y-%m-%d"), ms(s), ms(e))
+    return {
+        "id": ev["id"], "calendarId": cal["id"], "calendar": cal["name"],
+        "writable": cal["writable"],
+        "title": ev.get("summary") or "(No title)",
+        "location": ev.get("location", ""), "description": ev.get("description", ""),
+        "allDay": all_day, "startDate": times[2], "startTime": times[0],
+        "endDate": times[3], "endTime": times[1], "start": times[4], "end": times[5],
+    }
+
+
+def to_api(fields, clear):
+    """Input fields → an API event body; `clear` nulls the other kind of start/end
+    (a patch merges, so switching all-day ↔ timed must drop the old key)."""
+    body = {}
+    for key, api in (("title", "summary"), ("location", "location"),
+                     ("description", "description")):
+        if key in fields:
+            body[api] = fields[key]
+    if "start" in fields or "end" in fields:
+        try:
+            if fields.get("allDay"):
+                s = date.fromisoformat(fields["start"])
+                e = date.fromisoformat(fields.get("end") or fields["start"])
+                times = ({"date": s.isoformat()},
+                         {"date": (max(s, e) + timedelta(days=1)).isoformat()})
+                other = "dateTime"
+            else:
+                times = tuple({"dateTime": datetime.strptime(fields[k], "%Y-%m-%d %H:%M")
+                               .astimezone().isoformat()} for k in ("start", "end"))
+                other = "date"
+        except (KeyError, TypeError, ValueError) as e:
+            raise Fail(f"bad date or time: {e}")
+        if clear:
+            for t in times:
+                t[other] = None
+        body["start"], body["end"] = times
+    return body
+
+
+# ── COMMANDS ───────────────────────────────────────────────────────────────────
+
+def calendars(svc):
+    cals, page = [], None
+    while True:
+        resp = svc.calendarList().list(pageToken=page).execute()
+        for c in resp.get("items", []):
+            cals.append({"id": c["id"], "name": c.get("summaryOverride") or c.get("summary", c["id"]),
+                         "writable": c.get("accessRole") in WRITABLE_ROLES,
+                         "primary": bool(c.get("primary"))})
+        page = resp.get("nextPageToken")
+        if not page:
+            return cals
+
+
+def cmd_list(svc):
+    from googleapiclient.errors import HttpError
+
+    today = date.today()
+    t_min = midnight(today - timedelta(days=PAST_DAYS)).isoformat()
+    t_max = midnight(today + timedelta(days=FUTURE_DAYS)).isoformat()
+    cals, events = calendars(svc), []
+    for cal in cals:
+        page = None
+        while True:
+            try:
+                resp = svc.events().list(calendarId=cal["id"], timeMin=t_min, timeMax=t_max,
+                                         singleEvents=True, orderBy="startTime",
+                                         maxResults=2500, pageToken=page).execute()
+            except HttpError as e:
+                # A subscribed calendar that went away mustn't block the others
+                if cal["primary"] or e.resp.status not in (403, 404, 410):
+                    raise
+                print(f"gcal: skipped {cal['name']}: {api_error(e)}", file=sys.stderr)
+                break
+            events += [to_event(ev, cal) for ev in resp.get("items", []) if "start" in ev]
+            page = resp.get("nextPageToken")
+            if not page:
+                break
+    events.sort(key=lambda e: (e["start"], not e["allDay"], e["title"]))
+    return {"fetched": ms(datetime.now()), "calendars": cals, "events": events}
+
+
+def cal_info(svc, cal_id):
+    c = svc.calendarList().get(calendarId=cal_id).execute()
+    return {"id": c["id"], "name": c.get("summaryOverride") or c.get("summary", c["id"]),
+            "writable": c.get("accessRole") in WRITABLE_ROLES}
+
+
+def cmd_create(svc, fields):
+    if not (fields.get("title") or "").strip():
+        raise Fail("title is empty")
+    if "start" not in fields:
+        raise Fail("start is missing")
+    cal = cal_info(svc, fields.get("calendarId") or "primary")
+    ev = svc.events().insert(calendarId=cal["id"], body=to_api(fields, False)).execute()
+    return to_event(ev, cal)
+
+
+def cmd_update(svc, cal_id, event_id, fields):
+    dest = fields.get("calendarId")
+    if dest and dest != cal_id:
+        svc.events().move(calendarId=cal_id, eventId=event_id, destination=dest).execute()
+        cal_id = dest
+    cal = cal_info(svc, cal_id)
+    body = to_api(fields, True)
+    if body:
+        ev = svc.events().patch(calendarId=cal_id, eventId=event_id, body=body).execute()
+    else:
+        ev = svc.events().get(calendarId=cal_id, eventId=event_id).execute()
+    return to_event(ev, cal)
+
+
+def parse_fields(text):
+    try:
+        fields = json.loads(text)
+    except ValueError as e:
+        raise Fail(f"bad JSON: {e}")
+    if not isinstance(fields, dict):
+        raise Fail("JSON must be an object")
+    return fields
+
+
+def main(argv):
+    usage = "usage: gcal list | create JSON | update CAL_ID EVENT_ID JSON | delete CAL_ID EVENT_ID"
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    arity = {"list": 0, "create": 1, "update": 3, "delete": 2}
+    if arity.get(cmd) != len(args):
+        raise Fail(usage)
+    fields = parse_fields(args[-1]) if cmd in ("create", "update") else None
+    socket.setdefaulttimeout(TIMEOUT)
+    svc = service()
+    if cmd == "list":
+        out = cmd_list(svc)
+    elif cmd == "create":
+        out = cmd_create(svc, fields)
+    elif cmd == "update":
+        out = cmd_update(svc, args[0], args[1], fields)
+    else:
+        svc.events().delete(calendarId=args[0], eventId=args[1]).execute()
+        return
+    json.dump(out, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Fail as e:
+        msg = str(e)
+    except Exception as e:  # network, HTTP and sign-in errors from the Google libraries
+        from googleapiclient.errors import HttpError
+        if isinstance(e, HttpError):
+            msg = api_error(e)
+        elif isinstance(e, (OSError, TimeoutError)) or e.__class__.__name__ == "TransportError" \
+                or e.__class__.__module__.startswith("httplib2"):
+            msg = f"no connection ({e.__class__.__name__})"
+        elif e.__class__.__name__ == "RefreshError":
+            msg = "Google sign-in expired; run `gcalcli init`"
+        else:
+            msg = f"{e.__class__.__name__}: {e}"
+    else:
+        sys.exit(0)
+    print(f"gcal: {' '.join(msg.split())}", file=sys.stderr)
+    sys.exit(1)

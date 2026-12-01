@@ -13,6 +13,7 @@ Singleton {
     readonly property alias calendarEmail:   adapter.calendarEmail
     readonly property alias spotifyClientId: adapter.spotifyClientId
     readonly property alias reactionsUrl:    adapter.reactionsUrl
+    readonly property alias usosPlanUrl:     adapter.usosPlanUrl
 
     FileView {
         id: file
@@ -33,6 +34,7 @@ Singleton {
             property string calendarEmail:   ""
             property string spotifyClientId: ""
             property string reactionsUrl:    ""
+            property string usosPlanUrl:     ""
         }
     }
 }

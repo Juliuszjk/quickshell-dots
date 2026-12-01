@@ -101,6 +101,7 @@ Rectangle {
         }
 
         Rectangle {
+            visible: evt && evt.writable !== false
             width: 26; height: 26; radius: 7
             Layout.alignment: Qt.AlignVCenter
             color: editMa.containsMouse
@@ -124,6 +125,7 @@ Rectangle {
         }
 
         Rectangle {
+            visible: evt && evt.writable !== false
             width: 26; height: 26; radius: 7
             Layout.alignment: Qt.AlignVCenter
             color: delBtnMa.containsMouse

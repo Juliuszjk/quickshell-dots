@@ -6,5 +6,6 @@
     "weatherFallbackLon": 0,
     "weatherFallbackCity": "Unknown",
     "spotifyClientId": "your-spotify-app-client-id",
-    "reactionsUrl": "http://your-sticker-server:port"
+    "reactionsUrl": "http://your-sticker-server:port",
+    "usosPlanUrl": "https://usosweb.your-university.edu.pl/kontroler.php?_action=katalog2/osoby/pokazPlanZajecStudenta&token=…"
 }

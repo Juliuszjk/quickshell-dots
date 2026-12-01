@@ -234,9 +234,10 @@ Scope {
                 function onCurrentTabChanged() { if (root.currentTab !== root.tabMedia) drawer.forceActiveFocus() }
             }
 
-            // The Dashboard tab's app mixer closes first
+            // The Dashboard tab's app mixer and calendar class panel close first
             Keys.onEscapePressed: {
                 if (root.currentTab === root.tabDash && dashLoader.item?.mixerOpen) dashLoader.item.closeMixer()
+                else if (root.currentTab === root.tabDash && dashLoader.item?.calendarPanelOpen) dashLoader.item.closeCalendarPanel()
                 else root.hide()
             }
             Keys.onPressed: (event) => {

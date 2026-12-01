@@ -3,42 +3,52 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// CalendarService — events from gcalcli (Google Calendar), shared by the calendar
-// menu and the Dashboard calendar so gcalcli runs once. Fetched once at startup, then
-// only when a view opens and the data is older than maxAge (ensureFresh()); no timer.
+// CalendarService — the user's Google Calendar events through scripts/gcal (the
+// Calendar API with gcalcli's sign-in), shared by the calendar menu, the Dashboard
+// and the bar clock so the fetch runs once. The first sync after startup retries
+// with a backoff until it succeeds; after that, data is refetched only when a view
+// opens and it is older than maxAge (ensureFresh()); no polling timer. The last
+// good fetch is kept in $XDG_CACHE_HOME/quickshell/gcal.json and shown at startup
+// until a fetch finishes. Writes (create, update, delete) run one at a time from
+// a queue, followed by one refetch.
 
 Singleton {
     id: root
 
-    readonly property int    maxAge:          300000
-    readonly property int    loadDays:        365
-    readonly property string eventScript:     Quickshell.shellDir + "/utils/scripts/gcal-event.py"
+    readonly property int    maxAge:      300000
+    // Between first-sync attempts; the last value repeats until one succeeds
+    readonly property var    retryDelays: [5000, 15000, 30000, 60000, 120000]
+    readonly property string script:      Quickshell.shellDir + "/scripts/gcal"
 
+    // Events as scripts/gcal prints them (see its header); an all-day event's
+    // endDate is the last day it covers
     property var    events:      []
+    property var    calendars:   []
     property bool   loading:     false
     property var    lastRefresh: null
-    property string errorMsg:    ""
     property bool   ready:       false
+    // The last fetch failed and the events shown come from the disk cache
+    property bool   stale:       false
+    // A failed write outlives the refetch that follows it; a failed fetch doesn't
+    property string fetchError:  ""
+    property string actionError: ""
+    readonly property string errorMsg: actionError !== "" ? actionError : fetchError
 
-    // Calendars an event can be written to: account calendars (named by e-mail),
-    // minus holiday ones
-    readonly property var readOnlyPatterns: ["święt", "holiday", "holid", "uroczyst", "public"]
-    readonly property var writableCalendars: {
-        const cals = []
-        for (const e of root.events) {
-            if (!e.calendar || cals.includes(e.calendar)) continue
-            const cal = e.calendar.toLowerCase()
-            if (cal.includes("@") && !root.readOnlyPatterns.some(p => cal.includes(p))) cals.push(e.calendar)
-        }
-        return cals
+    // [{ id, name }] the user may write to (owner or writer access), primary first
+    readonly property var writableCalendars: root.calendars
+        .filter(c => c.writable).sort((a, b) => b.primary - a.primary)
+        .map(c => ({ id: c.id, name: c.name }))
+    readonly property string defaultCalendar: {
+        const p = root.calendars.find(c => c.primary)
+        return p ? p.id : Private.calendarEmail
     }
 
-    function shellQuote(s) {
-        return "'" + String(s || "").replace(/'/g, "'\\''") + "'"
-    }
-
+    // Every event covering the day, a multi-day one on each of its days
     function eventsForDate(dateStr) {
-        return root.events.filter(function(e) { return e.startDate === dateStr })
+        const p    = dateStr.split("-")
+        const from = new Date(+p[0], +p[1] - 1, +p[2]).getTime()
+        const to   = new Date(+p[0], +p[1] - 1, +p[2] + 1).getTime()
+        return root.events.filter(e => e.start < to && (e.end > from || e.start >= from))
     }
 
     function searchEvents(query) {
@@ -62,105 +72,104 @@ Singleton {
         return Qt.locale("en_GB").toString(d, "ddd d MMM")
     }
 
+    // Applies scripts/gcal's list output; false when it isn't one
+    function apply(text) {
+        try {
+            const data = JSON.parse(text)
+            if (!Array.isArray(data.events) || !Array.isArray(data.calendars)) return false
+            root.events    = data.events
+            root.calendars = data.calendars
+            root.ready     = true
+            return true
+        } catch (e) {
+            return false
+        }
+    }
+
+    // The script's one-line reason from its stderr
+    function _reason(err) {
+        const lines = String(err || "").split("\n").filter(l => l.trim() !== "")
+        return lines.length ? lines[lines.length - 1].replace(/^gcal:\s*/, "") : ""
+    }
+
+    // ── DISK CACHE ────────────────────────────────────────────────────────────
+    // Last good fetch, so events show after a restart without network. Read once
+    // at startup; ignored when a fetch has already finished.
+    FileView {
+        id:   cache
+        path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache")
+              + "/quickshell/gcal.json"
+        atomicWrites: true
+        onLoaded: if (!root.lastRefresh) root.apply(cache.text())
+    }
+
+    // ── FETCH ─────────────────────────────────────────────────────────────────
+    // The streams can close before or after the process exits; the result is
+    // applied once all three are known, and only a good fetch replaces the
+    // events and the cache
     Process {
         id:      procFetch
-        running: false
-        command: ["gcalcli", "agenda", "today", root.loadDays + "d",
-                  "--details", "all", "--tsv"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.loading = false
-                const lines  = String(text || "").trim().split("\n")
-                const result = []
-                for (const line of lines) {
-                    if (!line.trim()) continue
-                    const c = line.split("\t")
-                    if (c.length < 10) continue
-                    const id    = (c[0]  || "").trim()
-                    const sDate = (c[1]  || "").trim()
-                    const sTime = (c[2]  || "").trim()
-                    const eDate = (c[3]  || "").trim()
-                    const eTime = (c[4]  || "").trim()
-                    const title = (c[9]  || "").trim()
-                    const loc   = (c[10] || "").trim()
-                    const desc  = (c[11] || "").trim()
-                    const cal   = (c[12] || "").trim()
-                    if (id === "id" || !title || !sDate) continue
-                    result.push({
-                        id: id, title: title,
-                        startDate: sDate, startTime: sTime,
-                        endDate:   eDate, endTime:   eTime,
-                        allDay:    sTime === "" || sTime === "00:00",
-                        location: loc, description: desc, calendar: cal
-                    })
-                }
-                root.events      = result
-                root.ready       = true
-                root.lastRefresh = new Date()
-                root.errorMsg    = ""
-            }
-        }
-        onExited: function(code) {
+        command: [root.script, "list"]
+        property string out:      ""
+        property string err:      ""
+        property int    closed:   0
+        property int    exitCode: -1
+        function finish() {
+            if (closed < 2 || exitCode < 0) return
             root.loading = false
-            if (code !== 0)
-                root.errorMsg = "gcalcli failed (exit " + code + ")"
+            if (exitCode === 0 && root.apply(out)) {
+                root.lastRefresh = new Date()
+                root.fetchError  = ""
+                root.stale       = false
+                firstSync.stop()
+                cache.setText(out)
+            } else {
+                root.fetchError = root._reason(err) || "Sync failed (exit " + exitCode + ")"
+                root.stale      = root.ready
+                if (!root.lastRefresh) {
+                    firstSync.interval = root.retryDelays[Math.min(firstSync.attempt++,
+                                                                   root.retryDelays.length - 1)]
+                    firstSync.restart()
+                }
+            }
+            if (root._refetch) { root._refetch = false; Qt.callLater(root._fetch) }
         }
-    }
-
-    Process {
-        id:      procCreate
-        running: false
-        property string outStr: ""
-        command: ["bash", "-c", "true"]
         stdout: StdioCollector {
-            onStreamFinished: procCreate.outStr = text
+            onStreamFinished: { procFetch.out = String(text || ""); procFetch.closed++; procFetch.finish() }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: { procFetch.err = String(text || ""); procFetch.closed++; procFetch.finish() }
         }
         onExited: function(code) {
-            if (code === 0) {
-                root.errorMsg = ""
-                Qt.callLater(root.refresh)
-            } else {
-                const raw   = String(procCreate.outStr || "").trim()
-                const clean = raw.replace(/\x1b\[[0-9;]*m/g, "").replace(/\n/g, " ")
-                root.errorMsg = clean !== "" ? ("Error: " + clean).substring(0, 80)
-                                             : "Failed to create (exit " + code + ")"
-            }
-            procCreate.outStr = ""
+            procFetch.exitCode = code
+            procFetch.finish()
         }
     }
 
-    Process {
-        id:      procDelete
-        running: false
-        command: ["bash", "-c", "true"]
-        onExited: function(code) {
-            if (code === 0) { root.errorMsg = ""; Qt.callLater(root.refresh) }
-            else root.errorMsg = "Failed to delete event"
-        }
+    // Until the first fetch of this session succeeds (no network yet after boot)
+    Timer {
+        id: firstSync
+        property int attempt: 0
+        onTriggered: root._fetch()
     }
 
-    Process {
-        id:      procHardRefresh
-        running: false
-        command: ["gcalcli", "--refresh", "list"]
-        onExited: function(code) {
-            if (code === 0) {
-                root.errorMsg = ""
-                Qt.callLater(root.refresh)
-            } else {
-                root.errorMsg = "Hard refresh failed (exit " + code + ")"
-                root.loading  = false
-            }
-        }
-    }
+    // A write finished while a fetch ran, so its result may predate the write:
+    // fetch again once it ends
+    property bool _refetch: false
 
-    readonly property string defaultCalendar: Private.calendarEmail
+    function _fetch(again) {
+        if (root.loading) { if (again) root._refetch = true; return }
+        root.loading       = true
+        procFetch.out      = ""
+        procFetch.err      = ""
+        procFetch.closed   = 0
+        procFetch.exitCode = -1
+        procFetch.running  = true
+    }
 
     function refresh() {
-        if (procFetch.running || procHardRefresh.running) return
-        root.loading  = true
-        root.errorMsg = ""
-        procFetch.running = true
+        root.actionError = ""
+        root._fetch()
     }
 
     // Called by the views when they open: refetches only stale data
@@ -169,37 +178,106 @@ Singleton {
             root.refresh()
     }
 
-    function hardRefresh() {
-        if (procFetch.running || procHardRefresh.running) return
-        root.loading  = true
-        root.errorMsg = ""
-        procHardRefresh.running = true
+    // The script reads the calendar list on every fetch: no cache left to drop
+    function hardRefresh() { root.refresh() }
+
+    // ── WRITES ────────────────────────────────────────────────────────────────
+    // One at a time, in order (an edit right after a create must see it); one
+    // refetch once the queue is empty, if anything succeeded
+    property var  _queue:   []
+    property bool _busy:    false
+    property bool _changed: false
+
+    Process {
+        id: procAction
+        property string err:      ""
+        property bool   errDone:  false
+        property int    exitCode: -1
+        function finish() {
+            if (!errDone || exitCode < 0) return
+            if (exitCode === 0) root._changed = true
+            else root.actionError = (root._reason(err)
+                                     || "Calendar change failed (exit " + exitCode + ")").substring(0, 80)
+            root._busy = false
+            Qt.callLater(root._next)
+        }
+        stderr: StdioCollector {
+            onStreamFinished: { procAction.err = String(text || ""); procAction.errDone = true; procAction.finish() }
+        }
+        onExited: function(code) {
+            procAction.exitCode = code
+            procAction.finish()
+        }
     }
 
+    function _enqueue(args) {
+        root.actionError = ""
+        root._queue = root._queue.concat([args])
+        root._next()
+    }
+
+    function _next() {
+        if (root._busy) return
+        if (root._queue.length === 0) {
+            if (root._changed) { root._changed = false; root._fetch(true) }
+            return
+        }
+        root._busy          = true
+        procAction.command  = [root.script].concat(root._queue[0])
+        root._queue         = root._queue.slice(1)
+        procAction.err      = ""
+        procAction.errDone  = false
+        procAction.exitCode = -1
+        procAction.running  = true
+    }
+
+    // startDt/endDt: "yyyy-MM-dd HH:mm", or "yyyy-MM-dd" for an all-day event
+    // (endDt then the last day it covers); calendar: an id, default the primary
     function createEvent(title, startDt, endDt, allDay, location, description, calendar) {
         if (!title || !title.trim()) return
-        const cal = (calendar && calendar.trim()) ? calendar.trim() : root.defaultCalendar
-        let cmd = "gcalcli"
-             + " --calendar " + root.shellQuote(cal)
-             + " add --noprompt"
-             + " --title "    + root.shellQuote(title.trim())
-             + " --when "     + root.shellQuote(startDt)
-        // All-day events from the editor are single-day; timed events end at endDt
-        if (allDay) cmd += " --allday --duration 1"
-        else        cmd += " --end " + root.shellQuote(endDt)
-        if (location)    cmd += " --where "       + root.shellQuote(location)
-        if (description) cmd += " --description " + root.shellQuote(description)
-        procCreate.command = ["bash", "-c", cmd + " 2>&1"]
-        procCreate.running = true
+        root._enqueue(["create", JSON.stringify({
+            title: title.trim(), allDay: allDay, start: startDt, end: endDt,
+            location: location || "", description: description || "",
+            calendarId: calendar || root.defaultCalendar
+        })])
     }
 
-    // Deletes exactly this event by its id (gcalcli itself can only delete by text
-    // search, which would also hit other events with the same title)
+    // Patches only what differs from evt, so what the editor doesn't show
+    // (reminders, colour, guests) and the event's id stay. The editor has one date:
+    // an unchanged time keeps a multi-day span, a moved all-day event its length.
+    function updateEvent(evt, title, startDt, endDt, allDay, location, description, calendar) {
+        if (!evt || !evt.id || !title || !title.trim()) return
+        if (evt.writable === false) { root.actionError = "This calendar is read-only"; return }
+        const f = {}
+        if (title.trim() !== evt.title)                       f.title       = title.trim()
+        if ((location || "") !== (evt.location || ""))       f.location    = location || ""
+        if ((description || "") !== (evt.description || "")) f.description = description || ""
+        if (calendar && calendar !== evt.calendarId)          f.calendarId  = calendar
+        const sameTime = allDay === evt.allDay && startDt.substring(0, 10) === evt.startDate
+            && (allDay || (startDt.substring(11) === evt.startTime && endDt.substring(11) === evt.endTime))
+        if (!sameTime) {
+            f.allDay = allDay
+            f.start  = startDt
+            f.end    = endDt
+            // The editor has one date, so an event spanning days keeps its span
+            if (allDay === evt.allDay && evt.endDate > evt.startDate) {
+                const span = Math.round((new Date(evt.endDate + "T12:00:00")
+                                       - new Date(evt.startDate + "T12:00:00")) / 86400000)
+                const end = new Date(startDt.substring(0, 10) + "T12:00:00")
+                end.setDate(end.getDate() + span)
+                f.end = Qt.formatDate(end, "yyyy-MM-dd") + (allDay ? "" : endDt.substring(10))
+            }
+        }
+        if (Object.keys(f).length === 0) return
+        root._enqueue(["update", evt.calendarId, evt.id, JSON.stringify(f)])
+    }
+
+    // Deletes exactly this event, by its calendar and id
     function deleteEvent(evt) {
-        if (!evt || !evt.id || !evt.calendar) return
-        procDelete.command = [root.eventScript, "delete", evt.calendar, evt.id]
-        procDelete.running = true
+        if (!evt || !evt.id || !evt.calendarId) return
+        if (evt.writable === false) { root.actionError = "This calendar is read-only"; return }
+        root._enqueue(["delete", evt.calendarId, evt.id])
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: _fetch()
 }

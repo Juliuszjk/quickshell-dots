@@ -17,6 +17,9 @@ RowLayout {
     readonly property var mediaTile: mixer.shown ? null : media
     readonly property bool mixerOpen: mixer.shown
     function closeMixer() { mixer.close() }
+    // The calendar tile's class panel, folded by Escape before the drawer closes
+    readonly property bool calendarPanelOpen: calendar.panelOpen
+    function closeCalendarPanel() { calendar.closePanel() }
 
     signal closeRequested()
     signal settingsRequested()
@@ -64,6 +67,7 @@ RowLayout {
                 active:            root.active
             }
             Tiles.CalendarTile {
+                id: calendar
                 Layout.fillWidth:      true
                 Layout.preferredWidth: 400
                 active:       root.active

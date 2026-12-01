@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+# usos-plan — downloads the USOS timetable from a USOSweb shared-plan link
+# (`usosPlanUrl` in private.json) and writes it as JSON to
+# $XDG_CACHE_HOME/quickshell/usos-plan.json for Svc.UsosService.
+# The cache is replaced only when every fetched week parsed as a real timetable
+# page; on any failure (no URL, network, HTTP error, USOS maintenance page, parse
+# error) it stays untouched and the script exits non-zero with a one-line reason
+# on stderr. Past classes from the old cache that the plan no longer lists are
+# kept for KEEP_DAYS, so previous weeks still show (only upcoming weeks are fetched).
+# Usage: usos-plan [--url <url>]     (--url overrides private.json)
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+SHELL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+PRIVATE = os.path.join(SHELL_DIR, "private", "private.json")
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+                         "quickshell")
+CACHE = os.path.join(CACHE_DIR, "usos-plan.json")
+
+
+def _system_zone():
+    """The system's IANA zone (/etc/localtime), so DST stays right across weeks."""
+    path = os.path.realpath("/etc/localtime")
+    try:
+        return ZoneInfo(path.split("zoneinfo/", 1)[1])
+    except (IndexError, ZoneInfoNotFoundError, ValueError):
+        return datetime.now().astimezone().tzinfo
+
+
+# USOSweb prints local times without a zone; the timetable is read where it applies
+LOCAL_TZ = _system_zone()
+TIMEOUT = 20
+KEEP_DAYS = 120
+
+
+class Fail(Exception):
+    pass
+
+
+# ── DOWNLOAD ─────────────────────────────────────────────────────────────────────
+
+def feed_url(argv):
+    if len(argv) >= 2 and argv[0] == "--url":
+        return argv[1]
+    try:
+        with open(PRIVATE, encoding="utf-8") as f:
+            url = json.load(f).get("usosPlanUrl", "")
+    except (OSError, ValueError) as e:
+        raise Fail(f"cannot read private.json: {e}")
+    if not url:
+        raise Fail("usosPlanUrl is not set in private.json")
+    return url
+
+
+def download(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "quickshell-usos-plan"})
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            data = resp.read()
+    except urllib.error.HTTPError as e:
+        raise Fail(f"HTTP {e.code} {e.reason}")
+    except (urllib.error.URLError, OSError) as e:
+        raise Fail(f"download failed: {getattr(e, 'reason', e)}")
+    return data.decode("utf-8", errors="replace")
+
+
+# ── CLASS TYPES ──────────────────────────────────────────────────────────────────
+
+# (type, English label, regex matching the Polish/English words and abbreviations)
+TYPES = [
+    ("lecture", "Lecture", r"wyk(?:ład|lad)?y?\.?|lectures?"),
+    ("lab",     "Lab",     r"lab(?:oratorium|oratory)?\.?|prac(?:ownia)?\.?"),
+    ("classes", "Classes", r"ćw(?:iczenia)?\.?|cw(?:iczenia)?\.?|konw(?:ersatorium)?\.?|classes|exercises"),
+]
+# Other USOS class types, shown under their own label with type "other"
+OTHER_TYPES = [
+    ("Seminar",  r"sem(?:inarium)?\.?|seminar"),
+    ("Workshop", r"warsztaty|workshop"),
+    ("Project",  r"projekt|project"),
+    ("Language course", r"lektorat"),
+]
+
+
+def _word(rx):
+    return r"(?<![\wąćęłńóśźż])(?:" + rx + r")(?![\wąćęłńóśźż])"
+
+
+def detect_type(*texts):
+    for text in texts:
+        if not text:
+            continue
+        for key, label, rx in TYPES:
+            if re.search(_word(rx), text, re.I):
+                return key, label
+        for label, rx in OTHER_TYPES:
+            if re.search(_word(rx), text, re.I):
+                return "other", label
+    return "other", ""
+
+
+# ── USOSWEB SHARED PLAN ──────────────────────────────────────────────────────────
+# A USOSweb "shared plan" link (Plan zajęć → Udostępnij, `pokazPlanZajecStudenta&token=`)
+# is an HTML page with one week; `plan_week_sel_week=<monday>` picks the week. Each
+# day is `<h4>Poniedziałek</h4><timetable-day>` holding `<timetable-entry name="…">`
+# elements with slots for the type, time, lecturers and room.
+
+WEEKS_AHEAD = 6
+DAYS = {"poniedziałek": 0, "wtorek": 1, "środa": 2, "czwartek": 3, "piątek": 4,
+        "sobota": 5, "niedziela": 6}
+
+
+def is_shared_plan(url):
+    return "pokazPlanZajecStudenta" in url
+
+
+def _text(fragment):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def _slot(entry, name):
+    m = re.search(r'<(\w+)[^>]*slot="' + name + r'"[^>]*>(.*?)</\1>', entry, re.S)
+    return m.group(2) if m else ""
+
+
+def parse_week(page, monday):
+    """One shared-plan page → classes; Fail when it isn't a timetable page."""
+    if "<usos-timetable" not in page:
+        raise Fail("response is not a USOSweb timetable (maintenance page?)")
+    m = re.search(r"Plan udostępniony (\d{4}-\d{2}-\d{2})", page)
+    if not m or m.group(1) != monday.strftime("%Y-%m-%d"):
+        raise Fail(f"USOSweb returned another week than {monday:%Y-%m-%d}")
+    classes = []
+    for day, body in re.findall(r"<h4>\s*([^<]+?)\s*</h4>\s*</div>\s*<timetable-day>(.*?)</timetable-day>",
+                                page, re.S):
+        offset = DAYS.get(day.lower())
+        if offset is None:
+            raise Fail(f"unknown day heading: {day}")
+        date = monday + timedelta(days=offset)
+        for attrs, entry in re.findall(r"<timetable-entry([^>]*)>(.*?)</timetable-entry>", body, re.S):
+            name = re.search(r'\bname="([^"]*)"', attrs)
+            code = re.search(r'\bname-id="([^"]*)"', attrs)
+            span = re.findall(r"(\d{1,2}):(\d{2})", _text(_slot(entry, "dialog-event")))
+            if not name or len(span) < 2:
+                continue
+            info, short = _text(_slot(entry, "dialog-info")), _text(_slot(entry, "info"))
+            key, label = detect_type(info, short)
+            group = re.search(r"(?:grupa|gr\.)\s*(\w+)", info + " " + short, re.I)
+            people = [_text(a) for a in re.findall(r"<a[^>]*>(.*?)</a>", _slot(entry, "dialog-person"), re.S)]
+            place = _slot(entry, "dialog-place")
+            links = [_text(a) for a in re.findall(r"<a[^>]*>(.*?)</a>", place, re.S)]
+            room = re.sub(r"^sala\s*", "", links[0], flags=re.I).rstrip(", ") if links else ""
+            building = re.sub(r"\s*\[[^\]]*\]$", "", links[1]) if len(links) > 1 else ""
+            start, end = (date.replace(hour=int(h), minute=int(mi)) for h, mi in span[:2])
+            uid = f"{code.group(1) if code else name.group(1)}|{start.isoformat()}"
+            classes.append({
+                "id": hashlib.sha1(uid.encode()).hexdigest()[:16],
+                "title": html.unescape(name.group(1)).strip(), "type": key,
+                "typeLabel": label or short.split(",")[0], "room": room, "building": building,
+                "lecturer": ", ".join(p for p in people if p), "group": group.group(1) if group else "",
+                "startDate": start.strftime("%Y-%m-%d"), "startTime": start.strftime("%H:%M"),
+                "endDate":   end.strftime("%Y-%m-%d"),   "endTime":   end.strftime("%H:%M"),
+                "start": int(start.timestamp() * 1000),  "end": int(end.timestamp() * 1000),
+            })
+    return classes
+
+
+def fetch_shared_plan(url):
+    """This week and WEEKS_AHEAD more; any failed week fails the whole run."""
+    base = re.sub(r"&plan_week_sel_week=[^&]*", "", url)
+    today = datetime.now(LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    monday = today - timedelta(days=today.weekday())
+    classes = []
+    for week in range(WEEKS_AHEAD + 1):
+        day = monday + timedelta(weeks=week)
+        classes += parse_week(download(f"{base}&plan_week_sel_week={day:%Y-%m-%d}"), day)
+    return classes
+
+
+# ── CONVERSION ───────────────────────────────────────────────────────────────────
+
+def merge(new, now_ms):
+    """New plan + past classes from the old cache that the plan dropped."""
+    try:
+        with open(CACHE, encoding="utf-8") as f:
+            old = json.load(f).get("classes", [])
+    except (OSError, ValueError, AttributeError):
+        old = []
+    seen = {c["id"] for c in new} | {(c["start"], c["title"]) for c in new}
+    cutoff = now_ms - KEEP_DAYS * 86400000
+    kept = [c for c in old
+            if isinstance(c, dict) and cutoff <= c.get("start", 0) and c.get("end", now_ms) < now_ms
+            and c.get("id") not in seen and (c.get("start"), c.get("title")) not in seen]
+    return sorted(new + kept, key=lambda c: (c["start"], c["title"]))
+
+
+def write_atomic(data):
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    tmp = f"{CACHE}.tmp{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, CACHE)
+
+
+def main():
+    url = feed_url(sys.argv[1:])
+    if not is_shared_plan(url):
+        raise Fail("not a USOSweb shared-plan link (pokazPlanZajecStudenta)")
+    # Every page was checked to be a real timetable, so empty weeks are a break
+    new = fetch_shared_plan(url)
+    now_ms = int(time.time() * 1000)
+    classes = merge(new, now_ms)
+    write_atomic({"fetched": now_ms, "classes": classes})
+    print(f"{len(new)} classes from the plan, {len(classes) - len(new)} kept from cache")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Fail as e:
+        print(f"usos-plan: {e}", file=sys.stderr)
+        sys.exit(1)

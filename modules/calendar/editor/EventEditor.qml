@@ -11,6 +11,7 @@ Rectangle {
     id: root
 
     property string prefillDate: ""
+    // [{ id, name }]; the chips show names, accepted() gives the id
     property var availableCalendars: []
 
     signal accepted(string title, string startDt, string endDt,
@@ -39,7 +40,7 @@ Rectangle {
         _timeTo   = "10:00"
         _location = ""
         _desc     = ""
-        _calendar = availableCalendars.length > 0 ? availableCalendars[0] : ""
+        _calendar = availableCalendars.length > 0 ? availableCalendars[0].id : ""
         _allDay   = false
         titleField.forceActiveFocus()
     }
@@ -51,7 +52,7 @@ Rectangle {
         _timeTo   = evt.endTime || "10:00"
         _location = evt.location || ""
         _desc     = evt.description || ""
-        _calendar = evt.calendar || (availableCalendars.length > 0 ? availableCalendars[0] : "")
+        _calendar = evt.calendarId || (availableCalendars.length > 0 ? availableCalendars[0].id : "")
         _allDay   = evt.allDay || false
         titleField.forceActiveFocus()
     }
@@ -171,7 +172,7 @@ Rectangle {
                 Repeater {
                     model: root.availableCalendars
                     delegate: Rectangle {
-                        property bool active: root._calendar === modelData
+                        property bool active: root._calendar === modelData.id
                         height: 26
                         width: calLbl.implicitWidth + 16
                         radius: 6
@@ -186,13 +187,13 @@ Rectangle {
                         Label {
                             id: calLbl
                             anchors.centerIn: parent
-                            text: modelData
+                            text: modelData.name
                             font.family: Theme.textFont
                             font.pixelSize: 12
                             font.weight: active ? 700 : 400
                             color: active ? Theme.accent : Theme.fgMuted
                         }
-                        MouseArea { anchors.fill: parent; onClicked: root._calendar = modelData }
+                        MouseArea { anchors.fill: parent; onClicked: root._calendar = modelData.id }
                     }
                 }
             }

@@ -39,7 +39,7 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
   region, colour picker, send a file to the phone). `/h` lists them all.
 - **OSD** for volume, microphone and brightness, with a night-light toggle.
 - **Notifications**: popups, plus the history in the Dashboard.
-- **Calendar** menu with an event editor (Google Calendar through gcalcli).
+- **Calendar** menu with an event editor (Google Calendar API, signed in through gcalcli).
 - **Settings** window: audio, display (monitor modes, Hyprland look, input, performance,
   idle timeouts), network (including a hotspot and saved-profile editing), Bluetooth,
   and the shell itself.

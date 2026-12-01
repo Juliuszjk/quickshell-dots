@@ -1,7 +1,13 @@
 module calendar.components
-MonthGrid 1.0 MonthGrid.qml
-SyncStatusRow 1.0 SyncStatusRow.qml
 SearchBar 1.0 SearchBar.qml
-EventListHeader 1.0 EventListHeader.qml
 EventCard 1.0 EventCard.qml
 EventList 1.0 EventList.qml
+CalendarHeader 1.0 CalendarHeader.qml
+WeekView 1.0 WeekView.qml
+MonthView 1.0 MonthView.qml
+DayTimeline 1.0 DayTimeline.qml
+TimeBlock 1.0 TimeBlock.qml
+TypeChip 1.0 TypeChip.qml
+NowLine 1.0 NowLine.qml
+DetailPanel 1.0 DetailPanel.qml
+SyncFooter 1.0 SyncFooter.qml
