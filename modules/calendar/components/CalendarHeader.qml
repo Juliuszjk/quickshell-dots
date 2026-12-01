@@ -30,7 +30,7 @@ Rectangle {
     }
 
     RowLayout {
-        anchors { fill: parent; leftMargin: 18; rightMargin: 12 }
+        anchors { fill: parent; leftMargin: 18; rightMargin: 18 }
         spacing: 10
 
         Text {
