@@ -32,6 +32,9 @@ Rectangle {
     signal dragStarted()
     signal dragEnded()
 
+    readonly property bool hovered:  pillHover.hovered
+    HoverHandler { id: pillHover }
+
     readonly property bool isVolume: activeType === "volume"
     readonly property bool off:      isVolume && muted
 

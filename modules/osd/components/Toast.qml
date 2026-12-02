@@ -29,6 +29,8 @@ Item {
 
     implicitWidth:  pill.width
     implicitHeight: pill.height
+
+    HoverHandler { onHoveredChanged: Svc.Toasts.hovered = hovered }
     opacity: Math.max(0, Math.min(1, a * 1.6))
     scale:   0.85 + 0.15 * a
     transform: Translate { y: (1 - root.a) * 26 }

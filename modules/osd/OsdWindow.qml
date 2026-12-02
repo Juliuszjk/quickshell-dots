@@ -106,7 +106,13 @@ PanelWindow {
     Timer {
         id: hideTimer
         interval: cfg.timing.osdHide
-        onTriggered: { if (!root.isDragging) root.osdVisible = false }
+        onTriggered: { if (!root.isDragging && !content.cards.hovered) root.osdVisible = false }
+    }
+
+    // The pointer over the pill keeps it up; it goes the usual time after the pointer leaves
+    Connections {
+        target: content.cards
+        function onHoveredChanged() { if (!content.cards.hovered && root.osdVisible) hideTimer.restart() }
     }
 
     Timer {

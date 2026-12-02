@@ -23,13 +23,17 @@ Singleton {
     function show(icon, title, detail, on, ms) {
         root.current = { icon: icon, title: title, detail: detail || "", on: on !== false, serial: ++root.serial }
         hideTimer.interval = ms || root.duration
-        hideTimer.restart()
+        if (!root.hovered) hideTimer.restart()
     }
 
     Timer {
         id: hideTimer
         onTriggered: root.current = null
     }
+
+    // The pointer over the shown toast keeps it up; it goes the full time after the pointer leaves
+    property bool hovered: false
+    onHoveredChanged: if (current) { if (hovered) hideTimer.stop(); else hideTimer.restart() }
 
     // Native services report their state once after startup; that isn't a change
     property bool armed: false
