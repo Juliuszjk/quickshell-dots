@@ -8,8 +8,8 @@ import "./components"
 
 // OsdWindow — shell entry point for the volume / brightness OSD pill and for the
 // toasts (Svc.Toasts), which sit where the pill would be, or above it while the
-// OSD is up. Backend logic lives here; UI is delegated to Content.qml. Only the
-// pill takes input (mask); toasts are click-through.
+// OSD is up. Backend logic lives here; UI is delegated to Content.qml. The pill
+// and a shown toast take the pointer (mask), so nothing underneath reacts to it.
 
 PanelWindow {
     id: root
@@ -18,7 +18,7 @@ PanelWindow {
 
     WlrLayershell.layer:         WlrLayer.Overlay
     WlrLayershell.namespace:     "osd"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
     anchors.bottom: true
     exclusiveZone:  0
@@ -27,7 +27,10 @@ PanelWindow {
     color:          "transparent"
     visible:        false
 
-    mask: Region { item: root.osdVisible ? content.cards : null }
+    mask: Region {
+        Region { item: root.osdVisible ? content.cards : null }
+        Region { item: toast.shownNow ? toast : null }
+    }
 
     property string activeType: "none"
     property bool   osdVisible: false

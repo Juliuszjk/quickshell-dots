@@ -173,8 +173,14 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
 
-            HoverHandler { id: sideHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler   { id: sideTap;   onTapped: root.isVolume ? root.toggleMic() : root.toggleNight() }
+            // Hit area past the circle, out to the pill's edge and the divider
+            Item {
+                anchors.fill:    parent
+                anchors.margins: -(root.sizing.pillH - root.sizing.badge) / 2
+
+                HoverHandler { id: sideHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler   { id: sideTap;   onTapped: root.isVolume ? root.toggleMic() : root.toggleNight() }
+            }
         }
     }
 }
