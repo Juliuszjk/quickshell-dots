@@ -9,7 +9,7 @@ import "../../../components" as Lib
 // DictationPill — the mic in the bar's right row (mockup round 3, bar states
 // from variant B): idle mic with a hint on hover, a mini scrolling waveform
 // while it listens, a spinner and "Transcribing", then "Pasted" / "Copied" for
-// a moment. Left click toggles dictation into the focused field; pressing and
+// a moment. Left click opens the caption window (or closes it); pressing and
 // moving out drags the mic out (modules/dictation: the bubble, then paste or a
 // caption window). Right click cancels a running session, or starts a voice
 // test while idle. While the daemon is down the mic is crossed out and muted;
@@ -159,11 +159,10 @@ Item {
         onReleased: (m) => {
             if (root.dragStarted) {
                 root.dragStarted = false
-                // Dropped back on the bar: cancel (the overlay can't take Esc, as
-                // any keyboard focus change makes Hyprland end the pointer grab,
-                // and a right-click never reaches this MouseArea mid-drag)
+                // Dropped back on the bar: the caption window, as a click opens
+                // (a shaky click turns into a short drag)
                 if (mouse.mapToItem(null, m.x, m.y).y < Svc.BarStyle.barH) {
-                    root.dictation?.dragCancel()
+                    root.dictation?.dragToWindow()
                     return
                 }
                 const g = root.globalPos(m.x, m.y)
@@ -176,7 +175,7 @@ Item {
                 else if (root.dictation?.startable) root.dictation.startTest()
                 return
             }
-            if (m.button === Qt.LeftButton && containsMouse) root.dictation?.toggle()
+            if (m.button === Qt.LeftButton && containsMouse) root.dictation?.clickMic()
         }
         onCanceled: {
             if (root.dragStarted) root.dictation?.dragCancel()

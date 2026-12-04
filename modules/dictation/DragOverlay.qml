@@ -212,7 +212,6 @@ PanelWindow {
                 text: {
                     const p = win.probe
                     if (win.svc.state === "transcribing" || win.exitKind === "wait") return "Finishing the last words…"
-                    if (win.cy < Svc.BarStyle.barH) return "Release to cancel"   // DictationPill
                     if (win.overField) return p.app ? "Release to paste into " + p.app : "Release to paste here"
                     return "Release to open a caption window"
                 }

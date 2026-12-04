@@ -87,6 +87,7 @@ Scope {
     // under the pointer is the one the text goes to
     property bool    dragging:   false
     property var     dragScreen: null
+    property var     _windowScreen: null   // where _autoOpen puts the next window (a drop on the bar)
     property real    dragX:      0    // global logical px
     property real    dragY:      0
     property bool    dropPending: false   // released elsewhere: waiting for the daemon's final
@@ -144,6 +145,18 @@ Scope {
         svc.cancel()
         root.dragCancelled()
     }
+    // Dropped back on the bar: the caption window, like a click. The drag's
+    // session can't change mode, so a new one starts; _autoOpen shows the window
+    // once it runs (opened now, the cancel's `idle` would close it again)
+    function dragToWindow() {
+        if (!root.dragging) return
+        root.dragging = false
+        probeTimer.stop()
+        root._windowScreen = root.dragScreen
+        svc.cancel()
+        svc.start("window")
+        root.dragCancelled()
+    }
 
     // ~8 Hz, only when the pointer moved
     Timer {
@@ -191,8 +204,10 @@ Scope {
 
     function _autoOpen() {
         if (root.dropPending || root.dragging || captionWindow.shown) return
-        if (root.svc.busy && (root.svc.mode === "window" || root.svc.mode === "test"))
-            captionWindow.openDefault(root.focusedScreen(), root.svc.mode === "test" ? "test" : "live")
+        if (root.svc.busy && (root.svc.mode === "window" || root.svc.mode === "test")) {
+            captionWindow.openDefault(root._windowScreen ?? root.focusedScreen(), root.svc.mode === "test" ? "test" : "live")
+            root._windowScreen = null
+        }
     }
 
     // The lock comes up mid-drag: nothing is placed
@@ -212,6 +227,12 @@ Scope {
         if (!svc.available) { unavailableToast(); return }
         if (svc.state === "error") svc.start("type")
         else svc.toggle()
+    }
+    // The mic pill's click: the caption window, or stops a session started
+    // another way (the shortcut's typing into the focused field)
+    function clickMic() {
+        if (svc.busy && svc.mode !== "window" && svc.mode !== "test") { toggle(); return }
+        toggleWindow()
     }
     // The caption window on its own (no drag): opens it listening, or closes it
     function toggleWindow() {
