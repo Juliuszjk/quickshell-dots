@@ -228,12 +228,6 @@ Scope {
         if (svc.state === "error") svc.start("type")
         else svc.toggle()
     }
-    // The mic pill's click: the caption window, or stops a session started
-    // another way (the shortcut's typing into the focused field)
-    function clickMic() {
-        if (svc.busy && svc.mode !== "window" && svc.mode !== "test") { toggle(); return }
-        toggleWindow()
-    }
     // The caption window on its own (no drag): opens it listening, or closes it
     function toggleWindow() {
         if (captionWindow.shown) { captionWindow.close(); return }

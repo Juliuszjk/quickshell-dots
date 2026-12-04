@@ -175,7 +175,7 @@ Item {
                 else if (root.dictation?.startable) root.dictation.startTest()
                 return
             }
-            if (m.button === Qt.LeftButton && containsMouse) root.dictation?.clickMic()
+            if (m.button === Qt.LeftButton && containsMouse) root.dictation?.toggleWindow()
         }
         onCanceled: {
             if (root.dragStarted) root.dictation?.dragCancel()
@@ -218,23 +218,6 @@ Item {
                     font.pixelSize: 13
                     font.weight:    Font.Bold
                     color:          Theme.fgMain
-                }
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: root.phase !== "off"
-                    width:  keyText.implicitWidth + 12
-                    height: keyText.implicitHeight + 2
-                    radius: 6
-                    color:  Theme.bgItem
-                    Text {
-                        id: keyText
-                        anchors.centerIn: parent
-                        text:           "SUPER+SHIFT+D"
-                        font.family:    Theme.textFont
-                        font.pixelSize: 12
-                        font.weight:    Font.Bold
-                        color:          Theme.fgMain
-                    }
                 }
             }
             Text {

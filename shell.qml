@@ -143,13 +143,6 @@ ShellRoot {
         onPressed: Svc.Toasts.checkLockKeys()
     }
 
-    // Dictate into the focused field (start / stop)
-    GlobalShortcut {
-        name: "dictationToggle"
-        description: "Start / stop dictation into the focused field"
-        onPressed: dictation.toggle()
-    }
-
     // The pinned caption window on its own (opens listening, or closes it)
     GlobalShortcut {
         name: "dictationWindow"
