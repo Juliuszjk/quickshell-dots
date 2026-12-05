@@ -1,0 +1,8 @@
+#!/bin/bash
+# AirplaneMode — toggle the Wi-Fi radios (XF86RFKill) and tell the shell to show a toast
+
+if rfkill list wifi | grep -q "Soft blocked: yes"; then
+    rfkill unblock wifi && qs ipc call toasts airplane false
+else
+    rfkill block wifi && qs ipc call toasts airplane true
+fi
