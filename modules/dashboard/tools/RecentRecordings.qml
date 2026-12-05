@@ -8,7 +8,9 @@ import "../../../services" as Svc
 
 // RecentRecordings — the newest screen recordings, a row each: thumbnail
 // (made once with ffmpegthumbnailer into ~/.cache/quickshell/rec-thumbs), name,
-// size and date, Play / Cut (mpv) / Delete (to the trash).
+// size and date, Play / Cut (mpv) / Copy / Delete (to the trash). Copy puts the
+// file on the clipboard as a URI list, which file managers, browsers and chat
+// apps paste as the file itself.
 
 ListView {
     id: root
@@ -96,6 +98,7 @@ ListView {
                 model: [
                     { icon: "󰐊", cmd: ["mpv", row.filePath] },
                     { icon: "󰆐",  cmd: ["mpv", "--script-opts=cut-edit=yes", row.filePath] },
+                    { icon: "󰆏", cmd: ["wl-copy", "--type", "text/uri-list", "file://" + row.filePath.split("/").map(encodeURIComponent).join("/")] },
                     { icon: "󰧧",  cmd: ["bash", "-c", "gio trash \"$1\" && rm -f \"$2\"", "trash", row.filePath, row.thumb] }
                 ]
                 delegate: Rectangle {

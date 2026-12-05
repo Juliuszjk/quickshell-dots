@@ -9,7 +9,8 @@ import Quickshell.Io
 // the microphone and the headset's music / call mode. They aren't notifications: no history, and a new
 // one replaces the shown one. The OSD window draws `current` (null while nothing is shown).
 // Caps / Num Lock come from Hyprland binds (`quickshell:lockKeys`, see shell.qml),
-// USB drives from one long-running `udevadm monitor`.
+// USB drives from one long-running `udevadm monitor`, airplane mode from the
+// AirplaneMode key script (`qs ipc call toasts airplane`).
 
 Singleton {
     id: root
@@ -118,32 +119,12 @@ Singleton {
         show("󰝁", "Touchpad", touchpad ? "On" : "Off", touchpad)
 
     // ── AIRPLANE MODE ─────────────────────────────────────────────────────────
-    // rfkill's event stream: the first lines are the current state, then changes;
-    // airplane = every Wi-Fi radio soft-blocked (what the AirplaneMode key does)
-    property var _wlan: ({})
-    property bool _airplane: false
-    Process {
-        id: rfkill
-        command: ["setpriv", "--pdeathsig", "TERM", "--", "rfkill", "event"]
-        running: true
-        stdout: SplitParser {
-            onRead: line => {
-                const m = line.match(/idx (\d+) type (\d+) op (\d+) soft (\d+)/)
-                if (!m || m[2] !== "1") return
-                const w = root._wlan
-                if (m[3] === "1") delete w[m[1]]; else w[m[1]] = m[4] === "1"
-                root._wlan = w
-                const ids = Object.keys(w)
-                const air = ids.length > 0 && ids.every(k => w[k])
-                if (air !== root._airplane) {
-                    root._airplane = air
-                    if (root.armed) root.show(air ? "󰀝" : "󰀞", "Airplane mode", air ? "On" : "Off", air)
-                }
-            }
-        }
-        onExited: rfkillRestart.start()
+    // The AirplaneMode key script reports it here. rfkill events can't tell it
+    // apart: turning Wi-Fi off in NetworkManager soft-blocks the same radios
+    IpcHandler {
+        target: "toasts"
+        function airplane(on: bool): void { root.show(on ? "󰀝" : "󰀞", "Airplane mode", on ? "On" : "Off", on) }
     }
-    Timer { id: rfkillRestart; interval: 5000; onTriggered: rfkill.running = true }
 
     // ── MICROPHONE ────────────────────────────────────────────────────────────
     // Muting (key, Tools, Settings) and the mic keys' volume steps
