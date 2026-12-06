@@ -48,6 +48,13 @@ for line in out.splitlines():
 
     if len(results) >= ${root.maxClipItems}: break
 
+# Drop thumbnails of entries cliphist no longer holds (deleted, rotated out or re-ided on restore)
+live = {line.split('\\t', 1)[0] for line in out.splitlines() if line}
+for name in os.listdir(cache_dir):
+    if name.endswith('.png') and name[:-4] not in live:
+        try: os.remove(os.path.join(cache_dir, name))
+        except OSError: pass
+
 print(json.dumps(results))
         `]
 

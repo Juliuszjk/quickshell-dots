@@ -71,7 +71,7 @@ RowLayout {
                     onClicked: {
                         const dir = capture.mode === "shot" ? Quickshell.env("HOME") + "/Pictures/Screenshots"
                                                             : Svc.ScreenRecorder.folder
-                        root.afterClose(() => Quickshell.execDetached(["kitty", "--class", "yazi-float", "-e", "yazi", dir]))
+                        root.afterClose(() => Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "kitty", "--class", "yazi-float", "-e", "yazi", dir]))
                     }
                 }
             }

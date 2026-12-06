@@ -13,7 +13,7 @@ Item {
     required property var search
 
     function execAndNotify(cmdArray, notifyTitle, notifyBody) {
-        Quickshell.execDetached(cmdArray)
+        Quickshell.execDetached(["env", "-u", "MALLOC_CONF"].concat(cmdArray))  // see AppEngine.launch
         if (notifyTitle)
             Quickshell.execDetached(["notify-send", "-a", "Spotlight", "-t", "1500", notifyTitle, notifyBody || ""])
         spotlight._hide()

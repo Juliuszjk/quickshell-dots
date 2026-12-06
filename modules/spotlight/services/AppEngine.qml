@@ -55,8 +55,10 @@ Item {
     function launch(id) {
         const e = DesktopEntries.byId(id)
         if (!e) return
-        if (e.runInTerminal) Quickshell.execDetached(["kitty", "-e", ...e.command])
-        else                 e.execute()
+        // Quickshell runs with its own MALLOC_CONF (autostart.lua); launched apps must not inherit it
+        const clean = ["env", "-u", "MALLOC_CONF"].concat(e.workingDirectory ? ["-C", e.workingDirectory] : [])
+        if (e.runInTerminal) Quickshell.execDetached(clean.concat(["kitty", "-e", ...e.command]))
+        else                 Quickshell.execDetached(clean.concat(e.command))
     }
 
     // ── USAGE TRACKING ────────────────────────────────────────────────────────

@@ -12,4 +12,5 @@ find "$SHELL_DIR" -type f -name "*.qmlc" -delete 2>/dev/null
 
 # Give Wayland a moment to release sockets, then restart
 sleep 0.5
-quickshell > /dev/null 2>&1 & disown
+# Same MALLOC_CONF as ~/.config/hypr/autostart.lua
+MALLOC_CONF=thp:never,narenas:2 quickshell > /dev/null 2>&1 & disown

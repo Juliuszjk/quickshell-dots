@@ -28,7 +28,7 @@ ListView {
         sortField:   FolderListModel.Time
     }
 
-    function run(cmd) { Quickshell.execDetached(cmd) }
+    function run(cmd) { Quickshell.execDetached(["env", "-u", "MALLOC_CONF"].concat(cmd)) }  // see AppEngine.launch
 
     delegate: Rectangle {
         id: row
