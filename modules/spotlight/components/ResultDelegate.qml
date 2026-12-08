@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import Quickshell
 import "../../../theme.js" as Theme
 import "../../../utils"
 
@@ -76,14 +77,16 @@ Rectangle {
             // App / clipboard image icon.
             // App icons: the desktop entry's Icon= value.
             //   Absolute paths  → "file://<path>"
-            //   XDG theme names → "image://icon/<name>"
+            //   XDG theme names → resolved via Quickshell.iconPath with check, so a
+            //   name missing from the theme yields "" (the glyph fallback) instead of
+            //   the icon provider's magenta checkerboard
             // Clipboard images: absolute PNG paths from cache dir → "file://<path>"
             Image {
                 id:           iconImage
                 anchors.fill: parent
                 visible:      (model.type === "app" || model.type === "clip_image") && status === Image.Ready
                 source:       (model.type === "app" || model.type === "clip_image") && model.iconSource !== ""
-                                  ? (model.iconSource.startsWith("/") ? "file://" + model.iconSource : "image://icon/" + model.iconSource)
+                                  ? (model.iconSource.startsWith("/") ? "file://" + model.iconSource : Quickshell.iconPath(model.iconSource, true))
                                   : ""
                 sourceSize:   Qt.size(48, 48)
                 asynchronous: true
