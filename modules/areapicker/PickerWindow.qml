@@ -12,7 +12,7 @@ import "../../utils"
 // screen dims, a crosshair follows the pointer, windows light up under it. Drag
 // for a rectangle or click a window to take it whole (Window mode only takes
 // windows, Screen takes the monitor); then Copy / Save / Edit / Text from the
-// toolbar, or Enter to copy. The toolbar's first switch (or Tab) turns the
+// toolbar or Ctrl+C / S / E / T, or Enter to copy. The toolbar's first switch (or Tab) turns the
 // picker into a recorder: Record with desktop audio / mic chips, Enter records.
 // After an action the frame and the chrome fade
 // away, the window stops taking input, and a thumbnail of the shot springs to
@@ -581,5 +581,13 @@ PanelWindow {
         Keys.onReturnPressed: win.act(win.preset || win.defaultAction)
         Keys.onEnterPressed:  win.act(win.preset || win.defaultAction)
         Keys.onTabPressed:    win.setKind(win.kind === "record" ? "shot" : "record")
+        Keys.onPressed: event => {
+            if (win.kind !== "shot" || !(event.modifiers & Qt.ControlModifier)) return
+            const id = { [Qt.Key_C]: "copy", [Qt.Key_S]: "save",
+                         [Qt.Key_E]: "edit", [Qt.Key_T]: "text" }[event.key]
+            if (!id) return
+            event.accepted = true
+            win.act(id)
+        }
     }
 }
