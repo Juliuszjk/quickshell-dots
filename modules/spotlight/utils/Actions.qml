@@ -70,9 +70,19 @@ Item {
         // Spotlight hides first, so slurp / hyprpicker / the file dialog aren't covered.
         // Hiding clears the results model `item` belongs to, so read it before
         case "tool": {
-            const script = Quickshell.shellDir + "/scripts/" + item.action
+            const action = item.action
             spotlight._hide()
-            Quickshell.execDetached(["bash", "-c", "sleep 0.25; exec \"$0\"", script])
+            if (action.startsWith("webapp:")) {
+                search.webApps.add(action.slice(7))
+                Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "launch-webapp", action.slice(7)])
+            } else if (action.startsWith("term:")) {
+                // Held open at a shell prompt, so the script's result stays readable
+                Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "kitty", "--class", "spotlight-term",
+                                         "--hold", "-e", action.slice(5)])
+            } else {
+                const script = Quickshell.shellDir + "/scripts/" + action
+                Quickshell.execDetached(["bash", "-c", "sleep 0.25; exec \"$0\"", script])
+            }
             break
         }
 

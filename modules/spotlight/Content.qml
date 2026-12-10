@@ -330,6 +330,15 @@ Item {
             return
         }
 
+        // "Launch web app" has no URL yet: it opens the web app mode for one
+        if (item.action === "webapp:") {
+            root.activeMode   = commands.cmdWebApp
+            root.activePrefix = commands.cmdWebApp + " "
+            inputField.text   = ""
+            search.filterAll("")
+            return
+        }
+
         // Emoji with skin-tone variants open the tone picker first
         if (item.type === "emoji" && !search.isSkinToneMode && search.supportsSkinTone(item.name)) {
             search.openSkinToneMenu(item)

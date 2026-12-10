@@ -9,6 +9,7 @@ ToolEngine 1.0 ToolEngine.qml
 ProcessEngine 1.0 ProcessEngine.qml
 SshEngine 1.0 SshEngine.qml
 TranslateEngine 1.0 TranslateEngine.qml
+WebAppEngine 1.0 WebAppEngine.qml
 WebSearchEngine 1.0 WebSearchEngine.qml
 WindowEngine 1.0 WindowEngine.qml
 BrowserDataProvider 1.0 BrowserDataProvider.qml

@@ -36,6 +36,7 @@ Item {
     property alias emoji:   emojiEngine
     property alias windows: windowEngine
     property alias gif:     gifEngine
+    property alias webApps: webAppEngine
 
     ListModel { id: resultsModel }
 
@@ -101,6 +102,7 @@ Item {
     GifEngine   { id: gifEngine }
     PowerEngine { id: powerEngine }
     ToolEngine  { id: toolEngine }
+    WebAppEngine { id: webAppEngine }
     SshEngine   { id: sshEngine }
 
     // ── LIFECYCLE ─────────────────────────────────────────────────────────────
@@ -242,6 +244,7 @@ Item {
             else if (mode === cmd.cmdSsh)                     root.currentSsh       = sshEngine.search(q, MAX)
             else if (mode === cmd.cmdPower)                   root.currentPower     = powerEngine.search(q, MAX, true)
             else if (mode === cmd.cmdTools)                   root.currentTools     = toolEngine.search(q, MAX, true)
+            else if (mode === cmd.cmdWebApp)                  root.currentTools     = webAppEngine.search(q)
             else if (mode === cmd.cmdEmoji)                   root.currentEmojis    = emojiEngine.search(q, MAX)
             else if (mode === cmd.cmdApp)                     root.currentApps      = appEngine.search(q, MAX)
             else if (mode === cmd.cmdClip)                    root.currentClip      = clipboardEngine.search(q, MAX)

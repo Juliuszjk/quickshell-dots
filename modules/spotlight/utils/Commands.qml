@@ -22,11 +22,12 @@ Item {
     readonly property string cmdTimer:   "timer"
     readonly property string cmdSw:      "stopwatch"
     readonly property string cmdAlarm:   "alarm"
+    readonly property string cmdWebApp:  "webapp"
 
     readonly property var allCmds: [
         cmdApp, cmdClip, cmdWin, cmdKill, cmdSsh,
         cmdTrans, cmdDef, cmdWeb, cmdPower, cmdTools, cmdHelp,
-        cmdEmoji, cmdWeather, cmdGif, cmdTimer, cmdSw, cmdAlarm
+        cmdEmoji, cmdWeather, cmdGif, cmdTimer, cmdSw, cmdAlarm, cmdWebApp
     ]
 
     // One glyph per mode: the search field shows it, the help list reuses it
@@ -48,7 +49,8 @@ Item {
         [cmdGif]:     "󰵸",
         [cmdTimer]:   "󰔟",
         [cmdSw]:      "󰔛",
-        [cmdAlarm]:   "󰀠"
+        [cmdAlarm]:   "󰀠",
+        [cmdWebApp]:  "󰏌"
     })
 
     function iconFor(mode) { return root.modeIcons[mode] ?? "" }
@@ -66,7 +68,8 @@ Item {
     readonly property var helpItems: [
         { name: "Applications", iconText: modeIcons[cmdApp],        action: "/" + cmdApp     + " ", desc: "Search and launch apps (/"     + cmdApp     + " name)"     },
         { name: "Power",        iconText: modeIcons[cmdPower],      action: "/" + cmdPower   + " ", desc: "Power options and lock (/"     + cmdPower   + ")"           },
-        { name: "Tools",        iconText: modeIcons[cmdTools],      action: "/" + cmdTools   + " ", desc: "OCR, colour picker, send file to phone (/" + cmdTools + ")" },
+        { name: "Tools",        iconText: modeIcons[cmdTools],      action: "/" + cmdTools   + " ", desc: "OCR, colour picker, send to phone, T7 backup (/" + cmdTools + ")" },
+        { name: "Web App",      iconText: modeIcons[cmdWebApp],     action: "/" + cmdWebApp  + " ", desc: "Open a site as an app window, with history (web claude.ai)" },
         { name: "Calculator",   iconText: modeIcons["calc"],        action: "= ",                   desc: "Math calculations (= 2+2*2)"                                },
         { name: "Clipboard",    iconText: modeIcons[cmdClip],       action: "/" + cmdClip    + " ", desc: "Clipboard history (clipboard, /" + cmdClip + " text)"        },
         { name: "Windows",      iconText: modeIcons[cmdWin],        action: "/" + cmdWin     + " ", desc: "Switch open windows (/"        + cmdWin     + " name)"      },
@@ -109,7 +112,9 @@ Item {
         clipboard: cmdClip,
         translate: cmdTrans,
         emoji:     cmdEmoji,
-        ssh:       cmdSsh
+        ssh:       cmdSsh,
+        web:       cmdWebApp,
+        webapp:    cmdWebApp
     })
 
     // { mode, prefix, payload } when `t` is exactly a command word, else null
