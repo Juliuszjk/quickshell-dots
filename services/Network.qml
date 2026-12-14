@@ -276,18 +276,17 @@ Singleton {
     property bool _hotspotUp: false
     property bool _hotspotChecked: false        // the Ethernet rule waits for the first check
     property bool _ethernetRulePending: false   // a cable change seen before that check
-    property bool _hotspotOffPending: false     // stopped: Wi-Fi off on Ethernet once confirmed
+    property bool _hotspotConfirmed: false      // hotspotCheck's last answer, not the optimistic one
     property string hotspotSsid: ""
     readonly property bool   hotspotAvailable:  hotspotSsid.length > 0
     // [{ mac, ip, hostname, signal, connectedTime, rxBytes, txBytes, rxRate, txRate }]
     property var hotspotClients: []
     property var _hotspotPrevSample: ({})
 
-    // Hotspot off: clear its clients and, back on Ethernet, turn Wi-Fi off. With iwd
-    // the AP mode flag drops right after activation, so only hotspotCheck's answer
-    // (not the flag) may confirm the hotspot really stopped.
+    // Hotspot off: clear its clients and re-check. With iwd the AP mode flag drops right
+    // after activation, so only hotspotCheck may confirm the hotspot really stopped
+    // (and then, back on Ethernet, turn Wi-Fi off).
     onHotspotActiveChanged: {
-        root._hotspotOffPending = !root.hotspotActive
         if (root.hotspotActive) return
         root.hotspotClients = []
         hotspotCheckDelay.restart()
@@ -298,6 +297,7 @@ Singleton {
         hotspotToggleProc.command = enabled
             ? ["sh", "-c", `nmcli radio wifi on && sleep 2 && nmcli connection up '${root.hotspotConnection}'`]
             : ["nmcli", "connection", "down", root.hotspotConnection]
+        root._hotspotUp = enabled   // show the target state at once; hotspotCheck confirms it
         hotspotToggleProc.running = true
     }
 
@@ -305,11 +305,7 @@ Singleton {
 
     Process {
         id: hotspotToggleProc
-        // Hold the new state until hotspotCheck confirms it, so the toggle doesn't flicker
-        onExited: code => {
-            if (code === 0) root._hotspotUp = command[0] === "sh"
-            hotspotCheckDelay.restart()
-        }
+        onExited: hotspotCheckDelay.restart()
     }
 
     // Re-read the active profiles whenever the Wi-Fi device changes state
@@ -330,15 +326,17 @@ Singleton {
         command: ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show", "--active"]
         stdout: StdioCollector {
             onStreamFinished: {
-                root._hotspotUp = text.split("\n").includes(`${root.hotspotConnection}:${Hardware.wifiIface}`)
+                // Mid-toggle the answer is stale; the toggle's exit runs a fresh check
+                if (root.hotspotBusy) return
+                const up = text.split("\n").includes(`${root.hotspotConnection}:${Hardware.wifiIface}`)
+                const stopped = root._hotspotConfirmed && !up   // a hotspot that really ran
+                root._hotspotConfirmed = up
+                root._hotspotUp = up
                 if (!root._hotspotChecked) {
                     root._hotspotChecked = true
                     if (root._ethernetRulePending) root.applyEthernetRule()
                 }
-                if (root._hotspotOffPending && !root.hotspotActive && !root.hotspotBusy) {
-                    root._hotspotOffPending = false
-                    if (root.hasEthernet && root.wifiEnabled) root.enableWifi(false)
-                }
+                if (stopped && !root.hotspotActive && root.hasEthernet && root.wifiEnabled) root.enableWifi(false)
             }
         }
     }
@@ -353,7 +351,7 @@ Singleton {
         interval: 3000
         repeat: true
         triggeredOnStart: true
-        running: root.hotspotActive
+        running: root.hotspotActive && !root.hotspotBusy
         onTriggered: hotspotClientsProc.running = true
     }
 
