@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 import "../components"
@@ -17,8 +19,8 @@ import "../../../utils"
 Window {
     id: root
 
-    width:   980
-    height:  640
+    width:   1500
+    height:  1000
     title:   "quickshell-calendar"
     color:   "transparent"
     flags:   Qt.Window | Qt.FramelessWindowHint
@@ -36,6 +38,34 @@ Window {
     property bool   editing:      false    // the panel holds the editor
     property var    editingEvent: null     // the own event being edited
     property string openDate:     ""       // day requested by openAt(), applied on show
+
+    // ── SCALE ─────────────────────────────────────────────────────────────────
+    // The layout is drawn for the default 980×640 and scaled up as the window grows
+    // (half of the growth, so a maximised window isn't oversized); Ctrl+scroll and
+    // Ctrl+−/+/0 add a zoom on top, persisted in the shell's state dir (the window
+    // is unloaded on close).
+    property alias zoom: zoomState.zoom
+    readonly property real autoScale: Math.max(1, 1 + (Math.min(width / 980, height / 640) - 1) * 0.5)
+    // Clamped here too: the saved value may be hand-edited
+    readonly property real uiScale:   autoScale * Math.min(2.5, Math.max(0.6, zoom || 1))
+
+    function zoomBy(factor) { root.zoom = Math.min(2.5, Math.max(0.6, root.zoom * factor)) }
+
+    FileView {
+        path:            Quickshell.statePath("calendar.json")
+        printErrors:     false   // the file is missing until the first zoom
+        blockLoading:    true    // the window is recreated on each open: no jump from 1×
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: zoomState
+            property real zoom: 1.0
+        }
+    }
+
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; onActivated: root.zoomBy(1.1) }
+    Shortcut { sequences: [StandardKey.ZoomOut];          onActivated: root.zoomBy(1 / 1.1) }
+    Shortcut { sequence:  "Ctrl+0";                       onActivated: root.zoom = 1.0 }
 
     readonly property bool   usosOn:      Svc.UsosService.configured
     readonly property string selectedKey: selectedItem ? selectedItem.key : ""
@@ -274,10 +304,14 @@ Window {
         anchors.fill: parent
         color: Colors.bg
 
+        // Scaled as a whole: text and shapes stay sharp under the transform
         FocusScope {
             id: content
-            anchors.fill: parent
-            focus: true
+            width:           parent.width / root.uiScale
+            height:          parent.height / root.uiScale
+            scale:           root.uiScale
+            transformOrigin: Item.TopLeft
+            focus:           true
 
             Keys.onPressed: event => {
                 const step = ({ [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 })[event.key]
@@ -355,6 +389,17 @@ Window {
                     menu: root
                 }
             }
+        }
+    }
+
+    // On top, so Ctrl+wheel zooms before any list scrolls; other wheel events pass
+    Item {
+        anchors.fill: parent
+
+        WheelHandler {
+            acceptedModifiers: Qt.ControlModifier
+            // By the delta: touchpads send many small steps per gesture
+            onWheel: event => { if (event.angleDelta.y !== 0) root.zoomBy(Math.pow(1.1, event.angleDelta.y / 120)) }
         }
     }
 

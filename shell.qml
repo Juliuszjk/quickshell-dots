@@ -104,6 +104,12 @@ ShellRoot {
     }
 
     GlobalShortcut {
+        name: "settingsToggle"
+        description: "Open / close Settings"
+        onPressed: settingsWindow.toggle()
+    }
+
+    GlobalShortcut {
         name: "wppicker"
         description: "Open wallpaper picker"
         onPressed: wpPickerLoader.active = true
