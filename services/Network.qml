@@ -90,7 +90,13 @@ Singleton {
     // The user's chosen rule (the only automatic radio change): plugging in
     // Ethernet turns Wi-Fi off, unplugging turns it back on. Skipped while the
     // hotspot runs, since it shares Ethernet over Wi-Fi.
+    // Until the first hotspot check the change is only noted, then replayed by it.
     onHasEthernetChanged: {
+        if (!root._hotspotChecked) { root._ethernetRulePending = true; return }
+        root.applyEthernetRule()
+    }
+
+    function applyEthernetRule() {
         if (root.hotspotActive || root.hotspotBusy) return
         if (root.hasEthernet && root.wifiEnabled)        root.enableWifi(false)
         else if (!root.hasEthernet && !root.wifiEnabled) root.enableWifi(true)
@@ -263,19 +269,28 @@ Singleton {
     // Uses the saved NetworkManager profile "Hotspot" (shared IPv4, ufw rules for the
     // Wi-Fi interface already in place). Active = the Wi-Fi device runs in AP mode.
     readonly property string hotspotConnection: "Hotspot"
-    readonly property bool   hotspotActive:     wifiDevice?.mode === WifiDeviceMode.AccessPoint
+    // With the iwd backend NetworkManager reports AP mode only while activating, then
+    // unknown; so the active "Hotspot" profile on the Wi-Fi device decides as well
+    readonly property bool   hotspotActive:     wifiDevice?.mode === WifiDeviceMode.AccessPoint || _hotspotUp
     readonly property bool   hotspotBusy:       hotspotToggleProc.running
+    property bool _hotspotUp: false
+    property bool _hotspotChecked: false        // the Ethernet rule waits for the first check
+    property bool _ethernetRulePending: false   // a cable change seen before that check
+    property bool _hotspotOffPending: false     // stopped: Wi-Fi off on Ethernet once confirmed
     property string hotspotSsid: ""
     readonly property bool   hotspotAvailable:  hotspotSsid.length > 0
     // [{ mac, ip, hostname, signal, connectedTime, rxBytes, txBytes, rxRate, txRate }]
     property var hotspotClients: []
     property var _hotspotPrevSample: ({})
 
-    // Hotspot off: clear its clients and, back on Ethernet, apply the rule above
+    // Hotspot off: clear its clients and, back on Ethernet, turn Wi-Fi off. With iwd
+    // the AP mode flag drops right after activation, so only hotspotCheck's answer
+    // (not the flag) may confirm the hotspot really stopped.
     onHotspotActiveChanged: {
+        root._hotspotOffPending = !root.hotspotActive
         if (root.hotspotActive) return
         root.hotspotClients = []
-        if (!root.hotspotBusy && root.hasEthernet && root.wifiEnabled) root.enableWifi(false)
+        hotspotCheckDelay.restart()
     }
 
     function setHotspot(enabled) {
@@ -288,7 +303,45 @@ Singleton {
 
     function toggleHotspot() { setHotspot(!root.hotspotActive) }
 
-    Process { id: hotspotToggleProc }
+    Process {
+        id: hotspotToggleProc
+        // Hold the new state until hotspotCheck confirms it, so the toggle doesn't flicker
+        onExited: code => {
+            if (code === 0) root._hotspotUp = command[0] === "sh"
+            hotspotCheckDelay.restart()
+        }
+    }
+
+    // Re-read the active profiles whenever the Wi-Fi device changes state
+    Connections {
+        target: root.wifiDevice
+        function onStateChanged() { hotspotCheckDelay.restart() }
+    }
+
+    Timer {
+        id: hotspotCheckDelay
+        interval: 300
+        running: true
+        onTriggered: hotspotCheck.running ? restart() : hotspotCheck.running = true
+    }
+
+    Process {
+        id: hotspotCheck
+        command: ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show", "--active"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root._hotspotUp = text.split("\n").includes(`${root.hotspotConnection}:${Hardware.wifiIface}`)
+                if (!root._hotspotChecked) {
+                    root._hotspotChecked = true
+                    if (root._ethernetRulePending) root.applyEthernetRule()
+                }
+                if (root._hotspotOffPending && !root.hotspotActive && !root.hotspotBusy) {
+                    root._hotspotOffPending = false
+                    if (root.hasEthernet && root.wifiEnabled) root.enableWifi(false)
+                }
+            }
+        }
+    }
 
     Process {
         running: true
