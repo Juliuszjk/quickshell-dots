@@ -83,7 +83,9 @@ Singleton {
             Qt.callLater(() => { pending = false; rebuild() })
         }
 
-        Component.onCompleted: { rebuild(); Hyprland.refreshMonitors() }
+        // No refreshMonitors() here: one racing Quickshell's own initial fetch
+        // leaves the focused monitor's active workspace stale
+        Component.onCompleted: rebuild()
     }
 
     Connections {
