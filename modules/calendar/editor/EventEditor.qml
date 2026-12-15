@@ -32,6 +32,7 @@ Rectangle {
     property string _desc:     ""
     property string _calendar: ""
     property bool   _allDay:   false
+    property bool   _pickerOpen: false
 
     function reset(date) {
         _title    = ""
@@ -42,6 +43,7 @@ Rectangle {
         _desc     = ""
         _calendar = availableCalendars.length > 0 ? availableCalendars[0].id : ""
         _allDay   = false
+        _pickerOpen = false
         titleField.forceActiveFocus()
     }
 
@@ -54,6 +56,7 @@ Rectangle {
         _desc     = evt.description || ""
         _calendar = evt.calendarId || (availableCalendars.length > 0 ? availableCalendars[0].id : "")
         _allDay   = evt.allDay || false
+        _pickerOpen = false
         titleField.forceActiveFocus()
     }
 
@@ -70,6 +73,9 @@ Rectangle {
         const endDt   = _allDay ? _date : _date + " " + _timeTo
         root.accepted(_title.trim(), startDt, endDt, _location.trim(), _desc.trim(), _calendar)
     }
+
+    // Swallow clicks so they don't reach the timeline below
+    MouseArea { anchors.fill: parent }
 
     ColumnLayout {
         anchors { fill: parent; margins: 16 }
@@ -93,6 +99,7 @@ Rectangle {
                 placeholder: "Date (YYYY-MM-DD)"
                 text: root._date
                 onFieldTextChanged: function(t) { root._date = t }
+                onInputFocusedChanged: root._pickerOpen = inputFocused
                 onFieldAccepted: _allDay ? titleField.forceActiveFocus() : fromField.forceActiveFocus()
             }
             Rectangle {
@@ -114,6 +121,31 @@ Rectangle {
                     color: root._allDay ? Theme.accent : Theme.fgMuted
                 }
                 MouseArea { anchors.fill: parent; onClicked: root._allDay = !root._allDay }
+            }
+        }
+
+        // Slides open under the date field while it has focus; picking a day
+        // moves on to the next field, which closes it again.
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: root._pickerOpen ? picker.implicitHeight : 0
+            Layout.topMargin: root._pickerOpen ? 0 : -12
+            visible: Layout.preferredHeight > 0
+            clip: true
+            opacity: root._pickerOpen ? 1 : 0
+            Behavior on Layout.preferredHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on Layout.topMargin { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } }
+
+            Controls.DatePicker {
+                id: picker
+                width: parent.width
+                dateStr: root._date
+                onPicked: function(d) {
+                    root._date = d
+                    if (root._allDay) locationField.forceActiveFocus()
+                    else fromField.forceActiveFocus()
+                }
             }
         }
 

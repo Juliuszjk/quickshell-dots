@@ -4,3 +4,4 @@ NavBtn 1.0 NavBtn.qml
 PillBtn 1.0 PillBtn.qml
 SegToggle 1.0 SegToggle.qml
 FilterChip 1.0 FilterChip.qml
+DatePicker 1.0 DatePicker.qml
