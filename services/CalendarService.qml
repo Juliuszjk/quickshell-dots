@@ -243,8 +243,8 @@ Singleton {
     }
 
     // Patches only what differs from evt, so what the editor doesn't show
-    // (reminders, colour, guests) and the event's id stay. The editor has one date:
-    // an unchanged time keeps a multi-day span, a moved all-day event its length.
+    // (reminders, colour, guests) and the event's id stay. endDt carries the end
+    // date (EventEditor keeps a multi-day span and rolls an overnight end over).
     function updateEvent(evt, title, startDt, endDt, allDay, location, description, calendar) {
         if (!evt || !evt.id || !title || !title.trim()) return
         if (evt.writable === false) { root.actionError = "This calendar is read-only"; return }
@@ -254,19 +254,12 @@ Singleton {
         if ((description || "") !== (evt.description || "")) f.description = description || ""
         if (calendar && calendar !== evt.calendarId)          f.calendarId  = calendar
         const sameTime = allDay === evt.allDay && startDt.substring(0, 10) === evt.startDate
+            && endDt.substring(0, 10) === evt.endDate
             && (allDay || (startDt.substring(11) === evt.startTime && endDt.substring(11) === evt.endTime))
         if (!sameTime) {
             f.allDay = allDay
             f.start  = startDt
             f.end    = endDt
-            // The editor has one date, so an event spanning days keeps its span
-            if (allDay === evt.allDay && evt.endDate > evt.startDate) {
-                const span = Math.round((new Date(evt.endDate + "T12:00:00")
-                                       - new Date(evt.startDate + "T12:00:00")) / 86400000)
-                const end = new Date(startDt.substring(0, 10) + "T12:00:00")
-                end.setDate(end.getDate() + span)
-                f.end = Qt.formatDate(end, "yyyy-MM-dd") + (allDay ? "" : endDt.substring(10))
-            }
         }
         if (Object.keys(f).length === 0) return
         root._enqueue(["update", evt.calendarId, evt.id, JSON.stringify(f)])

@@ -25,6 +25,7 @@ WorkspacePreview 1.0 popouts/WorkspacePreview.qml
 BarGoo 1.0 components/BarGoo.qml
 UpdatesMenu 1.0 popouts/UpdatesMenu.qml
 TimerChip 1.0 components/TimerChip.qml
+ClassChip 1.0 components/ClassChip.qml
 TabGoo 1.0 components/TabGoo.qml
 DictationPill 1.0 components/DictationPill.qml
 DictationCard 1.0 components/DictationCard.qml

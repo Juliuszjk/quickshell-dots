@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components/controls" as Controls
 import "../../../theme.js" as Theme
+import "../../../utils"
 
 // EventEditor — create or edit an event: title, date, time range or all day,
 // location, description, calendar. Emits accepted(...) / cancelled().
@@ -33,6 +34,20 @@ Rectangle {
     property string _calendar: ""
     property bool   _allDay:   false
     property bool   _pickerOpen: false
+    // Days from the start date to the end date of an all-day event (its end
+    // date field). A timed event shows one date: an edit keeps its span (from
+    // `_timedSpan`, the edited event's) unless the times change on a span under
+    // 2 days, which then follows the times. Moving the start date keeps the length.
+    property int    _spanDays: 0
+    property int    _timedSpan: 0
+    property string _loadedTimes: ""
+    readonly property bool   _dateOk:  /^\d{4}-\d{2}-\d{2}$/.test(_date)
+    readonly property string _endDate: _dateOk ? Dates.moveDate(_date, _spanDays).dateStr : ""
+    property bool   _pickingEnd: false   // the picker serves the end date field
+
+    function _daysBetween(a, b) {
+        return Math.round((Dates.parseDateStr(b) - Dates.parseDateStr(a)) / 86400000)
+    }
 
     function reset(date) {
         _title    = ""
@@ -44,6 +59,9 @@ Rectangle {
         _calendar = availableCalendars.length > 0 ? availableCalendars[0].id : ""
         _allDay   = false
         _pickerOpen = false
+        _spanDays = 0
+        _timedSpan = 0
+        _loadedTimes = _timeFrom + _timeTo
         titleField.forceActiveFocus()
     }
 
@@ -57,6 +75,9 @@ Rectangle {
         _calendar = evt.calendarId || (availableCalendars.length > 0 ? availableCalendars[0].id : "")
         _allDay   = evt.allDay || false
         _pickerOpen = false
+        _spanDays = evt.startDate && evt.endDate ? Math.max(0, _daysBetween(evt.startDate, evt.endDate)) : 0
+        _timedSpan = _allDay ? 0 : _spanDays
+        _loadedTimes = _timeFrom + _timeTo
         titleField.forceActiveFocus()
     }
 
@@ -69,8 +90,16 @@ Rectangle {
 
     function _submit() {
         if (!_title.trim()) return
+        // A timed end before the start means the next day (22:00 → 01:00)
+        let span = _spanDays
+        if (!_allDay) {
+            span = _timedSpan
+            if (span < 2 && _timeFrom + _timeTo !== _loadedTimes)
+                span = Dates.minutesOf(_timeTo) < Dates.minutesOf(_timeFrom) ? 1 : 0
+        }
+        const endDate = Dates.moveDate(_date, span).dateStr
         const startDt = _allDay ? _date : _date + " " + _timeFrom
-        const endDt   = _allDay ? _date : _date + " " + _timeTo
+        const endDt   = _allDay ? endDate : endDate + " " + _timeTo
         root.accepted(_title.trim(), startDt, endDt, _location.trim(), _desc.trim(), _calendar)
     }
 
@@ -99,8 +128,11 @@ Rectangle {
                 placeholder: "Date (YYYY-MM-DD)"
                 text: root._date
                 onFieldTextChanged: function(t) { root._date = t }
-                onInputFocusedChanged: root._pickerOpen = inputFocused
-                onFieldAccepted: _allDay ? titleField.forceActiveFocus() : fromField.forceActiveFocus()
+                onInputFocusedChanged: {
+                    root._pickerOpen = inputFocused
+                    if (inputFocused) root._pickingEnd = false
+                }
+                onFieldAccepted: _allDay ? endField.forceActiveFocus() : fromField.forceActiveFocus()
             }
             Rectangle {
                 width: 64; height: 32; radius: 8
@@ -140,22 +172,52 @@ Rectangle {
             Controls.DatePicker {
                 id: picker
                 width: parent.width
-                dateStr: root._date
+                dateStr: root._pickingEnd ? root._endDate : root._date
                 onPicked: function(d) {
+                    if (root._pickingEnd) {
+                        if (root._dateOk) root._spanDays = Math.max(0, root._daysBetween(root._date, d))
+                        locationField.forceActiveFocus()
+                        return
+                    }
                     root._date = d
-                    if (root._allDay) locationField.forceActiveFocus()
+                    if (root._allDay) endField.forceActiveFocus()
                     else fromField.forceActiveFocus()
                 }
             }
         }
 
+        // Timed: From → To; all day: the end date in their place
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            visible: !root._allDay
 
+            Label {
+                visible: root._allDay
+                text: "Until"
+                font.family: Theme.textFont
+                font.pixelSize: 14
+                color: Theme.fgMuted
+            }
+            Controls.EditorField {
+                id: endField
+                visible: root._allDay
+                Layout.fillWidth: true
+                placeholder: "End date"
+                text: root._endDate
+                onFieldTextChanged: function(t) {
+                    if (root._dateOk && /^\d{4}-\d{2}-\d{2}$/.test(t))
+                        root._spanDays = Math.max(0, root._daysBetween(root._date, t))
+                }
+                onInputFocusedChanged: {
+                    root._pickerOpen = inputFocused
+                    if (inputFocused) root._pickingEnd = true
+                    else resync()   // a typed end before the start shows the saved one
+                }
+                onFieldAccepted: locationField.forceActiveFocus()
+            }
             Controls.EditorField {
                 id: fromField
+                visible: !root._allDay
                 Layout.fillWidth: true
                 placeholder: "From (HH:MM)"
                 text: root._timeFrom
@@ -163,6 +225,7 @@ Rectangle {
                 onFieldAccepted: toField.forceActiveFocus()
             }
             Label {
+                visible: !root._allDay
                 text: "→"
                 font.family: Theme.textFont
                 font.pixelSize: 14
@@ -170,6 +233,7 @@ Rectangle {
             }
             Controls.EditorField {
                 id: toField
+                visible: !root._allDay
                 Layout.fillWidth: true
                 placeholder: "To (HH:MM)"
                 text: root._timeTo

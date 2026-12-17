@@ -23,6 +23,8 @@ import "../../../services" as Svc
 // moves (and the 220 ms width changes), so a settled tab costs nothing.
 // Click: Spotlight in timer / stopwatch mode, middle: pause / resume, right:
 // cancel (a finished timer: dismiss; the stopwatch: reset).
+// With neither, a class going on now (USOS plan) takes the title's place
+// (ClassChip): the minutes left, warming to red near its end.
 
 Item {
     id: centerGroup
@@ -69,7 +71,26 @@ Item {
         const w = []
         if (svc.hasTimers)        w.push("timer")
         if (svc.stopwatch.active) w.push("stopwatch")
-        return w.length ? w : ["title"]
+        return w.length ? w : [currentClass ? "class" : "title"]
+    }
+
+    // The class going on now; `nowMs` ticks on whole minutes, when classes start
+    // and end, and only while there is a plan
+    property real nowMs: Date.now()
+    readonly property var currentClass: {
+        Svc.UsosService.classes
+        return Svc.UsosService.classAt(nowMs)
+    }
+    Timer {
+        id: minuteTick
+        interval: 60000 - Date.now() % 60000 + 50
+        running:  Svc.UsosService.classes.length > 0 && !Svc.LockState.locked
+        onTriggered: {
+            centerGroup.nowMs = Date.now()
+            interval = 60000 - Date.now() % 60000 + 50
+            restart()
+        }
+        onRunningChanged: if (running) centerGroup.nowMs = Date.now()
     }
     onWantedChanged: sync(false)
 
@@ -317,7 +338,9 @@ Item {
                 Loader {
                     id: content
                     anchors.centerIn: parent
-                    sourceComponent: half.isChip ? chipComp : half.kind === "title" ? titleComp : null
+                    sourceComponent: half.isChip ? chipComp
+                                   : half.kind === "class" ? classComp
+                                   : half.kind === "title" ? titleComp : null
                 }
             }
 
@@ -327,6 +350,15 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 cursorShape:     Qt.PointingHandCursor
                 onClicked: (mouse) => centerGroup.act(half.kind, mouse.button)
+            }
+
+            Component {
+                id: classComp
+                ClassChip {
+                    cls:       centerGroup.currentClass
+                    nowMs:     centerGroup.nowMs
+                    textColor: centerGroup.textColor
+                }
             }
 
             Component {

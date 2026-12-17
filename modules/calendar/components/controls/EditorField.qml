@@ -49,4 +49,8 @@ Rectangle {
     }
 
     function forceActiveFocus() { ti.forceActiveFocus() }
+    // Typing replaces the input's binding to `text`, so later outside changes are
+    // pushed in by hand
+    function resync() { if (ti.text !== ef.text) ti.text = ef.text }
+    onTextChanged: resync()
 }
