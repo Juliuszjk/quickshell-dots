@@ -7,9 +7,13 @@
 # player is left behind when it stops. Identity is "Spotify" so services/Media.qml
 # treats it as Spotify (media tile, like heart).
 # Runs as a systemd user service (soloist-mpris.service) next to soloist.service.
+# Watchdog: Soloist sometimes hangs on "buffering" after many seeks and skips; when
+# that lasts STALL_S, the bridge restarts soloist.service (which restarts the bridge
+# too, BindsTo) and resumes, as Soloist restores the track, position and context.
 import asyncio
 import json
 import os
+import subprocess
 import threading
 import time
 
@@ -21,6 +25,14 @@ DATA_DIR = os.environ.get("SOLOIST_DATA_DIR") or os.path.join(
 BUS_NAME = "org.mpris.MediaPlayer2.soloist"
 OBJ_PATH = "/org/mpris/MediaPlayer2"
 NO_TRACK = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
+STALL_S = 20
+# Marks a watchdog restart for the next bridge; also spaces restarts out, so a
+# network outage (which a restart can't fix) doesn't loop them
+RESUME_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                           "soloist-mpris", "resume")
+# Longer than soloist.service may take to start (network wait + login guard)
+RESUME_WINDOW_S = 300
+RESTART_GAP_S = 600
 
 XML = """
 <node>
@@ -114,6 +126,8 @@ class Bridge:
         self.owner_id = 0
         self.ws = None
         self.aio = asyncio.new_event_loop()
+        self.stall_id = 0
+        self.resume_checked = False
         self.reset()
 
     def reset(self):
@@ -304,8 +318,11 @@ class Bridge:
 
         if self.logged_in:
             self.publish()
+            if self.item:   # only once Soloist has restored the session
+                self.resume_after_restart()
         else:
             self.unpublish()
+        self.watch_stall((self.item or {}).get("uri") != old_track)
         self.emit_changes(before)
         # A jump of more than a second within the same track is a seek, not drift
         if t in ("position_sync", "playback_state") and self.reg_ids \
@@ -320,7 +337,53 @@ class Bridge:
     def disconnected(self):
         self.unpublish()
         self.reset()
+        self.watch_stall(False)
         return False
+
+    # ── WATCHDOG ──────────────────────────────────────────────────────────────
+    def watch_stall(self, new_track):
+        stalled = self.active and self.status == "buffering"
+        # Each skipped-to track gets its own STALL_S to start
+        if self.stall_id and (not stalled or new_track):
+            GLib.source_remove(self.stall_id)
+            self.stall_id = 0
+        if stalled and not self.stall_id:
+            self.stall_id = GLib.timeout_add_seconds(STALL_S, self.on_stall)
+
+    def on_stall(self):
+        self.stall_id = 0
+        try:
+            if time.time() - os.path.getmtime(RESUME_FILE) < RESTART_GAP_S:
+                print(f"stuck buffering for {STALL_S} s, restarted recently: leaving it", flush=True)
+                return False
+        except OSError:
+            pass
+        print(f"stuck buffering for {STALL_S} s: restarting soloist", flush=True)
+        os.makedirs(os.path.dirname(RESUME_FILE), exist_ok=True)
+        with open(RESUME_FILE, "w") as f:
+            f.write((self.item or {}).get("uri", "") + "\n")
+        # --no-block: the restart stops this bridge as well
+        subprocess.run(["systemctl", "--user", "--no-block", "restart", "soloist.service"])
+        return False
+
+    def resume_after_restart(self):
+        if self.resume_checked:
+            return
+        self.resume_checked = True
+        try:
+            fresh = time.time() - os.path.getmtime(RESUME_FILE) < RESUME_WINDOW_S
+            with open(RESUME_FILE) as f:
+                pending = f.read().strip() != "done"
+        except OSError:
+            return
+        if not (fresh and pending):
+            return
+        # Keep the file (and its time) for RESTART_GAP_S, but resume only once
+        with open(RESUME_FILE, "r+") as f:
+            f.write("done\n")
+            f.truncate()
+        print("resuming after the watchdog restart", flush=True)
+        self.play()
 
     # ── WEBSOCKET SIDE (asyncio thread) ───────────────────────────────────────
     def send(self, command, **fields):

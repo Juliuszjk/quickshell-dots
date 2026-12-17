@@ -14,8 +14,8 @@
 #                                      are left out)
 #   soloist-api play <uri> [--shuffle] plays a track / album / playlist / artist URI;
 #                                      takes over playback first when another device
-#                                      is active; turns shuffle on with --shuffle, off
-#                                      without it for anything but a lone track
+#                                      is active; turns shuffle on with --shuffle and
+#                                      leaves it as it is without it
 #   soloist-api skip <n> [uri]         skips n tracks (Next n times), so the n-th track
 #                                      of the queue plays within the same context; with
 #                                      the track's URI, n is counted in the queue as it
@@ -128,10 +128,9 @@ async def play(ws, uri, shuffle):
         fail("soloist is not signed in")
     if not auth.get("is_active"):
         await send(ws, "activate")   # as the MPRIS bridge's Play: the next command follows at once
-    # Play starts a list in order; a lone track keeps the shuffle setting (it
-    # carries over to what autoplay adds)
-    if shuffle or not uri.startswith("spotify:track:"):
-        await send(ws, "set_shuffle", enabled=shuffle)
+    # Plain Play keeps the current shuffle setting
+    if shuffle:
+        await send(ws, "set_shuffle", enabled=True)
     await send(ws, "play", uri=uri)
     res = await wait_for(ws, "command_result", "play")
     # Soloist reports a refused command as an "error" event (see wait_for) and

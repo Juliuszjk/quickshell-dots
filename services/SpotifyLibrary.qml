@@ -144,7 +144,8 @@ Singleton {
         target: SpotifyLike
         // The Now Playing heart unliked a track: it leaves Liked Songs as a row's would
         function onLikedSaved(id, on) {
-            if (!on) root._dropLiked("spotify:track:" + id)
+            if (on) root._addLiked("spotify:track:" + id)
+            else root._dropLiked("spotify:track:" + id)
             root.likedChanged()
         }
         // The Now Playing heart's state goes to the rows
@@ -253,7 +254,8 @@ Singleton {
         root._run([root.likeScript, on ? "save" : "remove", id], out => {
             out = out.trim()
             if (out === String(on)) {
-                if (!on) root._dropLiked(uri)
+                if (on) root._addLiked(uri)
+                else root._dropLiked(uri)
                 root.likedChanged()
                 return
             }
@@ -284,10 +286,41 @@ Singleton {
             root.total = Math.max(0, root.total - 1)
             root._nextOffset = Math.max(0, root._nextOffset - 1)
             // The header's count follows (the playlists reload brings the rest)
-            root.playlist = Object.assign({}, root.playlist, { count: root.total, sub: root.total + " songs" })
+            root._syncLikedCount()
             break
         }
         root._applyFilter()
+    }
+
+    // A new like goes to the top of Liked Songs on Spotify's side. A list that
+    // stays cached (shown, or opened before the save came back) would never get
+    // it, so its row is read back and put first
+    function _addLiked(uri) {
+        const c = root._cache["playlist:liked"]
+        if (!c || c.items.some(t => t.uri === uri)) return
+        // A few rows, as another like may land on top first
+        root._run([root.likeScript, "tracks", "liked", "0", "10"], out => {
+            let res = null
+            try { res = JSON.parse(out) } catch (e) {}
+            const t = (res?.items ?? []).find(x => x.uri === uri)
+            if (!t || root._cache["playlist:liked"] !== c || c.items.some(x => x.uri === uri)) return
+            c.items.unshift(t)
+            c.total += 1
+            c.next  += 1
+            if (root.playlist?.id !== "liked") return
+            root.tracks.insert(0, t)
+            root.total = c.total
+            root._nextOffset = c.next
+            root._syncLikedCount()
+            root._applyFilter()
+        })
+    }
+
+    // Liked Songs' header comes from the playlists entry, which is read again
+    // only when the tab opens; the list's own total is the current one
+    function _syncLikedCount() {
+        if (root.playlist?.id !== "liked" || root.playlist.count === root.total) return
+        root.playlist = Object.assign({}, root.playlist, { count: root.total, sub: root.total + " songs" })
     }
 
     function _syncNowLiked() {
@@ -364,6 +397,7 @@ Singleton {
             root.unavailable   = c.unavailable
             root.cachedAt      = c.at
             root.tracksLoading = false
+            root._syncLikedCount()
             return
         }
         root.total = 0
@@ -410,7 +444,10 @@ Singleton {
                 c.at = root.cachedAt = res.at ?? 0
                 c.total = root.total = items.length
             } else {
-                const items = res.items ?? []
+                let items = res.items ?? []
+                // A like during this fetch moved the page down by one: Liked
+                // Songs has no repeats, so a row already listed is that shift
+                if (p.id === "liked") items = res.items = items.filter(t => !c.items.some(x => x.uri === t.uri))
                 // Everything in Liked Songs is liked: no need to ask
                 if (p.id === "liked") {
                     const known = {}
@@ -420,6 +457,7 @@ Singleton {
                 root.tracks.append(items)
                 c.items = c.items.concat(items)
                 c.total = root.total = res.total ?? 0
+                root._syncLikedCount()
                 // Episodes and local files are dropped from a page, so count by
                 // pages; an album comes whole in one answer
                 c.next  = root._nextOffset = p.kind === "album" ? c.total : offset + count
