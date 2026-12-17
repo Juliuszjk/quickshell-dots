@@ -40,7 +40,9 @@
 # closed to third-party apps and missing from /me/playlists. They are found in
 # /me/player/recently-played, named via the public oEmbed endpoint, and their
 # tracks are read from Soloist's queue while they play (`capture`); all of it is
-# kept in $XDG_STATE_HOME/quickshell/spotify-playlists.json. `tracks` prints
+# kept in $XDG_STATE_HOME/quickshell/spotify-playlists.json. Soloist plays Liked
+# Songs as a playlist of its own (an id per user, named "Liked Songs"): that one
+# counts as Liked Songs, never as a Spotify-made playlist. `tracks` prints
 # {"error": "unavailable", "cached": [...], "at": epoch} for them (--cached skips
 # the Web API).
 # Errors print "noauth" (not signed in) or "error: …" and exit non-zero.
@@ -71,6 +73,7 @@ TOKEN_FILE = os.path.join(STATE_DIR, "spotify-token.json")
 PLAYLISTS_FILE = os.path.join(STATE_DIR, "spotify-playlists.json")
 SOLOIST_API = os.path.join(SHELL_DIR, "scripts", "soloist-api")
 FRESH = 24 * 3600     # a capture merges with a cached list younger than this
+LIKED_NAME = "Liked Songs"   # Soloist's name for its Liked Songs playlist
 META_AGE = 7 * 86400  # oEmbed names and covers are refreshed after this
 META_RETRY = 86400    # a playlist oEmbed had no answer for is asked again after this
 META_BUDGET = 3       # seconds all oEmbed lookups of one `playlists` call may take
@@ -289,6 +292,18 @@ def liked_or_playlist(uri):
     return uri.rsplit(":", 1)[-1] if uri.startswith("spotify:playlist:") else ""
 
 
+def liked_alias(pid, name, doc, own=None):
+    """Whether playlist `pid` is Soloist's stand-in for Liked Songs (the Web API
+    reads it as the whole of Liked Songs). Its id is kept in the "liked" entry
+    once seen; before that it is a Spotify-made one ("37i9dQZ…", so not another
+    user's playlist of that name) named LIKED_NAME that isn't yours."""
+    alias = ((doc.get("playlists") or {}).get("liked") or {}).get("alias")
+    if alias:
+        return pid == alias
+    own = (doc.get("own") or []) if own is None else own
+    return name == LIKED_NAME and pid.startswith("37i9dQZ") and pid not in own
+
+
 def playlist_id(link):
     m = re.search(r"playlist[/:]([A-Za-z0-9]{22})", link)
     return m.group(1) if m else ""
@@ -434,18 +449,32 @@ def cmd_playlists():
             others[uri] = (ts, name, img, artist)
 
     # oEmbed outside the lock (network), then merge into a fresh read
-    known, now = read_state(), time.time()
+    doc, now = read_doc(), time.time()
+    known = doc.get("playlists") or {}
     meta = {}
     fill_meta(meta, [pid for pid in set(known) | set(played)
-                     if pid not in own_ids and pid != "liked" and meta_due(known.get(pid) or {}, now)])
+                     if pid not in own_ids and pid != "liked" and meta_due(known.get(pid) or {}, now)
+                     and not liked_alias(pid, (known.get(pid) or {}).get("name", ""), doc, own_ids)])
+    liked_uri = f"spotify:user:{me.get('id', '')}:collection"
     with state_file() as doc:
         state = doc.setdefault("playlists", {})
         doc["own"] = sorted(own_ids)
+        lk = state.setdefault("liked", {})
+        if me.get("id"):
+            lk["uri"] = liked_uri
         for pid, ts in played.items():
+            if liked_alias(pid, "", doc):
+                pid = "liked"
             e = state.setdefault(pid, {})
             e["played"] = max(e.get("played", 0), ts)
         for pid, m in meta.items():
             state.setdefault(pid, {}).update(m)
+        # Soloist's Liked Songs playlist (stored as Spotify-made before it was
+        # told apart, or just named by oEmbed): its plays are Liked Songs' plays
+        for pid in [pid for pid, e in state.items() if pid != "liked" and not e.get("pinned")
+                    and liked_alias(pid, e.get("name", ""), doc)]:
+            lk["alias"] = pid
+            lk["played"] = max(lk.get("played", 0), state.pop(pid).get("played", 0))
         for uri, (ts, name, img, artist) in others.items():
             remember(doc, uri, uri.split(":")[1], name, img, ts, artist)
         snapshot = {pid: dict(e) for pid, e in state.items()}
@@ -469,7 +498,7 @@ def cmd_playlists():
     rest = own + [spotify_entry(pid, e) for pid, e in snapshot.items()
                   if pid not in own_ids and pid != "liked" and e.get("name")]
     rest.sort(key=lambda p: -p["played"])   # stable: never-played ones keep Spotify's order
-    out = [{"id": "liked", "uri": f"spotify:user:{me.get('id', '')}:collection", "name": "Liked Songs",
+    out = [{"id": "liked", "uri": liked_uri, "name": "Liked Songs",
             "sub": f"{liked.get('total', 0)} songs", "count": liked.get("total", 0), "image": "", "played": 0,
             "playedAt": (snapshot.get("liked") or {}).get("played", 0), "spotify": False}]
     print(json.dumps(out + rest + [recent_entry(r) for r in recents if r.get("name")]))
@@ -507,16 +536,38 @@ def cmd_preview(link, pin=False):
     print(json.dumps(entry))
 
 
+def merge_tracks(old, window, shuffled):
+    """A capture's `window` of a playlist laid over its stored list `old`: the
+    tracks outside the window keep their place before or after it (shortly after
+    a start Soloist holds only a few) and none is dropped (the stored order may
+    differ from the window's, e.g. captured while shuffled); with shuffle on the
+    window's order isn't the playlist's, so the stored order stays and only new
+    tracks are added. No overlap means a new edition of the playlist, which
+    replaces the old one."""
+    inside = {t["uri"] for t in window}
+    at = [i for i, t in enumerate(old) if t["uri"] in inside]
+    if not at:
+        return window
+    if shuffled:
+        known = {t["uri"] for t in old}
+        return old + [t for t in window if t["uri"] not in known]
+    return old[:at[0]] + window + [t for t in old[at[0]:] if t["uri"] not in inside]
+
+
 def cmd_capture():
     """Soloist's state → the state file: the playing playlist's tracks (from its
     queue), when a playlist, album or artist was last played (only while it
     plays: opening the tab on a paused one isn't a play), and for a lone track
-    (e.g. from search) its album. Prints {context, name, kind, entry, tracks, at}."""
-    try:
-        out = subprocess.run([SOLOIST_API, "context"], capture_output=True, text=True, timeout=8).stdout
-        ctx = json.loads(out)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        fail("error: soloist did not answer")
+    (e.g. from search) its album. Prints {context, name, kind, entry, tracks, at};
+    Soloist's Liked Songs playlist comes out as Liked Songs (its own URI)."""
+    def context():
+        try:
+            out = subprocess.run([SOLOIST_API, "context"], capture_output=True, text=True, timeout=8).stdout
+            return json.loads(out)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            fail("error: soloist did not answer")
+
+    ctx = context()
     uri = ctx.get("context") or ""
     name = ctx.get("contextName") or ""
     playing = ctx.get("status") == "playing"
@@ -524,9 +575,14 @@ def cmd_capture():
     current = ctx.get("current") or {}
     res = {"context": uri, "name": name, "kind": ctx.get("contextType") or ""}
 
-    if liked_or_playlist(uri) == "liked":
+    pid = liked_or_playlist(uri)
+    if pid == "liked" or (pid and liked_alias(pid, name, read_doc())):
         with playlists_state() as state:
             e = state.setdefault("liked", {})
+            if pid != "liked":
+                e["alias"] = pid
+                e["played"] = max(e.get("played", 0), (state.pop(pid, None) or {}).get("played", 0))
+                res["context"] = e.get("uri") or uri
             if playing:
                 e["played"] = now
             res["entry"] = {"id": "liked", "played": 0, "playedAt": e.get("played", 0)}
@@ -553,10 +609,16 @@ def cmd_capture():
         print(json.dumps(res))
         return
 
-    if not uri.startswith("spotify:playlist:"):
+    if not pid:
         print(json.dumps(res))
         return
-    pid = uri.rsplit(":", 1)[-1]
+    # Right after a start Soloist holds only a few upcoming tracks and loads the
+    # rest within seconds: a short list is read once more
+    if playing and len(ctx.get("upcoming") or []) < 10:
+        time.sleep(1.5)
+        again = context()
+        if again.get("context") == uri:
+            ctx, current = again, again.get("current") or {}
     tracks, seen = [], set()
     for t in ctx.get("previous", []) + [current] + ctx.get("upcoming", []):
         if t and t.get("uri", "").startswith("spotify:track:") and t["uri"] not in seen:
@@ -579,13 +641,11 @@ def cmd_capture():
         # Without a cover the next `playlists` asks oEmbed again
         if meta.get("image"):
             e["metaAt"] = now
-        # Tracks that fell out of Soloist's history were played earlier: the
-        # old list's part before this capture's first track. A list with no
-        # overlap is a new edition of the playlist and replaces the old one.
-        if tracks and now - e.get("tracksAt", 0) < FRESH:
-            old = e.get("tracks") or []
-            first = next((i for i, t in enumerate(old) if t["uri"] == tracks[0]["uri"]), 0)
-            tracks = [t for t in old[:first] if t["uri"] not in seen] + tracks
+        # A recent list keeps what this capture doesn't reach; an older one is
+        # replaced (a new edition, e.g. of a Daily Mix)
+        old = e.get("tracks") or []
+        if tracks and old and now - e.get("tracksAt", 0) < FRESH:
+            tracks = merge_tracks(old, tracks, bool(ctx.get("shuffle")))
         if tracks:
             e["tracks"], e["tracksAt"] = tracks, now
         if playing:

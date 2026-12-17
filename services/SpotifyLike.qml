@@ -33,8 +33,8 @@ Singleton {
         return m ? m[1] : ""
     }
 
-    // Liked Songs changed through the heart
-    signal likedSaved()
+    // Liked Songs changed through the heart: track `id` was saved (`on`) or removed
+    signal likedSaved(string id, bool on)
 
     onTrackIdChanged: { root.known = false; root.liked = false; root.check() }
     onRunningChanged: if (running && !root.known) root.check()
@@ -100,7 +100,7 @@ Singleton {
             onStreamFinished: {
                 root.busy = false
                 root.handle(text, setProc.forId, true)
-                if (text.trim() === "true" || text.trim() === "false") root.likedSaved()
+                if (text.trim() === "true" || text.trim() === "false") root.likedSaved(setProc.forId, text.trim() === "true")
             }
         }
     }

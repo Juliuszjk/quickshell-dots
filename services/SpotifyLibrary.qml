@@ -142,7 +142,11 @@ Singleton {
 
     Connections {
         target: SpotifyLike
-        function onLikedSaved() { root.likedChanged() }
+        // The Now Playing heart unliked a track: it leaves Liked Songs as a row's would
+        function onLikedSaved(id, on) {
+            if (!on) root._dropLiked("spotify:track:" + id)
+            root.likedChanged()
+        }
         // The Now Playing heart's state goes to the rows
         function onLikedChanged() { root._syncNowLiked() }
         function onKnownChanged() { root._syncNowLiked() }
@@ -279,6 +283,8 @@ Singleton {
             root.tracks.remove(i)
             root.total = Math.max(0, root.total - 1)
             root._nextOffset = Math.max(0, root._nextOffset - 1)
+            // The header's count follows (the playlists reload brings the rest)
+            root.playlist = Object.assign({}, root.playlist, { count: root.total, sub: root.total + " songs" })
             break
         }
         root._applyFilter()
@@ -620,7 +626,7 @@ Singleton {
         if (!uri) return
         root._run([root.apiScript, "play", uri].concat(shuffle ? ["--shuffle"] : []), out => {
             out = out.trim()
-            if (out === "ok") { root._played(); return }
+            if (out === "ok") { root._played(uri); return }
             if (root._soloistFailed(out)) return
             console.warn("SpotifyLibrary: play", uri, out)
             Toasts.show("󰓇", "Couldn't play", out.replace(/^error: /, ""), false)
@@ -646,7 +652,7 @@ Singleton {
             cmd.push("--uris", items.slice(index, index + root.listCap).map(x => x.uri).join(","))
         root._run(cmd, out => {
             out = out.trim()
-            if (out === "ok") { root._played(); return }
+            if (out === "ok") { root._played(p.uri); return }
             if (out === "noauth") SpotifyLike.signedIn = false
             console.warn("SpotifyLibrary: play-at", t.uri, out)
             root.play(t.uri, false)
@@ -684,15 +690,22 @@ Singleton {
         return root.contextUri === entry.uri && (Media.spotify?.isPlaying ?? false)
     }
 
-    // Jumps to upNext[index] with Next, so the playing context goes on
-    // Something new started: "Playing from", Up next and the recents follow
-    // even when its first track is the one already playing
-    function _played() {
+    // Something new started from `uri`: "Playing from" and Up next show it at
+    // once (Soloist confirmed the play), the capture names it and stores its
+    // tracks a moment later, and both look again once Soloist's queue is full;
+    // all of it even when its first track is the one already playing
+    function _played(uri) {
+        const opened = [root.playlist, root.artist].find(x => x?.uri === uri)
+        root.contextUri  = uri
+        root.contextName = opened?.name ?? ""
+        root.contextKind = uri.split(":")[1] ?? ""
+        root.refreshQueue()
         captureTimer.restart()
         queueTimer.restart()
     }
 
-    // The row's URI goes along, so a queue that moved since it was shown
+    // Jumps to upNext[index] with Next, so the playing context goes on. The
+    // row's URI goes along, so a queue that moved since it was shown
     // still lands on that track
     function playFromQueue(index) {
         if (index < 0) return

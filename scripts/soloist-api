@@ -4,12 +4,14 @@
 #   soloist-api queue [n]              JSON [{uri, name, artists, album, duration, image}]
 #                                      of the next n tracks (default 10)
 #   soloist-api context                JSON {context, contextName, contextType, status,
-#                                      album, previous, current, upcoming}: the playing
-#                                      context (URI, Soloist's name for it, its kind),
-#                                      "playing" / "paused", the current track's album
-#                                      {uri, name, image} and the context's tracks around
-#                                      the current one (Soloist keeps ~80 upcoming;
-#                                      tracks you queued yourself are left out)
+#                                      shuffle, album, previous, current, upcoming}: the
+#                                      playing context (URI, Soloist's name for it, its
+#                                      kind), "playing" / "paused", whether shuffle is on,
+#                                      the current track's album {uri, name, image} and
+#                                      the context's tracks around the current one in
+#                                      playing order (Soloist keeps ~80 upcoming, fewer
+#                                      right after a start; tracks you queued yourself
+#                                      are left out)
 #   soloist-api play <uri> [--shuffle] plays a track / album / playlist / artist URI;
 #                                      takes over playback first when another device
 #                                      is active; turns shuffle on with --shuffle, off
@@ -109,11 +111,13 @@ async def context(ws):
     parent = (((item or {}).get("decorations") or {}).get("parent") or {}).get("entity") or {}
     covers = {c.get("size"): c.get("url")
               for c in (((item or {}).get("decorations") or {}).get("visual_identity") or {}).get("cover") or []}
+    # Soloist lists the previous tracks nearest first
     print(json.dumps({"context": ctx.get("uri", ""), "contextName": name(ctx), "contextType": ctx.get("entity_type", ""),
                       "status": state.get("status", ""),
+                      "shuffle": bool((state.get("options") or {}).get("shuffle")),
                       "album": {"uri": parent.get("uri", ""), "name": name(parent),
                                 "image": covers.get("default") or covers.get("large") or ""},
-                      "previous": tracks("previous"), "current": entry(item) if item else None,
+                      "previous": tracks("previous")[::-1], "current": entry(item) if item else None,
                       "upcoming": tracks("upcoming")}))
 
 
