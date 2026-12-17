@@ -14,6 +14,7 @@ Singleton {
     readonly property alias spotifyClientId: adapter.spotifyClientId
     readonly property alias reactionsUrl:    adapter.reactionsUrl
     readonly property alias usosPlanUrl:     adapter.usosPlanUrl
+    readonly property alias spotifyDeviceNames: adapter.spotifyDeviceNames
 
     FileView {
         id: file
@@ -35,6 +36,8 @@ Singleton {
             property string spotifyClientId: ""
             property string reactionsUrl:    ""
             property string usosPlanUrl:     ""
+            // Spotify Connect name → name shown in the device menu ("SM-S948B" → "Aether")
+            property var    spotifyDeviceNames: ({})
         }
     }
 }

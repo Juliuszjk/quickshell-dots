@@ -22,6 +22,7 @@ ColumnLayout {
 
     signal backRequested()
     signal albumRequested(var album)
+    signal trackMenuRequested(var track, point scenePos)   // { uri, index: -1 }
 
     spacing: Theme.gapCard
 
@@ -52,11 +53,16 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: !root.info || !!root.info.error
             glyph:   "󰀄"
+            readonly property bool noauth: root.lib.artistError === "noauth"
             title:   root.lib.artistLoading ? "Loading…"
+                   : noauth ? "Sign in to Spotify"
                    : root.lib.artistError !== "" ? "Couldn't load this artist" : "Nothing found"
-            detail:  root.lib.artistLoading ? "" : root.lib.artistError
-            action:  root.lib.artistLoading ? "" : "Play"
-            onActionClicked: root.lib.play(root.artist.uri, false)
+            detail:  root.lib.artistLoading ? ""
+                   : noauth ? "The artist's songs and albums need a one-time sign-in in the browser."
+                   : root.lib.artistError
+            action:  root.lib.artistLoading ? ""
+                   : noauth ? (Svc.SpotifyLike.loggingIn ? "Waiting for the browser…" : "Sign in") : "Play"
+            onActionClicked: noauth ? Svc.SpotifyLike.login() : root.lib.play(root.artist.uri, false)
         }
 
         Flickable {
@@ -98,6 +104,7 @@ ColumnLayout {
                             image:      modelData.image
                             albumWidth: 130
                             onClicked:  root.lib.play(uri, false)
+                            onMenuRequested: p => root.trackMenuRequested({ uri: uri, index: -1 }, p)
                         }
                     }
                 }

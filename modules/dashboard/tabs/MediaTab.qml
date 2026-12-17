@@ -15,8 +15,9 @@ import "../shared" as Shared
 // the old tab's slowly drifting shapes. The Lyrics toggle (or Ctrl+L) turns the
 // left side into synced lyrics with a header in the search field's place; the
 // toggle, Ctrl+L, the header's close button or Esc go back to the view it came
-// from. The library
-// (Svc.SpotifyLibrary) is fetched only while this tab is shown.
+// from. A right click on a track opens its menu (Play, Add to queue). While
+// Soloist is down the card shows that, with a button that restarts it. The
+// library (Svc.SpotifyLibrary) is fetched only while this tab is shown.
 
 Item {
     id: root
@@ -30,11 +31,6 @@ Item {
     property var    stack:      []
     property string returnTo:   ""      // query the first one was opened from (crumb back)
     property bool   lyricsMode: false
-    // Every album / artist / playlist opened this session by URI, so "Playing
-    // from" can name an album or artist Soloist plays
-    property var    opened:     ({})
-    readonly property var playingFrom: Svc.SpotifyLibrary.playingFrom
-                                     ?? root.opened[Svc.SpotifyLibrary.contextUri] ?? null
 
     readonly property var    shown: root.stack.length > 0 ? root.stack[root.stack.length - 1] : null
     readonly property string view:  !root.shown ? "grid" : root.shown.kind === "artist" ? "artist" : "playlist"
@@ -43,6 +39,7 @@ Item {
 
     readonly property bool searching: search.text.trim() !== ""
     readonly property var  player:    Svc.Media.spotify
+    readonly property bool soloistDown: Svc.SpotifyLibrary.soloistDown
 
     implicitHeight: root.maxHeight
 
@@ -63,7 +60,16 @@ Item {
         updateLyrics()
         if (root.ticking) Motion.acquire()
     }
-    onActiveChanged: { if (root.active) search.focusInput(); updateLyrics() }
+    onActiveChanged: { if (root.active) search.focusInput(); else trackMenu.close(); updateLyrics() }
+    // The track a menu was opened for may scroll or switch away
+    onViewChanged:      trackMenu.close()
+    onSearchingChanged: trackMenu.close()
+    onShownChanged:     trackMenu.close()
+
+    function showTrackMenu(track, scenePos) {
+        const p = card.mapFromItem(null, scenePos.x, scenePos.y)
+        trackMenu.popup(track, p.x, p.y)
+    }
 
     // ── MOTION ────────────────────────────────────────────────────────────────
     // The background shapes step on the shared 60 fps clock, only while shown
@@ -80,7 +86,6 @@ Item {
     // ── NAVIGATION ────────────────────────────────────────────────────────────
     // Opening from search starts a new trail back to that query
     function open(item) {
-        root.remember(item)
         if (root.searching || root.stack.length === 0) {
             root.returnTo = root.searching ? search.text : ""
             root.stack = [item]
@@ -94,7 +99,6 @@ Item {
     // From the player column: a fresh trail with just that list, out of lyrics
     // mode and search
     function openFresh(item) {
-        root.remember(item)
         if (root.lyricsMode) root.setLyrics(false)
         search.text = ""
         root.returnTo = ""
@@ -103,12 +107,6 @@ Item {
             root.show(item)
         }
         search.focusInput()
-    }
-    function remember(item) {
-        if (!item.uri || root.opened[item.uri]) return
-        const o = Object.assign({}, root.opened)   // a new object, so playingFrom re-evaluates
-        o[item.uri] = item
-        root.opened = o
     }
     function show(item) {
         if (item.kind === "artist") Svc.SpotifyLibrary.openArtist(item)
@@ -141,10 +139,12 @@ Item {
         else search.focusInput()
     }
 
-    // Esc closes the home's context menu, leaves lyrics mode, then clears the
-    // search; otherwise it goes on to the drawer, which closes
+    // Esc closes an open menu, leaves lyrics mode, then clears the search;
+    // otherwise it goes on to the drawer, which closes
     Keys.onEscapePressed: (event) => {
         if (home.menuOpen) home.closeMenu()
+        else if (trackMenu.shown) trackMenu.close()
+        else if (nowPlaying.menuOpen) nowPlaying.closeMenu()
         else if (root.lyricsMode) root.setLyrics(false)
         else if (root.searching) search.text = ""
         else event.accepted = false
@@ -216,13 +216,14 @@ Item {
 
             // One view at a time; switching cross-fades
             Shared.Tile {
+                id: card
                 Layout.fillWidth:  true
                 Layout.fillHeight: true
                 clip: true
 
                 Item {
                     anchors.fill: parent
-                    opacity: !root.lyricsMode && !root.searching && root.view === "grid" ? 1 : 0
+                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "grid" ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     Media.HomeView {
@@ -233,18 +234,19 @@ Item {
                 }
                 Item {
                     anchors.fill: parent
-                    opacity: !root.lyricsMode && !root.searching && root.view === "playlist" ? 1 : 0
+                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "playlist" ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     Media.PlaylistView {
                         anchors { fill: parent; margins: Theme.padCard }
                         from: root.crumbFrom
                         onBackRequested: root.back()
+                        onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
                 Item {
                     anchors.fill: parent
-                    opacity: !root.lyricsMode && !root.searching && root.view === "artist" ? 1 : 0
+                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "artist" ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     Media.ArtistView {
@@ -252,11 +254,12 @@ Item {
                         from: root.crumbFrom
                         onBackRequested:  root.back()
                         onAlbumRequested: a => root.open(a)
+                        onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
                 Item {
                     anchors.fill: parent
-                    opacity: !root.lyricsMode && root.searching ? 1 : 0
+                    opacity: !root.soloistDown && !root.lyricsMode && root.searching ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     Media.SearchResults {
@@ -264,15 +267,59 @@ Item {
                         anchors { fill: parent; margins: Theme.padCard }
                         onOpenRequested: item => root.open(item)
                         onPinRequested:  root.pinPasted()
+                        onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
                 Item {
                     anchors.fill: parent
-                    opacity: root.lyricsMode ? 1 : 0
+                    opacity: !root.soloistDown && root.lyricsMode ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                     Media.LyricList {
                         anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
+                    }
+                }
+                // Soloist is down: nothing can play, whatever the view
+                Item {
+                    anchors.fill: parent
+                    opacity: root.soloistDown ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                    Media.StatusNote {
+                        readonly property var lib: Svc.SpotifyLibrary
+                        readonly property bool starting: lib.restartingSoloist || lib.soloistState === "activating"
+                        anchors.centerIn: parent
+                        glyph:  "󰓄"
+                        title:  starting ? "Starting Soloist…"
+                              : lib.soloistState === "active" ? "Soloist isn't answering" : "Soloist isn't running"
+                        detail: starting ? "It waits for the network and signs in to Spotify first."
+                              : "Music plays through the Soloist service, so nothing can play right now."
+                        action: starting ? "" : "Try again"
+                        onActionClicked: lib.restartSoloist()
+                    }
+                }
+
+                // ── TRACK MENU ────────────────────────────────────────────────
+                // Any click or scroll outside the open menu closes it
+                MouseArea {
+                    anchors.fill:    parent
+                    visible:         trackMenu.shown
+                    z:               9
+                    acceptedButtons: Qt.AllButtons
+                    onPressed: trackMenu.close()
+                    onWheel:   trackMenu.close()
+                }
+                Media.TileMenu {
+                    id: trackMenu
+                    bounds:  card
+                    actions: [{ a: "play",  i: "󰐊", l: "Play" },
+                              { a: "queue", i: "󰐒", l: "Add to queue" }]
+                    onPicked: (action, t) => {
+                        const lib = Svc.SpotifyLibrary
+                        if (action === "queue") lib.addToQueue(t.uri)
+                        // Played from the list it was opened in, the list goes on after it
+                        else if (t.index >= 0 && lib.playlist?.uri === t.context) lib.playAt(t.index)
+                        else lib.play(t.uri, false)
                     }
                 }
             }
@@ -280,10 +327,11 @@ Item {
 
         // ── NOW PLAYING ───────────────────────────────────────────────────────
         Media.NowPlaying {
+            id: nowPlaying
             Layout.preferredWidth: 262
             Layout.fillHeight:     true
             lyricsOn:        root.lyricsMode
-            contextEntry:    root.playingFrom
+            contextEntry:    Svc.SpotifyLibrary.playingFrom
             onLyricsToggled: root.setLyrics(!root.lyricsMode)
             onOpenRequested: e => root.openFresh(e)
         }

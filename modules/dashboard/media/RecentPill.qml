@@ -4,7 +4,7 @@ import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../utils"
 
-// RecentPill — a recently played playlist as a wide pill (Spotify's home
+// RecentPill — a recently played playlist, album or artist as a wide pill (Spotify's home
 // block): cover on the left, the name, equaliser bars on the one playing, a
 // play button on hover that pauses / resumes the playing one (the bars move on the shared Motion clock while it
 // plays and are gone on pause). Clicking opens it, a right click asks for the context
@@ -15,7 +15,7 @@ Rectangle {
 
     required property var entry
 
-    readonly property bool now:     Svc.SpotifyLibrary.playingFrom?.id === root.entry.id
+    readonly property bool now:     Svc.SpotifyLibrary.contextUri !== "" && Svc.SpotifyLibrary.contextUri === root.entry.uri
     readonly property bool hovered: mouse.containsMouse || playMouse.containsMouse
     readonly property bool playing: Svc.SpotifyLibrary.isPlaying(root.entry)
 
@@ -60,7 +60,7 @@ Rectangle {
             Layout.preferredWidth:  root.height
             Layout.preferredHeight: root.height
             source: root.entry.image ?? ""
-            glyph:  "󰲸"
+            glyph:  root.entry.kind === "artist" ? "󰀄" : root.entry.kind === "album" ? "󰀥" : "󰲸"
             liked:  root.entry.id === "liked"
             radius:            0
             topLeftRadius:     root.radius

@@ -5,7 +5,8 @@ import "../../../theme.js" as Theme
 
 // PlaylistView — an opened playlist or album in the Media tab: breadcrumb back,
 // the header (cover, name, details, a filter field, shuffle and play) and its
-// tracks. The next 100 tracks load when the list nears its end; while a filter
+// tracks. Clicking a track plays the list from it (right click: its menu). The
+// next 100 tracks load when the list nears its end; while a filter
 // is typed every page loads, so it searches the whole playlist. Playlists the
 // Web API keeps closed (Spotify-made ones, ones you only follow) show the tracks
 // captured from Soloist's queue the last time they played, or a note.
@@ -21,10 +22,17 @@ ColumnLayout {
     property string from: "Your playlists"   // where the breadcrumb goes back to
 
     signal backRequested()
+    // { uri, index, context }: `index` in the opened list, so Play keeps the context
+    signal trackMenuRequested(var track, point scenePos)
 
     // A new list starts unfiltered (an album's details arriving keep the filter)
     readonly property string openUri: playlist?.uri ?? ""
     onOpenUriChanged: filterField.text = ""
+    // The same list opened again starts unfiltered too
+    Connections {
+        target: root.lib
+        function onFilterChanged() { if (root.lib.filter === "") filterField.text = "" }
+    }
 
     function dateStr(epoch) {
         return Qt.locale("en_GB").toString(new Date(epoch * 1000), "d MMM, HH:mm")
@@ -98,7 +106,9 @@ ColumnLayout {
             duration:   model.duration
             image:      model.image
             albumWidth: root.isAlbum ? 0 : 130
-            onClicked:  root.lib.play(uri, false)
+            onClicked:  root.lib.playAt(number - 1)
+            onMenuRequested: p => root.trackMenuRequested({ uri: uri, index: number - 1,
+                                                            context: root.playlist?.uri ?? "" }, p)
         }
 
         footer: Item {
@@ -114,6 +124,8 @@ ColumnLayout {
                 text: {
                     const lib = root.lib
                     // A failed page stops a filter's loading; scrolling or typing tries again
+                    if (lib.tracksError === "noauth" && !lib.tracksLoading)
+                        return "Couldn't load more songs · sign in to Spotify again"
                     if (lib.tracksError !== "" && !lib.tracksLoading)
                         return "Couldn't load more songs · " + lib.tracksError
                     if (root.filtering && !lib.allLoaded)
@@ -141,17 +153,20 @@ ColumnLayout {
         StatusNote {
             anchors.centerIn: parent
             readonly property bool closed: root.lib.unavailable && !root.lib.tracksLoading
+            readonly property bool noauth: root.lib.tracksError === "noauth" && !root.lib.tracksLoading
             glyph:  root.isAlbum ? "󰀥" : "󰲸"
             title:  root.lib.tracksLoading ? "Loading tracks…"
+                  : noauth ? "Sign in to Spotify"
                   : root.lib.tracksError !== "" ? "Couldn't load the tracks"
                   : closed && !root.isAlbum ? "Play it once to see its tracks"
                   : closed ? "Spotify doesn't share this album" : "No tracks"
             detail: root.lib.tracksLoading ? ""
+                  : noauth ? "Its songs need a one-time sign-in in the browser."
                   : root.lib.tracksError !== "" ? root.lib.tracksError
                   : closed && !root.isAlbum ? "Spotify keeps this playlist from other apps, so its songs are read from the queue while it plays."
                   : ""
-            action: closed ? "Play" : ""
-            onActionClicked: root.lib.play(root.playlist.uri, false)
+            action: noauth ? (Svc.SpotifyLike.loggingIn ? "Waiting for the browser…" : "Sign in") : closed ? "Play" : ""
+            onActionClicked: noauth ? Svc.SpotifyLike.login() : root.lib.play(root.playlist.uri, false)
         }
     }
 }

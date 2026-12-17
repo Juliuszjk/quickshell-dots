@@ -20,8 +20,9 @@ Item {
     readonly property int shelfSize: 100
 
     readonly property var mixes:      root.lib.playlists.filter(p => p.spotify && !p.hidden)
-    readonly property var own:        root.lib.playlists.filter(p => !p.spotify && !p.hidden)
-    readonly property var hiddenList: root.lib.playlists.filter(p => p.hidden)
+    // Played albums, artists and other users' playlists show only in Recently played
+    readonly property var own:        root.lib.playlists.filter(p => !p.spotify && !p.other && !p.kind && !p.hidden)
+    readonly property var hiddenList: root.lib.playlists.filter(p => p.hidden && !p.kind)
     property bool hiddenOpen: false
 
     readonly property bool menuOpen: menu.shown

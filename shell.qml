@@ -20,13 +20,15 @@ import "modules/settings"
 ShellRoot {
     id: root
 
-    // Timers tick, ring and answer IPC with no view open, and the calendar layers
-    // sync at startup, but a singleton only exists once code reads it (an unread
-    // property binding doesn't count)
+    // Timers tick, ring and answer IPC with no view open, the calendar layers
+    // sync at startup and SpotifyLibrary captures what Spotify plays (one short
+    // process per track) before the Media tab is first opened, but a singleton
+    // only exists once code reads it (an unread property binding doesn't count)
     Component.onCompleted: {
         Svc.Timers.now
         Svc.CalendarService.ready
         Svc.UsosService.ready
+        Svc.SpotifyLibrary.contextUri
     }
 
     Loader {

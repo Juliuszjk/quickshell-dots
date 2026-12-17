@@ -8,7 +8,9 @@ import Quickshell.Io
 // be hidden), the recently played ones and the one playing, an opened
 // playlist's or album's tracks (100 per page, more on demand, all of them while
 // a filter is typed), an artist's popular tracks and albums, search, Soloist's
-// "up next" queue (a track in it can be jumped to) and playing a URI. Runs
+// "up next" queue (a track in it can be jumped to, one can be added), playing a
+// URI or a track inside its playlist / album, the Spotify Connect devices
+// (playback can move between them) and whether Soloist answers at all. Runs
 // scripts/spotify-like (Web API) and scripts/soloist-api (Soloist's local
 // WebSocket) on demand only while `running` (the Media tab binds it to being
 // shown), with one exception: on every Spotify track change `capture` stores
@@ -37,23 +39,35 @@ Singleton {
     property string tracksError:    ""
     property string artistError:    ""
     property string searchError:    ""
+    property string devicesError:   ""
 
-    // [{ id, uri, name, sub, count, image, played, playedAt, spotify, hidden? }]:
+    // [{ id, uri, name, sub, count, image, played, playedAt, spotify, other?, hidden? }]:
     // Liked Songs first, then by `played` (last played or pinned, epoch s);
     // `playedAt` is the last play alone (0 = never), `spotify` marks the
-    // Spotify-made ones, hidden ones stay in the list
+    // Spotify-made ones (Made for you), `other` another user's playlist played
+    // from search (Recently played only), hidden ones stay in the list. Played
+    // albums and artists come after them as { kind: "album" | "artist", id,
+    // uri, name, sub, image, played, playedAt } (Recently played only).
     property var  playlists:        []
     property bool playlistsLoading: false
+    property real playlistsAt:      0        // when they were loaded (ms)
     readonly property int recentSize: 6
+    readonly property int staleMs:    5 * 60 * 1000   // the tab reloads older playlists when opened
 
-    // Up to recentSize played, not hidden playlists (Liked Songs too), last played first
+    // Up to recentSize played, not hidden playlists (Liked Songs too), albums
+    // and artists, last played first
     readonly property var recent: root.playlists
         .filter(p => !p.hidden && (p.playedAt ?? 0) > 0)
         .sort((a, b) => b.playedAt - a.playedAt)
         .slice(0, root.recentSize)
-    // The playlists entry Soloist plays from, or null
+    // The playlists entry Soloist plays from, else one built from Soloist's own
+    // name for a playlist, album or artist context (a lone track has none), or null
     readonly property var playingFrom: root.contextUri === "" ? null
-        : (root.playlists.find(p => p.uri === root.contextUri) ?? null)
+        : (root.playlists.find(p => p.uri === root.contextUri)
+           ?? (["playlist", "album", "artist"].includes(root.contextKind) && root.contextName !== ""
+               ? { kind: root.contextKind, uri: root.contextUri, id: root.contextUri.split(":").pop(),
+                   name: root.contextName, image: "" }
+               : null))
 
     // The opened playlist or album ({ kind: "album" } for albums); its tracks live
     // in `tracks` (a ListModel, so the next page appends without resetting the
@@ -93,13 +107,29 @@ Singleton {
     property string pinState:     ""     // "", "loading", "error", "pinning"
 
     property var    upNext:     []   // [{ uri, name, artists, album, duration, image }]
-    property string contextUri: ""   // what Soloist plays from, as of the last capture
+    property string contextUri:  ""   // what Soloist plays from, as of the last capture
+    property string contextName: ""   // Soloist's name for it
+    property string contextKind: ""   // "playlist", "album", "artist", "track"…
+
+    // Spotify Connect devices ({ id, name, type, active, soloist }, Soloist
+    // first; its id is "" while Spotify doesn't list it), loaded on request
+    property var  devices:        []
+    property bool devicesLoading: false
+
+    // Soloist's service is stopped or its WebSocket doesn't answer (seen by
+    // any soloist-api call); while the tab shows it, it is asked again every
+    // few seconds. `soloistState` is systemd's word for the service.
+    property bool   soloistDown:       false
+    property string soloistState:      ""
+    property bool   restartingSoloist: false
 
     // The playing Spotify track's URI, to mark it in lists
     readonly property string nowUri: SpotifyLike.trackId !== "" ? "spotify:track:" + SpotifyLike.trackId : ""
 
     onRunningChanged: if (running) {
-        if (root.playlists.length === 0) root.loadPlaylists()
+        // Changes made elsewhere (a new playlist, plays on the phone) come in
+        // when the tab opens; the old list stays up meanwhile
+        if (root.playlists.length === 0 || Date.now() - root.playlistsAt > root.staleMs) root.loadPlaylists()
         root.refreshQueue()
         captureTimer.restart()
     }
@@ -112,8 +142,13 @@ Singleton {
 
     Connections {
         target: SpotifyLike
+        function onLikedSaved() { root.likedChanged() }
+        // The Now Playing heart's state goes to the rows
+        function onLikedChanged() { root._syncNowLiked() }
+        function onKnownChanged() { root._syncNowLiked() }
         function onSignedInChanged() {
-            const areas = ["playlistsError", "tracksError", "artistError", "searchError"]
+            if (SpotifyLike.signedIn) likedAsk.restart()   // rows that asked while signed out
+            const areas = ["playlistsError", "tracksError", "artistError", "searchError", "devicesError"]
             const signedOut = areas.filter(a => root[a] === "noauth")
             if (!SpotifyLike.signedIn || signedOut.length === 0) return
             signedOut.forEach(a => root[a] = "")
@@ -134,18 +169,139 @@ Singleton {
         root._run([root.likeScript, "playlists"], out => {
             root.playlistsLoading = false
             const res = root._parse(out, "playlistsError")
-            if (Array.isArray(res)) root.playlists = res
+            if (!Array.isArray(res)) return
+            root.playlists = res
+            root.playlistsAt = Date.now()
+            // Lists that may have changed are read again when opened; captured
+            // ones (Spotify-made) only change through capture, and the one shown
+            // keeps its pages (playing, filtering and paging read them)
+            const cache = root._cache
+            const shown = root.playlist ? root._key(root.playlist) : ""
+            for (const key of Object.keys(cache))
+                if (key.startsWith("playlist:") && key !== shown && !cache[key].unavailable) delete cache[key]
+            root._cache = cache
         })
     }
 
+    // The heart changed Liked Songs: its list (unless it's the one shown, which
+    // would lose its paging) and count are read again
+    function likedChanged() {
+        if (root.playlist?.id !== "liked") {
+            const cache = root._cache
+            delete cache["playlist:liked"]
+            root._cache = cache
+        }
+        root.playlistsAt = 0
+    }
+
+    // ── LIKED TRACKS ──────────────────────────────────────────────────────────
+    // uri → true / false for the track rows shown, asked in batches as rows
+    // appear (40 per Web API call) and kept for the session; the Now Playing
+    // heart (SpotifyLike) and the rows' hearts follow each other
+    property var  likedMap: ({})
+    property var  _likedWanted: ({})
+    property bool _likedAsking: false
+
+    // A row asks for its track; unknown ones are gathered for a moment
+    function wantLiked(uri) {
+        if (!uri.startsWith("spotify:track:") || uri in root.likedMap) return
+        root._likedWanted[uri] = true
+        likedAsk.restart()
+    }
+    Timer {
+        id: likedAsk
+        interval: 150
+        onTriggered: root._askLiked()
+    }
+    function _askLiked() {
+        if (!root.configured || !SpotifyLike.signedIn) return
+        if (root._likedAsking) { likedAsk.restart(); return }
+        const uris = Object.keys(root._likedWanted).filter(u => !(u in root.likedMap)).slice(0, 400)
+        if (uris.length === 0) return
+        uris.forEach(u => delete root._likedWanted[u])
+        root._likedAsking = true
+        root._run([root.likeScript, "contains", uris.join(",")], out => {
+            root._likedAsking = false
+            out = out.trim()
+            let res = null
+            try { res = JSON.parse(out) } catch (e) {}
+            if (!res) {
+                // Asked again on the next row or sign-in, not in a loop
+                uris.forEach(u => root._likedWanted[u] = true)
+                if (out === "noauth") SpotifyLike.signedIn = false
+                return
+            }
+            root._setLikedMap(res)
+            if (Object.keys(root._likedWanted).length > 0) likedAsk.restart()
+        })
+    }
+    function _setLikedMap(changes) {
+        root.likedMap = Object.assign({}, root.likedMap, changes)
+    }
+
+    // A row's heart: flips at once, reverts when Spotify refuses
+    function setLiked(uri, on) {
+        const id = uri.split(":").pop()
+        const change = {}
+        change[uri] = on
+        root._setLikedMap(change)
+        if (uri === root.nowUri) { SpotifyLike.liked = on; SpotifyLike.known = true }
+        root._run([root.likeScript, on ? "save" : "remove", id], out => {
+            out = out.trim()
+            if (out === String(on)) {
+                if (!on) root._dropLiked(uri)
+                root.likedChanged()
+                return
+            }
+            change[uri] = !on
+            root._setLikedMap(change)
+            if (uri === root.nowUri) SpotifyLike.liked = !on
+            if (out === "noauth") SpotifyLike.signedIn = false
+            Toasts.show("󰋕", on ? "Couldn't like the song" : "Couldn't remove the song",
+                        out === "noauth" ? "Sign in to Spotify again" : out.replace(/^error: /, ""), false)
+        })
+    }
+
+    // An unliked track leaves the Liked Songs list (shown or cached)
+    function _dropLiked(uri) {
+        const c = root._cache["playlist:liked"]
+        if (c) {
+            const i = c.items.findIndex(t => t.uri === uri)
+            if (i >= 0) {
+                c.items.splice(i, 1)
+                c.total = Math.max(0, c.total - 1)
+                c.next = Math.max(0, c.next - 1)   // the pages after it moved up by one
+            }
+        }
+        if (root.playlist?.id !== "liked") return
+        for (let i = 0; i < root.tracks.count; i++) {
+            if (root.tracks.get(i).uri !== uri) continue
+            root.tracks.remove(i)
+            root.total = Math.max(0, root.total - 1)
+            root._nextOffset = Math.max(0, root._nextOffset - 1)
+            break
+        }
+        root._applyFilter()
+    }
+
+    function _syncNowLiked() {
+        if (!SpotifyLike.known || root.nowUri === "" || root.likedMap[root.nowUri] === SpotifyLike.liked) return
+        const change = {}
+        change[root.nowUri] = SpotifyLike.liked
+        root._setLikedMap(change)
+    }
+
     // Adds or refreshes one entry and keeps the order: Liked Songs, then by last
-    // played (ties keep their place)
+    // played (ties keep their place); another edition of a played album (same
+    // name and artist) gives way to it
     function _upsert(entry) {
-        const list = root.playlists.slice()
-        const i = list.findIndex(p => p.id === entry.id)
+        const same = p => p.kind === "album" && entry.kind === "album" && p.uri !== entry.uri && !!entry.artist
+                          && p.name === entry.name && p.artist === entry.artist
+        const list = root.playlists.filter(p => !same(p))
+        const i = list.findIndex(p => p.id === entry.id && (p.kind ?? "") === (entry.kind ?? ""))
         if (i >= 0) {
             // Your own playlists keep the Web API's details; only the times move
-            list[i] = list[i].spotify ? Object.assign({}, list[i], entry)
+            list[i] = list[i].spotify || list[i].other || list[i].kind ? Object.assign({}, list[i], entry)
                                       : Object.assign({}, list[i], { played: entry.played,
                                                                      playedAt: entry.playedAt ?? list[i].playedAt })
         } else {
@@ -195,6 +351,7 @@ Singleton {
         root._tracksGen++
         const c = root._cache[root._key(p)]
         if (c) {
+            if (c.details) root.playlist = Object.assign({}, p, c.details)
             root.tracks.append(c.items)
             root.total         = c.total
             root._nextOffset   = c.next
@@ -248,6 +405,12 @@ Singleton {
                 c.total = root.total = items.length
             } else {
                 const items = res.items ?? []
+                // Everything in Liked Songs is liked: no need to ask
+                if (p.id === "liked") {
+                    const known = {}
+                    items.forEach(t => known[t.uri] = true)
+                    root._setLikedMap(known)
+                }
                 root.tracks.append(items)
                 c.items = c.items.concat(items)
                 c.total = root.total = res.total ?? 0
@@ -255,8 +418,10 @@ Singleton {
                 // pages; an album comes whole in one answer
                 c.next  = root._nextOffset = p.kind === "album" ? c.total : offset + count
                 // An album answers with its own name and details
-                if (p.kind === "album" && res.name)
-                    root.playlist = Object.assign({}, p, { name: res.name, sub: res.sub, image: res.image || p.image })
+                if (p.kind === "album" && res.name) {
+                    c.details = { name: res.name, sub: res.sub, image: res.image || p.image }
+                    root.playlist = Object.assign({}, p, c.details)
+                }
             }
             const cache = root._cache
             cache[key] = c
@@ -306,10 +471,14 @@ Singleton {
         root.artistError = ""
         const cached = root._artistCache[a.id]
         root.artistData = cached ?? null
+        // An earlier artist's answer still on its way is dropped
+        root.artistLoading = !cached
         if (cached) return
-        root.artistLoading = true
         root._run([root.likeScript, "artist", a.id], out => {
-            if (root.artist?.id !== a.id) return
+            if (root.artist?.id !== a.id) {
+                if (!root.artist) root.artistLoading = false
+                return
+            }
             root.artistLoading = false
             const res = root._parse(out, "artistError")
             if (!res) return
@@ -399,7 +568,7 @@ Singleton {
     Timer {
         id: queueTimer
         interval: captureTimer.interval
-        onTriggered: root.refreshQueue()
+        onTriggered: { root.refreshQueue(); root.pollPlayer() }
     }
     property bool _capturing:     false
     property bool _capturePending: false   // a track changed while one ran: run again after it
@@ -417,9 +586,12 @@ Singleton {
             let res = null
             try { res = JSON.parse(out) } catch (e) {}
             if (!res) return
-            root.contextUri = res.context ?? ""
+            root.contextUri  = res.context ?? ""
+            root.contextName = res.name ?? ""
+            root.contextKind = res.kind ?? ""
             if (!res.entry) return
             if (root.playlists.length > 0) root._upsert(res.entry)
+            if (res.entry.kind) return   // an album or artist: no captured tracks
             // A captured list shown right now gets the new tracks
             const key = "playlist:" + res.entry.id
             const c = root._cache[key]
@@ -442,47 +614,234 @@ Singleton {
     }
 
     // ── SOLOIST ───────────────────────────────────────────────────────────────
-    // Soloist can start a track, album, playlist or artist, but not a track inside
-    // a playlist: a track from a list plays on its own (then Spotify's autoplay)
+    // Soloist can start a track, album, playlist or artist; a lone track then
+    // goes on with Spotify's autoplay
     function play(uri, shuffle) {
         if (!uri) return
         root._run([root.apiScript, "play", uri].concat(shuffle ? ["--shuffle"] : []), out => {
             out = out.trim()
-            if (out === "ok") return
+            if (out === "ok") { root._played(); return }
+            if (root._soloistFailed(out)) return
             console.warn("SpotifyLibrary: play", uri, out)
             Toasts.show("󰓇", "Couldn't play", out.replace(/^error: /, ""), false)
         })
     }
 
+    // Plays track `index` of the opened playlist or album inside it, so the
+    // ones after it follow. Soloist's play can't start a list at a track, so
+    // this goes through the Web API aimed at Soloist; when that fails (e.g. a
+    // Spotify-made playlist the Web API refuses) the track plays alone.
+    readonly property int listCap: 500   // tracks handed over when Liked Songs won't load as a context
+    function playAt(index) {
+        const p = root.playlist
+        const items = p ? (root._cache[root._key(p)]?.items ?? []) : []
+        const t = items[index]
+        if (!t) return
+        const cmd = [root.likeScript, "play-at", p.uri, t.uri]
+        // A track listed twice is picked by its place; a captured list's
+        // places aren't the playlist's
+        if (!root.unavailable && items.findIndex(x => x.uri === t.uri) !== index)
+            cmd.push("--position", String(index))
+        if (p.id === "liked")
+            cmd.push("--uris", items.slice(index, index + root.listCap).map(x => x.uri).join(","))
+        root._run(cmd, out => {
+            out = out.trim()
+            if (out === "ok") { root._played(); return }
+            if (out === "noauth") SpotifyLike.signedIn = false
+            console.warn("SpotifyLibrary: play-at", t.uri, out)
+            root.play(t.uri, false)
+        })
+    }
+
+    // Soloist's own queue while it plays, the Web API's (the active device's)
+    // otherwise. Neither can put a track first ("play next"): Soloist has no
+    // such command and the Web API only appends.
+    function addToQueue(uri) {
+        if (!uri) return
+        const failed = out => {
+            console.warn("SpotifyLibrary: queue", uri, out)
+            Toasts.show("󰐒", "Couldn't add to the queue", out.replace(/^error: /, ""), false)
+        }
+        root._run([root.apiScript, "queue-add", uri], out => {
+            out = out.trim()
+            if (out === "ok") { root.refreshQueue(); return }
+            if (out !== "error: inactive") { if (!root._soloistFailed(out)) failed(out); return }
+            root._run([root.likeScript, "queue-add", uri], res => {
+                res = res.trim()
+                if (res === "noauth") SpotifyLike.signedIn = false
+                if (res !== "ok") failed(res === "noauth" ? "Sign in to Spotify again" : res)
+            })
+        })
+    }
+
     // A playlist's play button: the one playing pauses or resumes, any other starts anew
     function playOrToggle(entry) {
-        if (root.playingFrom?.id === entry.id && Media.spotify?.canTogglePlaying) Media.spotify.togglePlaying()
+        if (root.contextUri === entry.uri && Media.spotify?.canTogglePlaying) Media.spotify.togglePlaying()
         else root.play(entry.uri, false)
     }
     // Whether the playlists entry is the one playing right now (not paused)
     function isPlaying(entry) {
-        return root.playingFrom?.id === entry.id && (Media.spotify?.isPlaying ?? false)
+        return root.contextUri === entry.uri && (Media.spotify?.isPlaying ?? false)
     }
 
     // Jumps to upNext[index] with Next, so the playing context goes on
+    // Something new started: "Playing from", Up next and the recents follow
+    // even when its first track is the one already playing
+    function _played() {
+        captureTimer.restart()
+        queueTimer.restart()
+    }
+
+    // The row's URI goes along, so a queue that moved since it was shown
+    // still lands on that track
     function playFromQueue(index) {
         if (index < 0) return
-        root._run([root.apiScript, "skip", String(index + 1)], out => {
+        const t = root.upNext[index]
+        root._run([root.apiScript, "skip", String(index + 1)].concat(t?.uri ? [t.uri] : []), out => {
             out = out.trim()
             root.refreshQueue()
-            if (out === "ok") return
+            if (out === "ok" || root._soloistFailed(out)) return
             console.warn("SpotifyLibrary: skip", index + 1, out)
             Toasts.show("󰒭", "Couldn't skip", out.replace(/^error: /, ""), false)
         })
     }
 
+    property int _queueGen: 0   // an answer older than the last asked is dropped
     function refreshQueue() {
         if (!root.running) return
+        const gen = ++root._queueGen
         root._run([root.apiScript, "queue", String(root.queueSize)], out => {
+            if (gen !== root._queueGen) return
             let res = null
             try { res = JSON.parse(out) } catch (e) {}
             root.upNext = Array.isArray(res) ? res : []
+            if (Array.isArray(res)) root.soloistDown = false
+            else root._soloistFailed(out.trim())
         })
+    }
+
+    // ── DEVICES ───────────────────────────────────────────────────────────────
+    function loadDevices() {
+        if (!root.configured || root.devicesLoading) return
+        root.devicesLoading = true
+        root._run([root.likeScript, "devices"], out => {
+            root.devicesLoading = false
+            const res = root._parse(out, "devicesError")
+            if (Array.isArray(res)) root.devices = res
+        })
+    }
+
+    // ── PLAYING ELSEWHERE ─────────────────────────────────────────────────────
+    // The active Connect device when it isn't Soloist ({ name, type }), else
+    // null. Asked every 10 s while the tab shows, and soon after a track change
+    // or a transfer; nothing runs while it's hidden.
+    property var    remoteDevice: null
+    property string soloistName:  ""   // Soloist's Connect name, asked once
+    property bool   _polling:     false
+
+    Timer {
+        interval: 10000
+        repeat:   true
+        triggeredOnStart: true
+        running:  root.running && root.configured && SpotifyLike.signedIn
+        onTriggered: root.pollPlayer()
+    }
+
+    function pollPlayer() {
+        if (!root.running || !root.configured || root._polling) return
+        root._polling = true
+        if (root.soloistName === "") {
+            root._run([root.apiScript, "device"], out => {
+                let res = null
+                try { res = JSON.parse(out) } catch (e) {}
+                root.soloistName = res?.name ?? ""
+                root._askPlayer()
+            })
+        } else {
+            root._askPlayer()
+        }
+    }
+    function _askPlayer() {
+        root._run([root.likeScript, "player"], out => {
+            root._polling = false
+            out = out.trim()
+            if (out === "noauth") { SpotifyLike.signedIn = false; return }
+            let res = null
+            try { res = JSON.parse(out) } catch (e) { return }
+            root.remoteDevice = res?.name && res.name !== root.soloistName ? { name: res.name, type: res.type ?? "" } : null
+        })
+    }
+
+    // Moves playback there, keeping play / pause; Soloist takes it over itself,
+    // which works even while Spotify leaves it out of the list
+    function transfer(d) {
+        if (!d || d.active) return
+        const cmd = d.soloist ? [root.apiScript, "activate"] : [root.likeScript, "transfer", d.id]
+        root._run(cmd, out => {
+            out = out.trim()
+            if (out === "ok") {
+                root.devices = root.devices.map(x => Object.assign({}, x, { active: x.id === d.id && x.name === d.name }))
+                root.remoteDevice = d.soloist ? null : { name: d.name, type: d.type }
+                queueTimer.restart()
+                return
+            }
+            if (out === "noauth") SpotifyLike.signedIn = false
+            console.warn("SpotifyLibrary: transfer", d.name, out)
+            Toasts.show("󰓃", "Couldn't switch to " + d.name, out === "noauth" ? "Sign in to Spotify again"
+                                                                         : out.replace(/^error: /, ""), false)
+        })
+    }
+
+    // ── SOLOIST HEALTH ────────────────────────────────────────────────────────
+    // Whether a soloist-api answer means Soloist itself is gone (not running,
+    // unreachable, silent); marks it down and asks systemd how the service is
+    function _soloistFailed(out) {
+        if (!/^error: soloist (is not running|unreachable|did not answer|connection failed)/.test(out)) return false
+        root.soloistDown = true
+        root._run(["systemctl", "--user", "is-active", "soloist"], st => root.soloistState = st.trim())
+        return true
+    }
+
+    Timer {
+        interval: 5000
+        repeat:   true
+        running:  root.running && root.soloistDown && !root.restartingSoloist
+        onTriggered: root.refreshQueue()
+    }
+
+    // The player appearing or going away is the moment to look again
+    Connections {
+        target: Media
+        function onSpotifyChanged() { if (root.running) queueTimer.restart() }
+    }
+    // Shuffle and repeat reorder Soloist's queue
+    Connections {
+        target: Media.spotify
+        function onShuffleChanged()   { if (root.running) queueTimer.restart() }
+        function onLoopStateChanged() { if (root.running) queueTimer.restart() }
+    }
+
+    function restartSoloist() {
+        if (root.restartingSoloist) return
+        root.restartingSoloist = true
+        root.soloistState = "activating"
+        restartProc.running = true
+    }
+
+    // Waits for the start to finish (Soloist's unit waits for the network and
+    // the login, up to two minutes)
+    Process {
+        id: restartProc
+        command: ["systemctl", "--user", "restart", "soloist"]
+        stderr: StdioCollector { id: restartErr }
+        onExited: (code) => {
+            root.restartingSoloist = false
+            if (code !== 0) {
+                Toasts.show("󰓄", "Couldn't restart Soloist", restartErr.text.trim(), false)
+                root._run(["systemctl", "--user", "is-active", "soloist"], st => root.soloistState = st.trim())
+            }
+            root.refreshQueue()
+        }
     }
 
     // ── PROCESSES ─────────────────────────────────────────────────────────────

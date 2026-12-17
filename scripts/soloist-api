@@ -3,16 +3,31 @@
 # Dashboard's Media tab (the `soloist ctl` CLI prints the queue only as text).
 #   soloist-api queue [n]              JSON [{uri, name, artists, album, duration, image}]
 #                                      of the next n tracks (default 10)
-#   soloist-api context                JSON {context, previous, current, upcoming}: the
-#                                      playing context's URI and its tracks around the
-#                                      current one (Soloist keeps ~80 upcoming; tracks
-#                                      you queued yourself are left out)
+#   soloist-api context                JSON {context, contextName, contextType, status,
+#                                      album, previous, current, upcoming}: the playing
+#                                      context (URI, Soloist's name for it, its kind),
+#                                      "playing" / "paused", the current track's album
+#                                      {uri, name, image} and the context's tracks around
+#                                      the current one (Soloist keeps ~80 upcoming;
+#                                      tracks you queued yourself are left out)
 #   soloist-api play <uri> [--shuffle] plays a track / album / playlist / artist URI;
 #                                      takes over playback first when another device
-#                                      is active, and turns shuffle on with --shuffle
-#   soloist-api skip <n>               skips n tracks (Next n times), so the n-th track
-#                                      of the queue plays within the same context
-# Errors print "error: …" and exit 1; prints "ok" after a play or skip was accepted.
+#                                      is active; turns shuffle on with --shuffle, off
+#                                      without it for anything but a lone track
+#   soloist-api skip <n> [uri]         skips n tracks (Next n times), so the n-th track
+#                                      of the queue plays within the same context; with
+#                                      the track's URI, n is counted in the queue as it
+#                                      is now (refused when the track has left it)
+#   soloist-api queue-add <uri>        adds a track to Soloist's queue; prints
+#                                      "error: inactive" when another device plays
+#   soloist-api device                 JSON {name, active}: Soloist's Spotify Connect
+#                                      name, to find it in the Web API's device list
+#   soloist-api activate               makes Soloist the active device
+#   soloist-api wait <uri>             waits until Soloist plays that track, e.g.
+#                                      after a Web API play
+# Errors print "error: …" and exit 1; prints "ok" after a command was accepted.
+# Soloist exposes no command to insert at the front of the queue (play next),
+# reorder or remove queued tracks.
 import asyncio
 import json
 import os
@@ -90,7 +105,14 @@ async def context(ws):
     tracks = lambda key: [entry(e["item"]) for e in ev.get(key) or []
                           if e.get("item") and e.get("source", "context") == "context"]
     item = state.get("item")
-    print(json.dumps({"context": (state.get("context") or {}).get("uri", ""),
+    ctx = state.get("context") or {}
+    parent = (((item or {}).get("decorations") or {}).get("parent") or {}).get("entity") or {}
+    covers = {c.get("size"): c.get("url")
+              for c in (((item or {}).get("decorations") or {}).get("visual_identity") or {}).get("cover") or []}
+    print(json.dumps({"context": ctx.get("uri", ""), "contextName": name(ctx), "contextType": ctx.get("entity_type", ""),
+                      "status": state.get("status", ""),
+                      "album": {"uri": parent.get("uri", ""), "name": name(parent),
+                                "image": covers.get("default") or covers.get("large") or ""},
                       "previous": tracks("previous"), "current": entry(item) if item else None,
                       "upcoming": tracks("upcoming")}))
 
@@ -102,8 +124,10 @@ async def play(ws, uri, shuffle):
         fail("soloist is not signed in")
     if not auth.get("is_active"):
         await send(ws, "activate")   # as the MPRIS bridge's Play: the next command follows at once
-    if shuffle:
-        await send(ws, "set_shuffle", enabled=True)
+    # Play starts a list in order; a lone track keeps the shuffle setting (it
+    # carries over to what autoplay adds)
+    if shuffle or not uri.startswith("spotify:track:"):
+        await send(ws, "set_shuffle", enabled=shuffle)
     await send(ws, "play", uri=uri)
     res = await wait_for(ws, "command_result", "play")
     # Soloist reports a refused command as an "error" event (see wait_for) and
@@ -114,7 +138,14 @@ async def play(ws, uri, shuffle):
     print("ok")
 
 
-async def skip(ws, n):
+async def skip(ws, n, target=None):
+    if target:
+        # The list the click came from may be older than the queue
+        await send(ws, "get_queue", limit=0)
+        upcoming = [(e.get("item") or {}).get("uri") for e in (await wait_for(ws, "queue_changed")).get("upcoming") or []]
+        if target not in upcoming:
+            fail("that track has left the queue")
+        n = upcoming.index(target) + 1
     await send(ws, "get_state")
     uri = ((await wait_for(ws, "playback_state")).get("item") or {}).get("uri")
     # One Next at a time: each waits until the track changed, so none is lost
@@ -132,6 +163,40 @@ async def skip(ws, n):
     print("ok")
 
 
+async def queue_add(ws, uri):
+    await send(ws, "get_auth_state")
+    if not (await wait_for(ws, "auth_state")).get("is_active"):
+        fail("inactive")
+    await send(ws, "add_to_queue", uri=uri)
+    await wait_for(ws, "command_result", "add_to_queue")
+    print("ok")
+
+
+async def device(ws):
+    await send(ws, "get_auth_state")
+    auth = await wait_for(ws, "auth_state")
+    if not auth.get("logged_in"):
+        fail("soloist is not signed in")
+    print(json.dumps({"name": auth.get("device_name") or "", "active": bool(auth.get("is_active"))}))
+
+
+async def activate(ws):
+    await send(ws, "activate")
+    await wait_for(ws, "command_result", "activate")
+    print("ok")
+
+
+async def wait_playing(ws, uri):
+    # Soloist sends its state on connect, then an event per change
+    while True:
+        ev = json.loads(await ws.recv())
+        if ev.get("type") == "error":
+            fail(ev.get("message") or "soloist error")
+        if ev.get("type") in ("track_changed", "playback_state") and (ev.get("item") or {}).get("uri") == uri:
+            print("ok")
+            return
+
+
 async def main(args):
     async with connect(endpoint(), max_size=None) as ws:
         if args[0] == "queue":
@@ -139,18 +204,30 @@ async def main(args):
         elif args[0] == "context":
             await context(ws)
         elif args[0] == "skip":
-            await skip(ws, int(args[1]))
+            await skip(ws, int(args[1]), args[2] if len(args) > 2 else None)
+        elif args[0] == "queue-add":
+            await queue_add(ws, args[1])
+        elif args[0] == "device":
+            await device(ws)
+        elif args[0] == "activate":
+            await activate(ws)
+        elif args[0] == "wait":
+            await wait_playing(ws, args[1])
         else:
             await play(ws, args[1], "--shuffle" in args[2:])
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if (not a or a[0] not in ("queue", "context", "play", "skip") or (a[0] in ("play", "skip") and len(a) < 2)
+    if (not a or a[0] not in ("queue", "context", "play", "skip", "queue-add", "device", "activate", "wait")
+            or (a[0] in ("play", "skip", "queue-add", "wait") and len(a) < 2)
             or (a[0] == "skip" and not a[1].isdigit())):
-        fail("usage: soloist-api queue [n] | context | play <uri> [--shuffle] | skip <n>")
+        fail("usage: soloist-api queue [n] | context | play <uri> [--shuffle] | skip <n> | queue-add <uri>"
+             " | device | activate | wait <uri>")
     # Each skip waits for its track change
-    timeout = TIMEOUT + (int(a[1]) if a[0] == "skip" else 0)
+    # A context loaded through the Web API can take several seconds to start
+    timeout = (TIMEOUT + (int(a[1]) + (5 if len(a) > 2 else 0) if a[0] == "skip" else 0)
+               + (6 if a[0] == "wait" else 0))
     try:
         asyncio.run(asyncio.wait_for(main(a), timeout))
     except (asyncio.TimeoutError, TimeoutError):

@@ -22,13 +22,21 @@ Singleton {
     function acquirePosition() { root.positionUsers++ }
     function releasePosition() { root.positionUsers = Math.max(0, root.positionUsers - 1) }
 
-    readonly property var players: Mpris.players.values
+    // playerctld is a proxy that mirrors the last active player (the phone's
+    // Spotify too), so it's left out as a duplicate
+    readonly property var players: Mpris.players.values.filter(p => !(p.dbusName || "").includes("playerctld"))
 
     readonly property var spotifyPlayers: players.filter(p =>
         (p.identity || "").toLowerCase().includes("spotify") || (p.busName || "").toLowerCase().includes("spotify"))
 
-    // Playing → paused → any Spotify instance
-    readonly property MprisPlayer spotify: spotifyPlayers.find(p => p.isPlaying)
+    // KDE Connect mirrors the phone's Spotify ("Spotify - <phone>") with no track id,
+    // and it also plays while the phone only remote-controls this computer
+    function isRemote(p) { return (p.dbusName || "").includes("kdeconnect") }
+
+    // Playing (local before the phone) → paused (likewise) → any Spotify instance
+    readonly property MprisPlayer spotify: spotifyPlayers.find(p => p.isPlaying && !isRemote(p))
+        ?? spotifyPlayers.find(p => p.isPlaying)
+        ?? spotifyPlayers.find(p => p.playbackState === MprisPlaybackState.Paused && !isRemote(p))
         ?? spotifyPlayers.find(p => p.playbackState === MprisPlaybackState.Paused)
         ?? spotifyPlayers[0] ?? null
 

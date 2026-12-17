@@ -33,12 +33,17 @@ Singleton {
         return m ? m[1] : ""
     }
 
-    onTrackIdChanged: { root.known = false; root.check() }
+    // Liked Songs changed through the heart
+    signal likedSaved()
+
+    onTrackIdChanged: { root.known = false; root.liked = false; root.check() }
     onRunningChanged: if (running && !root.known) root.check()
 
     // ── PUBLIC API ────────────────────────────────────────────────────────────
     function check() {
-        if (!root.running || !root.configured || root.trackId === "" || checkProc.running) return
+        if (!root.running || !root.configured || root.trackId === "") return
+        // A check for an earlier track still runs: this one follows it
+        if (checkProc.running) { recheck.restart(); return }
         checkProc.forId = root.trackId
         checkProc.command = [root.script, "check", root.trackId]
         checkProc.running = true
@@ -64,6 +69,8 @@ Singleton {
     // ── PROCESSES ─────────────────────────────────────────────────────────────
     function handle(out, forId, revert) {
         out = out.trim()
+        // A failed change reverts the heart only while it still shows that track
+        revert = revert && forId === root.trackId
         if (out === "noauth") { root.signedIn = false; if (revert) root.liked = !root.liked; return }
         if (out === "true" || out === "false") {
             root.signedIn = true
@@ -72,6 +79,12 @@ Singleton {
         }
         if (revert) root.liked = !root.liked
         console.warn("SpotifyLike:", out)
+    }
+
+    Timer {
+        id: recheck
+        interval: 200
+        onTriggered: if (!root.known) root.check()
     }
 
     Process {
@@ -87,6 +100,7 @@ Singleton {
             onStreamFinished: {
                 root.busy = false
                 root.handle(text, setProc.forId, true)
+                if (text.trim() === "true" || text.trim() === "false") root.likedSaved()
             }
         }
     }

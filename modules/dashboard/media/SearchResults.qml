@@ -23,6 +23,7 @@ ColumnLayout {
 
     signal openRequested(var item)    // { kind: "playlist" | "album" | "artist", id, uri, name, … }
     signal pinRequested()
+    signal trackMenuRequested(var track, point scenePos)   // { uri, index: -1 }
 
     function nextFilter() { root.filter = (root.filter + 1) % root.filters.length }
 
@@ -205,6 +206,7 @@ ColumnLayout {
                             duration:  modelData.duration
                             image:     modelData.image
                             onClicked: root.lib.play(uri, false)
+                            onMenuRequested: p => root.trackMenuRequested({ uri: uri, index: -1 }, p)
                         }
                     }
                 }

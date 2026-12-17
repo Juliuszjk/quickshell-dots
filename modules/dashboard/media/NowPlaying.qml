@@ -12,7 +12,9 @@ import "../shared" as Shared
 // fills the column's top edge to edge, with title, artist and the heart on a
 // scrim at its bottom; below it the seek bar, shuffle / previous / play / next /
 // repeat, "Playing from <playlist>" (click opens it on the left), Soloist's
-// "Up next" queue (click a row to jump there and open the playlist) and the
+// "Up next" queue (click a row to jump there and open the playlist), the
+// Spotify Connect device menu (Soloist first; picking one moves playback
+// there; the pill names the device playing when it isn't Soloist) and the
 // Lyrics toggle (Ctrl+L). The whole
 // column is tinted by the cover's dominant colour, sampled once per track from
 // a 32×32 copy of the cover (a theme accent tint for grey covers).
@@ -26,6 +28,10 @@ Shared.Tile {
     property var  contextEntry: null
     signal lyricsToggled()
     signal openRequested(var entry)
+
+    readonly property bool menuOpen: deviceMenu.shown
+    function closeMenu() { deviceMenu.close() }
+    onVisibleChanged: if (!visible) deviceMenu.close()
 
     readonly property MprisPlayer player: Svc.Media.spotify
     readonly property real  length:    root.player?.lengthSupported ? root.player.length : 0
@@ -336,12 +342,14 @@ Shared.Tile {
 
         // ── UP NEXT ───────────────────────────────────────────────────────────
         RowLayout {
+            id: upNextRow
             Layout.fillWidth:   true
             Layout.topMargin:   root.contextEntry !== null ? 0 : 4
             Layout.leftMargin:  2
             Layout.rightMargin: 2
 
             Text {
+                id: upNextLabel
                 Layout.fillWidth: true
                 text:               "UP NEXT"
                 font.family:        Theme.textFont
@@ -351,8 +359,64 @@ Shared.Tile {
                 color:              Theme.fgMuted
             }
 
+            // Spotify Connect devices; widens to name the device playing when
+            // it isn't Soloist
+            Rectangle {
+                id: devicePill
+                readonly property var  remote:  Svc.SpotifyLibrary.remoteDevice
+                // What the row leaves for the name next to "UP NEXT" and Lyrics
+                readonly property real maxName: Math.max(0, upNextRow.width - upNextLabel.implicitWidth
+                                                         - lyricsPill.width - upNextRow.spacing * 2 - 44)
+                implicitWidth:  devicePill.remote ? deviceRow.implicitWidth + 24 : 28
+                implicitHeight: 28
+                radius:       height / 2
+                clip:         true
+                color:        deviceMouse.containsMouse || deviceMenu.shown ? Theme.subtleFillHover : Theme.subtleFill
+                border.width: 1
+                border.color: Theme.outline
+                Behavior on color         { ColorAnimation { duration: 150 } }
+                Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                Row {
+                    id: deviceRow
+                    anchors.centerIn: parent
+                    spacing: devicePill.remote ? 6 : 0
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text:           devicePill.remote ? root.deviceGlyph(devicePill.remote.type) : "󰓃"
+                        font.family:    Theme.iconFont
+                        font.pixelSize: 14
+                        color:          devicePill.remote || deviceMenu.shown ? Theme.accent : Theme.fgMuted
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible:        !!devicePill.remote
+                        width:          Math.min(implicitWidth, devicePill.maxName)
+                        text:           devicePill.remote ? root.deviceName(devicePill.remote.name) : ""
+                        elide:          Text.ElideRight
+                        font.family:    Theme.textFont
+                        font.pixelSize: 12
+                        font.weight:    600
+                        color:          Theme.accent
+                    }
+                }
+                MouseArea {
+                    id: deviceMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape:  Qt.PointingHandCursor
+                    onClicked: {
+                        Svc.SpotifyLibrary.loadDevices()
+                        const p = devicePill.mapToItem(root, devicePill.width, devicePill.height + 4)
+                        deviceMenu.popup(null, p.x - deviceMenu.width, p.y)
+                    }
+                }
+            }
+
             // Lyrics mode toggle; hovering shows its shortcut above it
             Rectangle {
+                id: lyricsPill
                 implicitWidth:  lyricsRow.implicitWidth + 24
                 implicitHeight: 28
                 radius:       height / 2
@@ -488,6 +552,41 @@ Shared.Tile {
             font.family:       Theme.textFont
             font.pixelSize:    12
             color:             Theme.fgMuted
+        }
+    }
+    // ── DEVICE MENU ───────────────────────────────────────────────────────────
+    function deviceGlyph(type) {
+        return { Computer: "󰌢", Smartphone: "󰄜", Tablet: "󰓶", TV: "󰔂", CastVideo: "󰄘", CastAudio: "󰄘",
+                 Automobile: "󰄋", GameConsole: "󰊗" }[type] ?? "󰓃"
+    }
+    // A device's own name, or the alias private.json gives it
+    function deviceName(name) { return Svc.Private.spotifyDeviceNames[name] ?? name }
+    // The last list shows at once and updates when the fresh one comes in
+    readonly property var deviceRows: {
+        const lib = Svc.SpotifyLibrary
+        if (lib.devicesError === "noauth") return [{ a: "login", i: "󰓇", l: "Sign in to Spotify" }]
+        if (lib.devices.length === 0)
+            return [{ a: "", i: "󰓃", l: lib.devicesLoading ? "Looking for devices…"
+                                     : lib.devicesError !== "" ? "Couldn't list devices" : "No devices found" }]
+        return lib.devices.map((d, n) => ({ a: "device", n: n, i: root.deviceGlyph(d.type), l: root.deviceName(d.name), on: d.active }))
+    }
+
+    // Any click or scroll outside the open menu closes it
+    MouseArea {
+        anchors.fill:    parent
+        visible:         deviceMenu.shown
+        z:               9
+        acceptedButtons: Qt.AllButtons
+        onPressed: deviceMenu.close()
+        onWheel:   deviceMenu.close()
+    }
+    TileMenu {
+        id: deviceMenu
+        bounds:  root
+        actions: root.deviceRows
+        onPicked: (action, e, row) => {
+            if (action === "login") Svc.SpotifyLike.login()
+            else Svc.SpotifyLibrary.transfer(Svc.SpotifyLibrary.devices[row.n])
         }
     }
 }
