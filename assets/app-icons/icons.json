@@ -62,5 +62,14 @@
 { "id": "solaar",      "keys": ["solaar"],                "source": "solaar",               "cut": {"lum": "<0.2"} },
 { "id": "ventoy",      "keys": ["ventoy"],                "source": "ventoy",               "cut": {"lum": ">0.8"} },
 { "id": "waydroid",    "keys": ["waydroid"],              "source": "waydroid",             "cut": {"lum": ">0.85"} },
-{ "id": "qv4l2",       "keys": ["qv4l2", "qvidcap"],      "source": "qv4l2",                "cut": {"lum": ">0.75", "sat": "<0.2"}, "holes": "fill" }
+{ "id": "qv4l2",       "keys": ["qv4l2", "qvidcap"],      "source": "qv4l2",                "cut": {"lum": ">0.75", "sat": "<0.2"}, "holes": "fill" },
+{ "id": "claude",      "keys": ["claude"],                "source": "~/.local/share/icons/Claude.svg", "shape": {"sat": ">0.3"} },
+{ "id": "gemini",      "keys": ["gemini"],                "source": "~/.local/share/icons/Gemini.png" },
+{ "id": "usos",        "keys": ["usos"],                  "source": "~/.local/share/icons/USOS.png" },
+{ "id": "qt-designer", "keys": ["designer"],              "source": "designer",             "cut": {"lum": ">0.85"} },
+{ "id": "qt-linguist", "keys": ["linguist"],              "source": "linguist",             "cut": {"lum": ">0.85"} },
+{ "id": "qt-assistant", "keys": ["assistant"],            "source": "assistant",            "cut": {"lum": ">0.85"} },
+{ "id": "qdbusviewer", "keys": ["qdbusviewer"],           "source": "qdbusviewer",          "cut": {"lum": ">0.85"} },
+{ "id": "gvim",        "keys": ["vim"],                   "source": "gvim",                 "shape": {"hue": [70, 170], "sat": ">0.3"}, "holes": "fill", "cut": {"sat": "<0.3", "lum": ">0.35"}, "close": 4 },
+{ "id": "animepahe",   "keys": ["animepahe"],             "source": "~/.local/share/icons/Animepahe.png", "cut": {"hue": [70, 170], "sat": ">0.35"}, "grow": 3, "open": 4 }
 ]

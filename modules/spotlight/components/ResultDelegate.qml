@@ -28,11 +28,11 @@ Rectangle {
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     // Types that use Nerd Font for their icon
-    readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help"]
+    readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help", "claude"]
 
     // Window glyphs may come from the own app-icon font (Svc.Hypr.getIcon)
     function getIconFont(type, glyph) {
-        if (type === "window") return Icons.fontFor(glyph)
+        if (type === "window" || type === "claude") return Icons.fontFor(glyph)
         return nerdFontTypes.includes(type) ? Theme.iconFont : Theme.textFont
     }
 
@@ -46,6 +46,7 @@ Rectangle {
         return ({
             "process":        desc,
             "ssh":            desc,
+            "claude":         desc,
             "cmd":            desc,
             "help":           desc,
             "calc":           "Result",
@@ -113,7 +114,7 @@ Rectangle {
                 font.family:    getIconFont(model.type, model.iconText)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
                 visible:        ["emoji", "emoji_tone", "clip_text", "window", "power", "tool",
-                                 "web", "process", "ssh", "cmd", "help"].includes(model.type)
+                                 "web", "process", "ssh", "cmd", "help", "claude"].includes(model.type)
             }
 
             // Calc icon

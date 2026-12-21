@@ -49,6 +49,11 @@ Item {
             execAndNotify(["kitty", "--class", "ssh-float", "-e", "ssh", item.action])
             break
 
+        case "claude":
+            search.claude.launch(item.action)
+            spotlight._hide()
+            break
+
         case "window":
             execAndNotify(search.windows.focusCommand(item.action, item.workspace))
             break

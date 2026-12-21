@@ -37,6 +37,7 @@ Item {
     property alias windows: windowEngine
     property alias gif:     gifEngine
     property alias webApps: webAppEngine
+    property alias claude:  claudeEngine
 
     ListModel { id: resultsModel }
 
@@ -49,6 +50,7 @@ Item {
     property var currentTools:     []
     property var currentProcesses: []
     property var currentSsh:       []
+    property var currentClaude:    []
     property var currentHelp:      []
     property var currentCalc:      null
     property var currentTranslate: null
@@ -105,11 +107,17 @@ Item {
     WebAppEngine { id: webAppEngine }
     SshEngine   { id: sshEngine }
 
+    ClaudeEngine {
+        id: claudeEngine
+        onLoaded: if (root.active) root.filterAll(root.lastQuery, true)
+    }
+
     // ── LIFECYCLE ─────────────────────────────────────────────────────────────
     // Fresh data each time Spotlight opens
     function prepare() {
         windowEngine.refresh()
         webSearchEngine.refresh()
+        claudeEngine.refresh()
         root.reset()
     }
 
@@ -203,6 +211,7 @@ Item {
 
         root.currentApps      = []; root.currentEmojis    = []; root.currentClip       = []; root.currentWindows = []
         root.currentPower     = []; root.currentProcesses = []; root.currentSsh        = []; root.currentHelp    = []
+        root.currentClaude    = []
         root.currentTools     = []
         root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
 
@@ -229,6 +238,17 @@ Item {
                 root.currentPower   = powerEngine.search(q,     cmd.globalLimits.power,   false)
                 root.currentTools   = toolEngine.search(q,      cmd.globalLimits.tools,   false)
                 root.currentSsh     = sshEngine.search(q,       cmd.globalLimits.ssh)
+                // Like Spotlight on Windows: the latest conversations under "claude";
+                // "claude qs" offers Claude in matching folders and their conversations
+                const lq = q.toLowerCase()
+                if (lq.startsWith("claude ") && lq.substring(7).trim() !== "") {
+                    const dirs = claudeEngine.folders(lq.substring(7), 3)
+                    root.currentClaude = claudeEngine.app(q).concat(dirs, claudeEngine.search(lq.substring(7), cmd.globalLimits.claude,
+                                                                         dirs.length > 0 ? dirs[0].action : ""))
+                } else {
+                    root.currentClaude = claudeEngine.app(q).concat(lq === "claude"
+                                         ? claudeEngine.search("", cmd.globalLimits.claude) : [])
+                }
                 root.currentWindows = windowEngine.search(q,    cmd.globalLimits.windows)
                 root.currentApps    = appEngine.search(q,       cmd.globalLimits.apps)
                 root.currentEmojis  = emojiEngine.search(q,     cmd.globalLimits.emojis)
@@ -242,6 +262,7 @@ Item {
             const MAX = 9999
             if      (mode === "calc"      && q.length > 0) { calcEngine.evaluate(q); return }
             else if (mode === cmd.cmdSsh)                     root.currentSsh       = sshEngine.search(q, MAX)
+            else if (mode === cmd.cmdResume)                  root.currentClaude    = claudeEngine.search(q, MAX)
             else if (mode === cmd.cmdPower)                   root.currentPower     = powerEngine.search(q, MAX, true)
             else if (mode === cmd.cmdTools)                   root.currentTools     = toolEngine.search(q, MAX, true)
             else if (mode === cmd.cmdWebApp)                  root.currentTools     = webAppEngine.search(q)
@@ -308,6 +329,7 @@ Item {
         addSection(root.currentPower,     p  => ({ "name": p.name,  "iconSource": "",           "iconText": p.iconText,  "action": p.action,  "type": p.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentProcesses, pr => ({ "name": pr.name, "iconSource": "",           "iconText": pr.iconText, "action": pr.action, "type": pr.type, "desc": pr.desc, "workspace": ""          }))
         addSection(root.currentSsh,       s  => ({ "name": s.name,  "iconSource": "",           "iconText": s.iconText,  "action": s.action,  "type": s.type,  "desc": s.desc,  "workspace": ""          }))
+        addSection(root.currentClaude,    c  => ({ "name": c.name,  "iconSource": "",           "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": c.desc,  "workspace": ""          }))
         addSection(root.currentWindows,   w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": "",      "workspace": w.workspace }))
         addSection(root.currentClip,      c  => ({ "name": c.name,  "iconSource": c.iconSource, "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": "",      "workspace": ""          }))
         addSection(root.currentApps,      a  => ({ "name": a.name,  "iconSource": a.icon,       "iconText": "",          "action": a.exec,    "type": "app",   "desc": "",      "workspace": ""          }))

@@ -73,7 +73,7 @@ Singleton {
     readonly property var iconMap: [
     // AI & Local LLMs
     { keys: ["gemini"],                                              icon: "󰫢"  },
-    { keys: ["claude"],                                              icon: ""  },
+    { keys: ["claude"],                                              icon: "󰛄"  },
     { keys: ["chatgpt", "chatbox", "ollama"],                        icon: "󰚩"  },
 
     // Communication & Social

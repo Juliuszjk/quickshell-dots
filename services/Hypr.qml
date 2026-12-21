@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import "../utils"
 
 // Hypr — active workspace and the per-workspace window map for the bar, plus the
@@ -30,9 +31,10 @@ Singleton {
 
     function getIcon(cls, title) {
         const c   = root._iconCache
-        // Keyed on the own font's readiness too, so glyphs resolved before it loaded
-        // are redone (reading it also makes the calling bindings depend on it)
-        const key = (Icons.appFontReady ? "1" : "0") + (cls || "") + "\n" + (title || "")
+        // Keyed on the own font's readiness and on the Claude Code probe too, so glyphs
+        // resolved before either changed are redone (reading them also makes the calling
+        // bindings depend on them)
+        const key = (Icons.appFontReady ? "1" : "0") + root.claudeRev + "\n" + (cls || "") + "\n" + (title || "")
         const hit = c.map[key]
         if (hit !== undefined) return hit
         if (c.size > 500) { c.map = {}; c.size = 0 }
@@ -49,9 +51,56 @@ Singleton {
         if (site) return Icons.forApp(site[1], "", true) || Icons.forApp(title, Icons.webApp, true)
         const byClass = Icons.forApp(c, "", true)
         if (byClass === "") return Icons.forApp(title, Icons.fallback, true)
-        if (c.includes("kitty") || c.includes("alacritty") || c.includes("foot"))
+        if (root.isTerminal(c)) {
+            if (root.claudeTitles.includes(title)) return Icons.forApp("claude", byClass, true)
             return Icons.forCli(title, true) || byClass
+        }
         return byClass
+    }
+
+    // ── CLAUDE CODE IN TERMINALS ──────────────────────────────────────────────
+    // Claude Code titles its terminal after the conversation, so it is found by process:
+    // the terminal window nearest above a `claude` process. Probed on window open and
+    // close and on a terminal's title change (Claude Code sets the title once it starts).
+    // Windows of one terminal process (kitty's Ctrl+Shift+N) share its pid, so they can't
+    // be told apart and all get the icon
+    property var claudeTitles: []
+    property int claudeRev: 0
+
+    Process {
+        id: claudeProbe
+        // One line per `claude` process: its ancestors, nearest first
+        command: ["sh", "-c", "for p in $(pgrep -x claude); do while [ -n \"$p\" ] && [ \"$p\" -gt 1 ]; do "
+                            + "p=$(cut -d' ' -f4 /proc/$p/stat 2>/dev/null); printf '%s ' \"$p\"; done; echo; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const terms = (Hyprland.toplevels?.values ?? []).filter(t => root.isTerminal(root.classOf(t)))
+                const hosts = new Set()
+                for (const line of text.split("\n")) {
+                    const pid = line.trim().split(/\s+/).map(Number)
+                        .find(p => terms.some(t => t?.lastIpcObject?.pid === p))
+                    if (pid !== undefined) hosts.add(pid)
+                }
+                const titles = terms.filter(t => hosts.has(t?.lastIpcObject?.pid)).map(t => t.title)
+                if (titles.join("\n") === root.claudeTitles.join("\n")) return
+                root.claudeTitles = titles
+                root.claudeRev++
+            }
+        }
+    }
+
+    // At most one probe per interval, however often titles change
+    Timer {
+        id: claudeProbeTimer
+        interval: 500
+        onTriggered: if (!claudeProbe.running) claudeProbe.running = true
+    }
+
+    function probeClaude() { if (!claudeProbeTimer.running) claudeProbeTimer.start() }
+
+    function isTerminal(cls) {
+        const c = (cls || "").toLowerCase()
+        return c.includes("kitty") || c.includes("alacritty") || c.includes("foot")
     }
 
     QtObject {
@@ -85,7 +134,7 @@ Singleton {
 
         // No refreshMonitors() here: one racing Quickshell's own initial fetch
         // leaves the focused monitor's active workspace stale
-        Component.onCompleted: rebuild()
+        Component.onCompleted: { rebuild(); claudeProbeTimer.start() }
     }
 
     Connections {
@@ -111,9 +160,18 @@ Singleton {
             case "openwindow":
                 Hyprland.refreshToplevels()   // the new window's class
                 hyCache.scheduleRebuild()
+                root.probeClaude()
                 break
+            case "windowtitlev2": {
+                // "address,title": only terminals can start or end Claude Code
+                const addr = String(ev.data).split(",")[0].replace(/^0x/, "")
+                const t = (Hyprland.toplevels?.values ?? []).find(w => String(w.address).replace(/^0x/, "") === addr)
+                if (!t || root.isTerminal(root.classOf(t))) root.probeClaude()
+                break
+            }
             case "closewindow":
                 hyCache.scheduleRebuild()
+                root.probeClaude()
                 Hyprland.refreshMonitors()    // its special workspace may be gone
                 break
             case "movewindow":

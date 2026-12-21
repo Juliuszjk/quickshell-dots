@@ -1,6 +1,7 @@
 module SpotlightServices
 AppEngine 1.0 AppEngine.qml
 CalcEngine 1.0 CalcEngine.qml
+ClaudeEngine 1.0 ClaudeEngine.qml
 ClipboardEngine 1.0 ClipboardEngine.qml
 EmojiEngine 1.0 EmojiEngine.qml
 GifEngine 1.0 GifEngine.qml

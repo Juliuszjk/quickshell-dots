@@ -87,5 +87,14 @@ var glyphs = {
     "ventoy": "\uDBC0\uDC3D",
     "waydroid": "\uDBC0\uDC3E",
     "qv4l2": "\uDBC0\uDC3F",
-    "qvidcap": "\uDBC0\uDC3F"
+    "qvidcap": "\uDBC0\uDC3F",
+    "claude": "\uDBC0\uDC40",
+    "gemini": "\uDBC0\uDC41",
+    "usos": "\uDBC0\uDC42",
+    "designer": "\uDBC0\uDC43",
+    "linguist": "\uDBC0\uDC44",
+    "assistant": "\uDBC0\uDC45",
+    "qdbusviewer": "\uDBC0\uDC46",
+    "vim": "\uDBC0\uDC47",
+    "animepahe": "\uDBC0\uDC48"
 }
