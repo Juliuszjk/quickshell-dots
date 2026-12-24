@@ -7,10 +7,10 @@ structurally consistent, and keep private data out of git (the repo will go publ
 
 - Talk to the user in **Polish**; everything in the repo (code, comments, commits, docs)
   is in **English**.
-- **Never commit or push without explicit approval.** Flow: make the change → verify it →
-  show `git diff --stat` + relevant hunks, ending with a **"Co przetestować"** list
-  (concrete clicks/shortcuts, especially what I couldn't verify) → wait for approval →
-  commit straight to `main` and push. Approval covers only the change shown.
+- **Never push without explicit approval.** Flow: make the change → verify it → commit
+  locally to `main` → show the diff stat + relevant hunks, ending with a
+  **"Co przetestować"** list (concrete clicks/shortcuts, especially what I couldn't
+  verify) → wait for approval → push right away. Approval covers only the change shown.
 - Ask when a request is ambiguous. No `*.bak*` copies (git is the backup).
 - Run the privacy check (*Private data*) before every commit; a leak blocks it.
 - Tasks are tracked in the Noted note **"TODO quickshell"** (notebook Linux); tick done
@@ -66,6 +66,9 @@ private/       private.json (git-ignored) + private.example.json
 - Controls are controlled: Toggle/TrackSlider emit `toggled()`/`moved(v)`, the owner
   updates the state.
 - New helper scripts go in `scripts/`.
+- **Find files by their header line first**, before a wider search:
+  `git grep -E '^// .+ — ' -- '*.qml' | grep -i <keyword>`. Users of a service or
+  component: `git grep -nw 'Svc.<Name>'` / `git grep -nw '<Name>' -- '*.qml'`.
 
 ## Theming (Material 3 Expressive)
 
@@ -100,6 +103,7 @@ private/       private.json (git-ignored) + private.example.json
 
 - 4-space indent, aligned property columns where neighbours do it.
 - Header comment above the root object: `// Name — what it does` (scripts: `# name — …`).
+  Every file has one; keep the key words on that first line, searches rely on it.
 - Section dividers: `// ── UPPER CASE NAME ───…` padded with `─` to 81 chars incl. indent.
 - Comments say why, not what each line does.
 

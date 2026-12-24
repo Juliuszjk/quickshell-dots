@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// Fetches live search autocomplete suggestions from Google's JSON endpoint.
+// WebSuggestProvider — live search autocomplete suggestions from Google's JSON endpoint.
 Item {
     id: root
 

@@ -1,7 +1,7 @@
 import QtQuick
 
-// Coordinates local browser data (Bookmarks + History) and live Google Suggestions
-// into a unified Omnibox result list.
+// WebSearchEngine — coordinates local browser data (Bookmarks + History) and live
+// Google Suggestions into a unified Omnibox result list.
 Item {
     id: root
 

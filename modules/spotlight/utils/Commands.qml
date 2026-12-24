@@ -1,6 +1,6 @@
 import QtQuick
 
-// Command prefixes, help catalogue, and global search limits for Spotlight.
+// Commands — command prefixes, help catalogue, and global search limits for Spotlight.
 // parsePrefix() recognises a typed prefix ("/w ", "w/", "= ", "? ", "timer ").
 Item {
     id: root
