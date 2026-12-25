@@ -73,7 +73,7 @@ WlSessionLockSurface {
         Behavior on scale   { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
 
         Text {
-            id: clock
+            text: Qt.formatTime(sysClock.date, "hh:mm")
             Layout.alignment: Qt.AlignHCenter
             font.family: Theme.textFont; font.pixelSize: 178; font.weight: 800
             font.letterSpacing: -6
@@ -81,7 +81,7 @@ WlSessionLockSurface {
             color: Theme.fgMain
         }
         Text {
-            id: dateText
+            text: Qt.locale("en_GB").toString(sysClock.date, "dddd, d MMMM")
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 6
             font.family: Theme.textFont; font.pixelSize: 26; font.weight: 600
@@ -94,14 +94,8 @@ WlSessionLockSurface {
             visible: Svc.Timers.active || Svc.Timers.alarms.some(a => a.firing || a.snoozeUntil > 0)
             onInteracted: input.forceActiveFocus()
         }
-        Timer {
-            interval: 1000; running: true; repeat: true; triggeredOnStart: true
-            onTriggered: {
-                const n = new Date()
-                clock.text    = Qt.formatTime(n, "hh:mm")
-                dateText.text = Qt.locale("en_GB").toString(n, "dddd, d MMMM")
-            }
-        }
+        // Seconds, not minutes: after a suspend a minute timer would show the old time for a while
+        SystemClock { id: sysClock; precision: SystemClock.Seconds }
 
         // Avatar
         Item {
@@ -350,7 +344,7 @@ WlSessionLockSurface {
             RowLayout {
                 anchors { fill: parent; leftMargin: 22; rightMargin: 22 }
                 spacing: 14
-                Text { text: Svc.Weather.current?.icon ?? ""; font.family: Theme.iconFont; font.pixelSize: 41; color: Theme.accent }
+                Text { text: Svc.Weather.icon; font.family: Theme.iconFont; font.pixelSize: 41; color: Theme.accent }
                 ColumnLayout {
                     spacing: 0
                     Text { text: (Svc.Weather.current?.temp ?? "--") + "°"; font.family: Theme.textFont; font.pixelSize: 31; font.weight: 800; color: Theme.fgMain }

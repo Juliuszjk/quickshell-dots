@@ -140,11 +140,7 @@ Singleton {
     }
 
     // ── HEADSET MODE ──────────────────────────────────────────────────────────
-    // A Bluetooth sink's profile: A2DP for music, HFP/HSP for calls with its mic
-    readonly property string headsetProfile: {
-        const n = Audio.sink
-        return n && String(n.name).startsWith("bluez_") ? (n.properties["api.bluez5.profile"] ?? "") : ""
-    }
+    readonly property string headsetProfile: Audio.headsetProfile
     // Switching drops the headset's sink for a moment, so the profile is compared
     // with the last one seen, not with that empty gap
     property string _lastProfile: ""
@@ -153,7 +149,7 @@ Singleton {
         if (p === "") return
         _lastProfile = p
         if (!armed || was === "" || p.startsWith("a2dp") === was.startsWith("a2dp")) return
-        const codec = String(Audio.sink.properties["api.bluez5.codec"] ?? "").toUpperCase()
+        const codec = String(Audio.sink?.properties["api.bluez5.codec"] ?? "").toUpperCase()
         if (p.startsWith("a2dp")) show("󰋋", "Music mode", codec ? "High fidelity · " + codec : "High fidelity", true, durationBt)
         else                      show("󰋋", "Call mode", "Headset microphone on", true, durationBt)
     }

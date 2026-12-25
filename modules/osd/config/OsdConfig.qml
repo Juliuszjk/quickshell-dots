@@ -41,8 +41,7 @@ QtObject {
         volMute: "󰝟",
         bri:     [{ threshold: 75, icon: "󰃠" }, { threshold: 40, icon: "󰃟" }, { threshold: 10, icon: "󰃞" }, { threshold: 0, icon: "󰃝" }],
         mic:     { on: "󰍬", muted: "󰍭" },
-        hp:      "",
-        night:   ["󰖨", "󰆉", "󰖔"]
+        hp:      ""
     })
 
     function volumeIcon(vol, muted) {

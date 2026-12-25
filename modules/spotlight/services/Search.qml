@@ -18,13 +18,15 @@ Item {
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property string lastQuery:         ""
-    property bool   isWeatherMode:     false
-    property bool   isGifMode:         false
-    property bool   isTimerMode:       false
-    property bool   isStopwatchMode:   false
-    property bool   isAlarmMode:       false
     property bool   isSkinToneMode:    false
     property string activeEmojiAction: ""
+
+    // Modes with a view of their own in place of the list
+    readonly property bool isWeatherMode:   mode === commands.cmdWeather
+    readonly property bool isGifMode:       mode === commands.cmdGif
+    readonly property bool isTimerMode:     mode === commands.cmdTimer
+    readonly property bool isStopwatchMode: mode === commands.cmdSw
+    readonly property bool isAlarmMode:     mode === commands.cmdAlarm
 
     property string transSource:               "pl"
     property string transTarget:               "en"
@@ -61,7 +63,7 @@ Item {
 
     EmojiEngine {
         id: emojiEngine
-        onReadyChanged: if (ready) root.filterAll(root.lastQuery, true)
+        onEmojiDbChanged: root.filterAll(root.lastQuery, true)
     }
 
     ClipboardEngine {
@@ -123,15 +125,13 @@ Item {
 
     // On entering the mode rather than on open, so typing the prefix by hand gets
     // fresh ids too: cliphist re-ids an entry each time it is restored
-    onModeChanged: if (mode === commands.cmdClip) clipboardEngine.refresh()
+    onModeChanged: {
+        if (mode === commands.cmdClip) clipboardEngine.refresh()
+        else if (mode === commands.cmdGif) gifEngine.reset()
+    }
 
     function reset() {
         root.isSkinToneMode             = false
-        root.isWeatherMode              = false
-        root.isGifMode                  = false
-        root.isTimerMode                = false
-        root.isStopwatchMode            = false
-        root.isAlarmMode                = false
         root.transTargetManuallyChanged = false
         root.lastTransMode              = ""
     }
@@ -182,15 +182,12 @@ Item {
         root.activeEmojiAction = action
         resultsModel.clear()
         for (const tone of root.commands.skinTones) {
-            resultsModel.append({
-                "name":       name + " (" + tone.name + ")",
-                "iconSource": "",
-                "iconText":   action + tone.suffix,
-                "action":     action + tone.suffix,
-                "type":       "emoji_tone",
-                "desc":       "",
-                "workspace":  ""
-            })
+            resultsModel.append(root._row({
+                name:     name + " (" + tone.name + ")",
+                iconText: action + tone.suffix,
+                action:   action + tone.suffix,
+                type:     "emoji_tone"
+            }))
         }
         root.rendered(false)
     }
@@ -215,23 +212,11 @@ Item {
         root.currentTools     = []
         root.currentWeb       = []; root.currentCalc      = null; root.currentTranslate = null
 
-        if (mode === cmd.cmdWeather) { root.isWeatherMode = true; Svc.Weather.refresh(); return }
-        root.isWeatherMode = false
-
-        // The sticker grid replaces the list; stale rows would still take the selection
-        if (mode === cmd.cmdGif) {
-            if (!root.isGifMode) { gifEngine.reset(); resultsModel.clear() }
-            root.isGifMode = true
-            gifEngine.request(q)
-            return
-        }
-        root.isGifMode = false
-
-        // The timer, stopwatch and alarm views replace the list and read the query themselves
-        root.isTimerMode     = mode === cmd.cmdTimer
-        root.isStopwatchMode = mode === cmd.cmdSw
-        root.isAlarmMode     = mode === cmd.cmdAlarm
-        if (root.isTimerMode || root.isStopwatchMode || root.isAlarmMode) { resultsModel.clear(); return }
+        if (mode === cmd.cmdWeather) { Svc.Weather.refresh(); return }
+        // The views below replace the list; stale rows would still take the selection
+        if (mode === cmd.cmdGif) { resultsModel.clear(); gifEngine.request(q); return }
+        // These read the query themselves
+        if (mode === cmd.cmdTimer || mode === cmd.cmdSw || mode === cmd.cmdAlarm) { resultsModel.clear(); return }
 
         if (mode === "") {
             if (q.length > 0) {
@@ -298,43 +283,30 @@ Item {
     }
 
     // ── RENDER ────────────────────────────────────────────────────────────────
+    // Every row has every role: a ListModel takes its roles from the first row
+    function _row(item) {
+        return {
+            name:       item.name,
+            iconSource: item.iconSource ?? "",
+            iconText:   item.iconText   ?? "",
+            action:     item.action     ?? "",
+            type:       item.type ?? "help",
+            desc:       item.desc       ?? "",
+            workspace:  item.workspace  ?? ""
+        }
+    }
+
     // Rows are collected first and appended in one go, so the list updates once per key
     function renderList(keep) {
         const rows = []
-        let hasItems = false
-
-        function divider() {
-            if (hasItems) rows.push({ "name": "---", "iconSource": "", "iconText": "", "action": "", "type": "divider", "desc": "", "workspace": "" })
+        for (const section of [root.currentCalc ? [root.currentCalc] : [], root.currentTranslate ? [root.currentTranslate] : [],
+                               root.currentHelp, root.currentTools, root.currentPower, root.currentProcesses, root.currentSsh,
+                               root.currentClaude, root.currentWindows, root.currentClip, root.currentApps, root.currentEmojis,
+                               root.currentWeb]) {
+            if (section.length === 0) continue
+            if (rows.length > 0) rows.push(root._row({ name: "---", type: "divider" }))
+            for (const item of section) rows.push(root._row(item))
         }
-
-        function addSection(arr, mapper) {
-            if (!arr || arr.length === 0) return
-            divider()
-            for (const item of arr) rows.push(mapper(item))
-            hasItems = true
-        }
-
-        if (root.currentCalc) {
-            rows.push({ "name": root.currentCalc.name, "iconSource": "", "iconText": "", "action": root.currentCalc.action, "type": "calc", "desc": "", "workspace": "" })
-            hasItems = true
-        }
-        if (root.currentTranslate) {
-            divider()
-            rows.push({ "name": root.currentTranslate.name, "iconSource": "", "iconText": "", "action": root.currentTranslate.action, "type": root.currentTranslate.type, "desc": "", "workspace": "" })
-            hasItems = true
-        }
-
-        addSection(root.currentHelp,      h  => ({ "name": h.name,  "iconSource": "",           "iconText": h.iconText,  "action": h.action,  "type": "help",  "desc": h.desc,  "workspace": ""          }))
-        addSection(root.currentTools,     t  => ({ "name": t.name,  "iconSource": "",           "iconText": t.iconText,  "action": t.action,  "type": t.type,  "desc": "",      "workspace": ""          }))
-        addSection(root.currentPower,     p  => ({ "name": p.name,  "iconSource": "",           "iconText": p.iconText,  "action": p.action,  "type": p.type,  "desc": "",      "workspace": ""          }))
-        addSection(root.currentProcesses, pr => ({ "name": pr.name, "iconSource": "",           "iconText": pr.iconText, "action": pr.action, "type": pr.type, "desc": pr.desc, "workspace": ""          }))
-        addSection(root.currentSsh,       s  => ({ "name": s.name,  "iconSource": "",           "iconText": s.iconText,  "action": s.action,  "type": s.type,  "desc": s.desc,  "workspace": ""          }))
-        addSection(root.currentClaude,    c  => ({ "name": c.name,  "iconSource": "",           "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": c.desc,  "workspace": ""          }))
-        addSection(root.currentWindows,   w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": "",      "workspace": w.workspace }))
-        addSection(root.currentClip,      c  => ({ "name": c.name,  "iconSource": c.iconSource, "iconText": c.iconText,  "action": c.action,  "type": c.type,  "desc": "",      "workspace": ""          }))
-        addSection(root.currentApps,      a  => ({ "name": a.name,  "iconSource": a.icon,       "iconText": "",          "action": a.exec,    "type": "app",   "desc": "",      "workspace": ""          }))
-        addSection(root.currentEmojis,    e  => ({ "name": e.name,  "iconSource": "",           "iconText": e.iconText,  "action": e.action,  "type": e.type,  "desc": "",      "workspace": ""          }))
-        addSection(root.currentWeb,       w  => ({ "name": w.name,  "iconSource": "",           "iconText": w.iconText,  "action": w.action,  "type": w.type,  "desc": w.desc || "", "workspace": ""     }))
 
         resultsModel.clear()
         if (rows.length > 0) resultsModel.append(rows)

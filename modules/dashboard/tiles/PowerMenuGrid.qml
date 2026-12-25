@@ -3,17 +3,18 @@ import QtQuick.Layouts
 import Quickshell
 import "../../../components" as Lib
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 
 // Power menu grid — unfolds in the Dashboard's user tile from its power button
 // (the uptime is already on the tile, so the menu has only the actions).
 // Supports full keyboard navigation (arrows, Tab, Enter, Escape).
-// Emits actionRequested(cmd, label) — the parent is responsible for executing the action.
+// Emits actionRequested(cmd) — the parent is responsible for executing the action.
 
 FocusScope {
     id: root
 
     signal closeRequested()
-    signal actionRequested(string action, string label)
+    signal actionRequested(string action)
 
 
     // ── COLOURS ───────────────────────────────────────────────────────────────
@@ -24,15 +25,7 @@ FocusScope {
     readonly property color cDanger:    Theme.accentRed
 
     // ── ACTIONS ───────────────────────────────────────────────────────────────
-    // cmd values go to Svc.PowerActions through the Dashboard
-    readonly property var actions: [
-        { label: "Lock",      icon: "",  cmd: "lock"      },
-        { label: "Suspend",   icon: "",  cmd: "suspend"   },
-        { label: "Logout",    icon: "",  cmd: "logout"    },
-        { label: "Hibernate", icon: "󰤄", cmd: "hibernate" },
-        { label: "Reboot",    icon: "",  cmd: "reboot"    },
-        { label: "Shutdown",  icon: "",  cmd: "shutdown"  }
-    ]
+    readonly property var actions: Svc.PowerActions.menu
 
     // Danger actions get a red accent instead of the primary accent colour
     readonly property var dangerCmds: ["shutdown", "reboot"]
@@ -61,7 +54,7 @@ FocusScope {
     function triggerCurrent() {
         if (currentIndex < 0 || currentIndex >= root.actions.length) return
         const it = root.actions[currentIndex]
-        root.actionRequested(it.cmd, it.label)
+        root.actionRequested(it.cmd)
     }
 
     // ── KEYBOARD NAVIGATION ───────────────────────────────────────────────────
@@ -161,7 +154,7 @@ FocusScope {
                         id: tap
                         onTapped: {
                             root.currentIndex = index
-                            root.actionRequested(modelData.cmd, modelData.label)
+                            root.actionRequested(modelData.cmd)
                         }
                         onPressedChanged: {
                             if (pressed) {

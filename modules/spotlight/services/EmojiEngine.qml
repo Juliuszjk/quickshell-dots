@@ -4,84 +4,59 @@ import Quickshell
 
 // EmojiEngine — loads emoji + math symbol data from CSV files and provides search.
 // Results are sorted by usage frequency (most recently used first).
-// Data files: spotlight/emoji-data/emoji.csv and math.csv
+// Data files: assets/emoji-data/emoji.csv and math.csv ("symbol description" lines);
+// use counts live in ~/.cache/quickshell/spotlight_emoji_usage.json ({ symbol: count }).
 
 Item {
     id: root
 
     readonly property string usageFile: Quickshell.env("HOME") + "/.cache/quickshell/spotlight_emoji_usage.json"
 
-    readonly property var dataFiles: [
-        Quickshell.env("HOME") + "/.config/quickshell/assets/emoji-data/emoji.csv",
-        Quickshell.env("HOME") + "/.config/quickshell/assets/emoji-data/math.csv"
-    ]
+    readonly property string dataDir:   Quickshell.shellDir + "/assets/emoji-data/"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property var  emojiDb: []
-    property bool ready:   false
+    property var emojiDb: []   // [{ symbol, desc }], by description
+    property var usage:   ({})
 
     // ── LOADER ────────────────────────────────────────────────────────────────
-    Process {
-        id: loader
-        command: ["python3", "-c", `
-import os, json, re
-
-usage_file = os.path.expanduser('${root.usageFile}')
-usage = {}
-try:
-    if os.path.exists(usage_file):
-        with open(usage_file, 'r') as f: usage = json.load(f)
-except: pass
-
-DATA_FILES = [${root.dataFiles.map(f => `os.path.expanduser('${f}')`).join(", ")}]
-
-data = []
-for filepath in DATA_FILES:
-    if not os.path.exists(filepath): continue
-    with open(filepath, 'r', encoding='utf-8') as f:
-        for line in f:
-            line = line.strip()
-            if not line: continue
-            parts = line.split(maxsplit=1)
-            symbol = parts[0].strip()
-            desc   = parts[1] if len(parts) > 1 else symbol
-            desc   = re.sub(r'<[^>]+>', '', desc)
-            desc   = re.sub(r'[\\r\\n]+', ' ', desc).strip()
-            desc   = ' '.join(desc.split())
-            if symbol:
-                data.append({"symbol": symbol, "desc": desc, "usage": usage.get(symbol, 0)})
-
-data.sort(key=lambda x: x['desc'].lower())
-print(json.dumps(data))
-        `]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.emojiDb = JSON.parse(text)
-                    root.ready   = true
-                } catch (e) { console.warn("EmojiEngine: parse error:", e) }
-            }
+    FileView { id: emojiFile; path: root.dataDir + "emoji.csv"; onLoaded: root._parse() }
+    FileView { id: mathFile;  path: root.dataDir + "math.csv";  onLoaded: root._parse() }
+    FileView {
+        id: usageView
+        path:        root.usageFile
+        printErrors: false
+        onLoaded: {
+            try   { root.usage = JSON.parse(text()) || {} }
+            catch (e) { root.usage = {} }
         }
     }
 
-    Component.onCompleted: loader.running = true
+    function _parse() {
+        if (!emojiFile.loaded || !mathFile.loaded) return
+        const db = []
+        for (const line of (emojiFile.text() + "\n" + mathFile.text()).split("\n")) {
+            const m = line.trim().match(/^(\S+)\s*(.*)$/)
+            if (m) db.push({ symbol: m[1], desc: (m[2] || m[1]).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() })
+        }
+        // Lower-cased once per entry: the sort compares each many times
+        const keyed = db.map(e => [e.desc.toLowerCase(), e])
+        keyed.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+        root.emojiDb = keyed.map(k => k[1])
+    }
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
     // Matches each search term against word-start in the description OR the symbol itself.
     function search(query, limit) {
-        if (!ready) return []
         const terms = query.trim().toLowerCase().split(/\s+/).filter(t => t.length > 0)
         
         const matched = root.emojiDb.filter(item => {
-            if (!item.symbol) return false
             if (terms.length === 0) return true
             const words  = item.desc.toLowerCase().split(/\s+/)
             const symLow = item.symbol.toLowerCase()
             return terms.every(t => words.some(w => w.startsWith(t)) || symLow.includes(t))
         })
 
-        let used = matched.filter(e => e.usage > 0).sort((a, b) => b.usage - a.usage)
+        let used = matched.filter(e => root.usage[e.symbol] > 0).sort((a, b) => root.usage[b.symbol] - root.usage[a.symbol])
         used = used.slice(0, 10)
 
         const rest = matched.filter(e => !used.includes(e))
@@ -105,21 +80,9 @@ print(json.dumps(data))
 
     // ── USAGE TRACKING ────────────────────────────────────────────────────────
     function trackUsage(symbol) {
-        Quickshell.execDetached([
-            "python3", "-c",
-            "import sys,os,json; f=os.path.expanduser('~/.cache/quickshell/spotlight_emoji_usage.json'); " +
-            "os.makedirs(os.path.dirname(f),exist_ok=True); " +
-            "d=json.load(open(f)) if os.path.exists(f) else {}; " +
-            "d[sys.argv[1]]=d.get(sys.argv[1],0)+1; json.dump(d,open(f,'w'))",
-            symbol
-        ])
-
-        // Update the counter
-        for (let i = 0; i < root.emojiDb.length; i++) {
-            if (root.emojiDb[i].symbol === symbol) {
-                root.emojiDb[i].usage = (root.emojiDb[i].usage || 0) + 1
-                break
-            }
-        }
+        const u = Object.assign({}, root.usage)
+        u[symbol] = (u[symbol] || 0) + 1
+        root.usage = u
+        usageView.setText(JSON.stringify(u))
     }
 }

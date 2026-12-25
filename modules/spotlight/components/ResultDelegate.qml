@@ -28,7 +28,8 @@ Rectangle {
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     // Types that use Nerd Font for their icon
-    readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help", "claude"]
+    readonly property var nerdFontTypes: ["clip_text", "window", "power", "tool", "web", "process", "ssh", "cmd", "help", "claude",
+                                          "calc", "translate", "translate_dict"]
 
     // Window glyphs may come from the own app-icon font (Svc.Hypr.getIcon)
     function getIconFont(type, glyph) {
@@ -37,7 +38,7 @@ Rectangle {
     }
 
     function getIconSize(type) {
-        if (type === "clip_text") return 20
+        if (["clip_text", "calc", "translate", "translate_dict"].includes(type)) return 20
         return nerdFontTypes.includes(type) ? 22 : 26
     }
 
@@ -113,28 +114,7 @@ Rectangle {
                 font.pixelSize: getIconSize(model.type)
                 font.family:    getIconFont(model.type, model.iconText)
                 color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        ["emoji", "emoji_tone", "clip_text", "window", "power", "tool",
-                                 "web", "process", "ssh", "cmd", "help", "claude"].includes(model.type)
-            }
-
-            // Calc icon
-            Label {
-                anchors.centerIn: parent
-                text:           "󰪚"
-                font.family:    Theme.iconFont
-                font.pixelSize: 20
-                color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        model.type === "calc"
-            }
-
-            // Translate icon
-            Label {
-                anchors.centerIn: parent
-                text:           "󰊿"
-                font.family:    Theme.iconFont
-                font.pixelSize: 20
-                color:          isSelected ? Theme.accent : Theme.fgMuted
-                visible:        model.type === "translate" || model.type === "translate_dict"
+                visible:        ["emoji", "emoji_tone"].includes(model.type) || nerdFontTypes.includes(model.type)
             }
         }
 

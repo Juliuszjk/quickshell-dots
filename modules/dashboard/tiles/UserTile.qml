@@ -154,7 +154,7 @@ Shared.Tile {
             sourceComponent: Component {
                 PowerMenuGrid {
                     onCloseRequested:  root.expanded = false
-                    onActionRequested: (act, lbl) => {
+                    onActionRequested: act => {
                         root.expanded = false
                         root.powerAction(act)
                     }

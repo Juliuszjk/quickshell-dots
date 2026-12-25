@@ -45,6 +45,14 @@ Singleton {
         return t.includes("bluez") || t.includes("headphone") || t.includes("headset")
     }
 
+    // Profile of the connected Bluetooth headset, "" without one: "a2dp-sink" for
+    // music, "headset-head-unit…" for calls with its mic
+    readonly property string headsetProfile:
+        sinks.find(n => String(n.name).startsWith("bluez_"))?.properties["api.bluez5.profile"] ?? ""
+
+    // Switches the headset between music and calls
+    function toggleHeadsetProfile() { Quickshell.execDetached([Quickshell.shellDir + "/scripts/bt-toggle"]) }
+
     // ── ACTIONS ───────────────────────────────────────────────────────────────
     function volumeOf(node) {
         return node?.audio ? Math.round(node.audio.volume * 100) : 0

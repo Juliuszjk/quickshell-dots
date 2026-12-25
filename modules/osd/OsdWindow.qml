@@ -2,14 +2,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../services" as Svc
-import "../../theme.js" as Theme
 import "."
 import "./components"
 
 // OsdWindow — shell entry point for the volume / brightness OSD pill and for the
 // toasts (Svc.Toasts), which sit where the pill would be, or above it while the
-// OSD is up. Backend logic lives here; UI is delegated to Content.qml. The pill
-// and a shown toast take the pointer (mask), so nothing underneath reacts to it.
+// OSD is up. When to show it is decided here; the pill (OsdPill) reads the shared
+// services itself. The pill and a shown toast take the pointer (mask), so nothing
+// underneath reacts to it.
 
 PanelWindow {
     id: root
@@ -28,29 +28,13 @@ PanelWindow {
     visible:        false
 
     mask: Region {
-        Region { item: root.osdVisible ? content.cards : null }
+        Region { item: root.osdVisible ? pill : null }
         Region { item: toast.shownNow ? toast : null }
     }
 
     property string activeType: "none"
     property bool   osdVisible: false
     property bool   isDragging: false
-
-    // Values live in the shared services, so every view shows the same level
-    readonly property int  briPercent: Svc.Brightness.percent
-    readonly property int  volume:     Svc.Audio.volume
-    readonly property bool muted:      Svc.Audio.muted
-    readonly property bool micMuted:   Svc.Audio.micMuted
-
-    readonly property int  nightMode:    Svc.NightLight.mode
-    readonly property bool isHeadphones: Svc.Audio.headphones
-
-    readonly property color volSliderColor: {
-        const t  = Math.max(0, Math.min(1, (root.volume - 75) / 75.0))
-        const c1 = Qt.color(Theme.accentSlider)
-        const c2 = Qt.color(Theme.accentSlider2)
-        return Qt.rgba(c1.r + (c2.r - c1.r) * t, c1.g + (c2.g - c1.g) * t, c1.b + (c2.b - c1.b) * t, 1.0)
-    }
 
     function _keepVisible() {
         root.osdVisible = true
@@ -63,33 +47,11 @@ PanelWindow {
         hideTimer.restart()
     }
 
-    // ── MIC ───────────────────────────────────────────────────────────────────
-    function _toggleMic() {
-        Svc.Audio.toggleMute(Svc.Audio.source)
-        root._showOsd("volume")
-    }
-
-    // ── NIGHT LIGHT ───────────────────────────────────────────────────────────
-    function _toggleNight() {
-        Svc.NightLight.cycle()
-        root._showOsd("brightness")
-    }
-
     // ── VOLUME ────────────────────────────────────────────────────────────────
     // Keybind script changed volume or mic mute → pop up
     Connections {
         target: Svc.Audio
         function onStepped() { root._showOsd("volume") }
-    }
-
-    function _setVolume(v) {
-        Svc.Audio.setVolume(Svc.Audio.sink, v)
-    }
-
-    function _toggleMute() {
-        Svc.Audio.toggleMute(Svc.Audio.sink)
-        root.osdVisible = true
-        hideTimer.restart()
     }
 
     // ── BRIGHTNESS ────────────────────────────────────────────────────────────
@@ -98,21 +60,17 @@ PanelWindow {
         function onStepped() { root._showOsd("brightness") }
     }
 
-    function _setBrightness(p) {
-        Svc.Brightness.set(p)
-    }
-
     // ── VISIBILITY ────────────────────────────────────────────────────────────
     Timer {
         id: hideTimer
         interval: cfg.timing.osdHide
-        onTriggered: { if (!root.isDragging && !content.cards.hovered) root.osdVisible = false }
+        onTriggered: { if (!root.isDragging && !pill.hovered) root.osdVisible = false }
     }
 
     // The pointer over the pill keeps it up; it goes the usual time after the pointer leaves
     Connections {
-        target: content.cards
-        function onHoveredChanged() { if (!content.cards.hovered && root.osdVisible) hideTimer.restart() }
+        target: pill
+        function onHoveredChanged() { if (!pill.hovered && root.osdVisible) hideTimer.restart() }
     }
 
     Timer {
@@ -145,38 +103,30 @@ PanelWindow {
         Behavior on toastLift { SpringAnimation { spring: 4.5; damping: 0.45; epsilon: 0.1 } }
     }
 
-    OsdContent {
-        id: content
-        anchors.fill: parent
+    // 0 → 1 with osdVisible, the same way the toasts do; overshoots a little on the way in
+    property real appear: osdVisible ? 1 : 0
+    Behavior on appear { SpringAnimation { spring: 4.8; damping: root.osdVisible ? 0.32 : 0.6; epsilon: 0.002 } }
 
-        osdVisible:       root.osdVisible
-        activeType:       root.activeType
-        volume:           root.volume
-        muted:            root.muted
-        isHeadphones:     root.isHeadphones
-        briPercent:       root.briPercent
-        micMuted:         root.micMuted
-        nightMode:        root.nightMode
-        sizing:           cfg.sizing
-        limits:           cfg.limits
-        icons:            cfg.icons
-        volSliderColor:   root.volSliderColor
-        volumeIconFn:     cfg.volumeIcon
-        brightnessIconFn: cfg.brightnessIcon
+    OsdPill {
+        id: pill
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom:           parent.bottom
+        anchors.bottomMargin:     cfg.sizing.bottomMargin
 
-        onToggleMute:   root._toggleMute()
+        opacity:   Math.max(0, Math.min(1, root.appear * 1.6))
+        scale:     0.9 + 0.1 * root.appear
+        transform: Translate { y: (1 - root.appear) * 22 }
+
+        activeType: root.activeType
+        cfg:        cfg
+
         // Any user change keeps the OSD on screen (the hide timer waits for the drag to end)
-        onSetVolume:     v => { root._setVolume(v);     root._keepVisible() }
-        onSetBrightness: v => { root._setBrightness(v); root._keepVisible() }
-        onToggleMic:    root._toggleMic()
-        onToggleNight:  root._toggleNight()
-
+        onUsed: root._keepVisible()
         onDragStarted: {
             root.isDragging = true
             root.osdVisible = true
             hideTimer.stop()
         }
-
         onDragEnded: {
             root.isDragging = false
             hideTimer.restart()

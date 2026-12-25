@@ -8,48 +8,32 @@ import Quickshell
 Item {
     id: root
 
-    readonly property string sshConfig: Quickshell.env("HOME") + "/.ssh/config"
-
     // ── STATE ─────────────────────────────────────────────────────────────────
     property var sshDb: []
 
     // ── LOADER ────────────────────────────────────────────────────────────────
-    Process {
-        id: loader
-        command: ["python3", "-c", `
-import os, json
-
-hosts = []
-git_hosts = set()
-current = []
-try:
-    with open(os.path.expanduser('${root.sshConfig}'), 'r') as f:
-        for line in f:
-            line = line.strip()
-            # Host entries only — skip wildcards
-            if line.lower().startswith('host '):
-                current = [] if '*' in line else line.split()[1:]
-                hosts.extend(current)
-            # Git-only hosts (e.g. GitHub) can't be opened as a shell
-            elif line.lower().split()[:2] == ['user', 'git']:
-                git_hosts.update(current)
-except: pass
-hosts = [h for h in hosts if h not in git_hosts]
-
-res = [{"name": h, "iconText": "󰣀", "desc": "Connect via SSH", "action": h, "type": "ssh"}
-       for h in sorted(set(hosts), key=str.lower)]
-print(json.dumps(res))
-        `]
-
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try   { root.sshDb = JSON.parse(text) }
-                catch (e) { console.warn("SshEngine: parse error:", e) }
-            }
-        }
+    FileView {
+        path:        Quickshell.env("HOME") + "/.ssh/config"
+        printErrors: false
+        onLoaded:    root.sshDb = root._parse(text())
     }
 
-    Component.onCompleted: loader.running = true
+    function _parse(config) {
+        const hosts = new Set(), gitHosts = new Set()
+        let current = []
+        for (const line of config.split("\n")) {
+            const w = line.trim().split(/\s+/), key = w[0].toLowerCase()
+            if (key === "host") {
+                current = line.includes("*") ? [] : w.slice(1)
+                current.forEach(h => hosts.add(h))
+            } else if (key === "user" && w[1]?.toLowerCase() === "git") {
+                current.forEach(h => gitHosts.add(h))
+            }
+        }
+        return [...hosts].filter(h => !gitHosts.has(h))
+            .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+            .map(h => ({ name: h, iconText: "󰣀", desc: "Connect via SSH", action: h, type: "ssh" }))
+    }
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
     function search(query, limit) {

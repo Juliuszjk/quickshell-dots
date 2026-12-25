@@ -48,7 +48,7 @@ Item {
                 return terms.every(t => searchable.includes(t))
             })
             .slice(0, limit)
-            .map(e => ({ name: e.name, icon: e.icon || "", exec: e.id, type: "app" }))
+            .map(e => ({ name: e.name, iconSource: e.icon || "", action: e.id, type: "app" }))
     }
 
     // ── LAUNCH ────────────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import Quickshell
 import ".."
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
@@ -12,6 +13,8 @@ import "../../../components/effects"
 // once the pointer has left both the clock and its menu.
 Item {
     id: clockContainer
+    // Seconds, not minutes: after a suspend a minute timer would show the old time for a while
+    SystemClock { id: sysClock; precision: SystemClock.Seconds }
     readonly property string dateFmt: "ddd, MMM d"
     readonly property string timeFmt: "hh:mm"
     property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
@@ -109,6 +112,7 @@ Item {
 
                 Text {
                     id: dateText
+                    text: Qt.formatDateTime(sysClock.date, clockContainer.dateFmt)
                     height: 18
                     verticalAlignment: Text.AlignVCenter
                     font.family: Theme.textFont; font.pixelSize: 14; font.weight: 600; color: Theme.accent
@@ -125,21 +129,7 @@ Item {
             }
         }
         Text { text: "•"; font.pixelSize: 12; color: Theme.fgMuted }
-        Text { id: timeText; font.family: Theme.textFont; font.pixelSize: 15; font.weight: 800; color: Theme.fgMain }
-
-        Timer {
-            interval: 1000; running: true; repeat: true
-            onTriggered: {
-                const n = new Date()
-                dateText.text = Qt.formatDateTime(n, clockContainer.dateFmt)
-                timeText.text = Qt.formatDateTime(n, clockContainer.timeFmt)
-            }
-        }
-        Component.onCompleted: {
-            const n = new Date()
-            dateText.text = Qt.formatDateTime(n, clockContainer.dateFmt)
-            timeText.text = Qt.formatDateTime(n, clockContainer.timeFmt)
-        }
+        Text { text: Qt.formatDateTime(sysClock.date, clockContainer.timeFmt); font.family: Theme.textFont; font.pixelSize: 15; font.weight: 800; color: Theme.fgMain }
     }
 
     MouseArea {

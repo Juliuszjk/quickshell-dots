@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 import "../shared"
 
 // SoundTile — the default output and input device, one chip each, switched
-// with a click (Svc.Audio.setDefault). With a Bluetooth headset as the output,
+// with a click (Svc.Audio.setDefault). With a Bluetooth headset connected,
 // a Music / Call row switches its profile (A2DP or HFP with the headset's mic)
 // through scripts/bt-toggle, as Settings → Audio does.
 
@@ -15,11 +14,7 @@ Tile {
 
     implicitHeight: col.implicitHeight + 24
 
-    // The BT sink's profile: "a2dp-sink" for music, "headset-head-unit…" for calls
-    readonly property string btProfile: {
-        const n = Svc.Audio.sink
-        return n && String(n.name).startsWith("bluez_") ? (n.properties["api.bluez5.profile"] ?? "") : ""
-    }
+    readonly property string btProfile: Svc.Audio.headsetProfile
     property bool switching: false
 
     // Switching drops the headset's sink for a moment; the row stays (no jump)
@@ -61,7 +56,7 @@ Tile {
                     opacity: root.switching ? 0.5 : 1
                     onClicked: if (!on && !root.switching) {
                         root.switching = true
-                        Quickshell.execDetached([Quickshell.shellDir + "/scripts/bt-toggle"])
+                        Svc.Audio.toggleHeadsetProfile()
                     }
                 }
             }

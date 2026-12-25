@@ -11,6 +11,16 @@ import Quickshell
 Singleton {
     id: root
 
+    // The menu entries, in order; `cmd` goes to run()
+    readonly property var menu: [
+        { label: "Lock",      icon: "", cmd: "lock"      },
+        { label: "Suspend",   icon: "", cmd: "suspend"   },
+        { label: "Logout",    icon: "", cmd: "logout"    },
+        { label: "Hibernate", icon: "󰤄", cmd: "hibernate" },
+        { label: "Reboot",    icon: "", cmd: "reboot"    },
+        { label: "Shutdown",  icon: "", cmd: "shutdown"  }
+    ]
+
     readonly property var commands: ({
         "lock":      ["loginctl", "lock-session"],
         "suspend":   ["systemctl", "suspend"],

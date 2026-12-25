@@ -46,7 +46,7 @@ Item {
 
                 // Current condition icon
                 Text {
-                    text:           root.hasData ? currentW.icon : "󰖐"
+                    text:           Svc.Weather.icon
                     font.family:    Theme.iconFont
                     font.pixelSize: 52
                     color:          Theme.accent

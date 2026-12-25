@@ -21,7 +21,7 @@ Shared.Tile {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text:           root.current?.icon ?? "󰖐"
+            text:           Svc.Weather.icon
             font.family:    Theme.iconFont
             font.pixelSize: 52
             color:          Theme.accentBlue

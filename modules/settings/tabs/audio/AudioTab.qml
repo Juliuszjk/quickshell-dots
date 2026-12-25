@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
+import "../../../../services" as Svc
 import "../../../../components/widgets"
 
 // AudioTab — Settings → Audio: playback streams, output and input devices, and a
@@ -82,7 +83,7 @@ Item {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                visible: audioCtx.btProfile !== ""
+                visible: Svc.Audio.headsetProfile !== ""
                 height: 36
                 width: btRow.implicitWidth + 24
                 radius: Theme.radiusInner
@@ -101,13 +102,13 @@ Item {
                     spacing: 6
 
                     Text {
-                        text: audioCtx.btProfile === "a2dp" ? "󰋋" : "󰍬"
+                        text: Svc.Audio.headsetProfile.startsWith("a2dp") ? "󰋋" : "󰍬"
                         font.family: Theme.iconFont
                         font.pixelSize: 16
-                        color: audioCtx.btProfile === "a2dp" ? Theme.accent : Theme.accentRed
+                        color: Svc.Audio.headsetProfile.startsWith("a2dp") ? Theme.accent : Theme.accentRed
                     }
                     Text {
-                        text: audioCtx.btProfile === "a2dp" ? "Switch to Call" : "Switch to Music"
+                        text: Svc.Audio.headsetProfile.startsWith("a2dp") ? "Switch to Call" : "Switch to Music"
                         font.family: Theme.textFont
                         font.pixelSize: 13
                         font.bold: true
@@ -120,7 +121,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: audioCtx.toggleBtProfile()
+                    onClicked: Svc.Audio.toggleHeadsetProfile()
                 }
             }
         }

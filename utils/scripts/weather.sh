@@ -62,25 +62,6 @@ get_location() {
     echo "$output"
 }
 
-# ── ICON MAPPING ───────────────────────────────────────────────────────────────
-
-get_icon() {
-    local id="$1" h="$(date +%H)"
-    local night=0; [ "$h" -lt 6 ] || [ "$h" -ge 18 ] && night=1
-    
-    if [ "$id" -eq 800 ]; then [ $night -eq 1 ] && echo "󰖔" || echo "󰖙"; return; fi
-    if [ "$id" -eq 801 ]; then [ $night -eq 1 ] && echo "󰼱" || echo "󰖕"; return; fi
-    if [ "$id" -ge 802 ] && [ "$id" -le 804 ]; then echo "󰖐"; return; fi
-    if [ "$id" -ge 300 ] && [ "$id" -le 321 ]; then echo "󰖗"; return; fi
-    if [ "$id" -ge 500 ] && [ "$id" -le 504 ]; then echo "󰖖"; return; fi
-    if [ "$id" -eq 511 ]; then echo "󰖒"; return; fi
-    if [ "$id" -ge 520 ] && [ "$id" -le 531 ]; then echo "󰖖"; return; fi
-    if [ "$id" -ge 200 ] && [ "$id" -le 232 ]; then echo "󰖓"; return; fi
-    if [ "$id" -ge 600 ] && [ "$id" -le 622 ]; then echo "󰖘"; return; fi
-    if [ "$id" -ge 701 ] && [ "$id" -le 781 ]; then echo "󰖑"; return; fi
-    echo "󰖐"
-}
-
 # ── FETCH CURRENT ──────────────────────────────────────────────────────────────
 
 fetch_current() {
@@ -100,7 +81,7 @@ fetch_current() {
 
     if [ "$ok" -eq 0 ]; then
         [ -f "$CACHE_CURRENT" ] && jq 'del(.fetched_at)' "$CACHE_CURRENT" \
-            || echo "{\"temp\":\"--\",\"feels\":\"--\",\"desc\":\"Offline\",\"icon\":\"󰖐\",\"id\":800,\"humid\":\"--\",\"wind\":\"--\",\"city\":\"$city\"}"
+            || echo "{\"temp\":\"--\",\"feels\":\"--\",\"desc\":\"Offline\",\"id\":0,\"humid\":\"--\",\"wind\":\"--\",\"city\":\"$city\"}"
         return
     fi
 
@@ -110,7 +91,6 @@ fetch_current() {
     local wind;  wind=$(echo  "$response" | jq -r '.wind.speed      // 0' | awk '{printf "%.0f", $1 * 3.6}')
     local desc;  desc=$(echo  "$response" | jq -r '.weather[0].description // "Unknown"')
     local id;    id=$(echo    "$response" | jq -r '.weather[0].id   // 800')
-    local icon;  icon=$(get_icon "$id")
     local sunrise; sunrise=$(echo "$response" | jq -r '.sys.sunrise // 0')
     local sunset;  sunset=$(echo  "$response" | jq -r '.sys.sunset  // 0')
     desc=$(echo "$desc" | sed 's/^\(.\)/\U\1/')
@@ -120,7 +100,6 @@ fetch_current() {
         --arg temp   "$temp" \
         --arg feels  "$feels" \
         --arg desc   "$desc" \
-        --arg icon   "$icon" \
         --argjson id "$id" \
         --arg humid  "${humid}%" \
         --arg wind   "${wind} km/h" \
@@ -128,7 +107,7 @@ fetch_current() {
         --argjson sunrise "$sunrise" \
         --argjson sunset  "$sunset" \
         --argjson fetched_at "$now" \
-        '{temp:$temp,feels:$feels,desc:$desc,icon:$icon,id:$id,humid:$humid,wind:$wind,city:$city,sunrise:$sunrise,sunset:$sunset,fetched_at:$fetched_at}' \
+        '{temp:$temp,feels:$feels,desc:$desc,id:$id,humid:$humid,wind:$wind,city:$city,sunrise:$sunrise,sunset:$sunset,fetched_at:$fetched_at}' \
         | tee "$CACHE_CURRENT" | jq 'del(.fetched_at)'
 }
 
@@ -190,20 +169,7 @@ case "${1:-current}" in
         is_cache_valid "$CACHE_FORECAST" "$CACHE_WEATHER" \
             && jq 'del(.fetched_at)' "$CACHE_FORECAST" \
             || fetch_forecast ;;
-    location)
-        get_location | jq '{city,lat,lon}' ;;
-    debug)
-        loc=$(get_location)
-        lat=$(echo "$loc" | jq -r '.lat')
-        lon=$(echo "$loc" | jq -r '.lon')
-        echo "Location: $(echo "$loc" | jq -c '{city,lat,lon}')" >&2
-        echo "--- Raw OWM response ---" >&2
-        curl -sf --max-time 5 \
-            "https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${API_KEY}" | jq . ;;
-    purge)
-        rm -f "$CACHE_CURRENT" "$CACHE_FORECAST" "$CACHE_LOCATION"
-        echo "Cache cleared." ;;
     *)
-        echo "Usage: $0 [current|forecast|location|debug|purge]" >&2
+        echo "Usage: $0 [current|forecast]" >&2
         exit 1 ;;
 esac

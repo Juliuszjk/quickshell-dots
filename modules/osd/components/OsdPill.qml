@@ -1,4 +1,5 @@
 import QtQuick
+import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../../../utils"
 import "../../../components/controls"
@@ -11,35 +12,34 @@ Rectangle {
     id: root
 
     required property string activeType
-    required property int    volume
-    required property bool   muted
-    required property bool   isHeadphones
-    required property int    briPercent
-    required property bool   micMuted
-    required property int    nightMode
-    required property color  sliderColor
-    required property var    sizing
-    required property var    limits
-    required property var    icons
-    required property var    volumeIconFn
-    required property var    brightnessIconFn
+    required property var    cfg   // OsdConfig
 
-    signal toggleMute()
-    signal setVolume(int value)
-    signal setBrightness(int value)
-    signal toggleMic()
-    signal toggleNight()
+    signal used()   // the user changed something
     signal dragStarted()
     signal dragEnded()
 
     readonly property bool hovered:  pillHover.hovered
     HoverHandler { id: pillHover }
 
+    readonly property int  volume:     Svc.Audio.volume
+    readonly property bool muted:      Svc.Audio.muted
+    readonly property bool micMuted:   Svc.Audio.micMuted
+    readonly property int  briPercent: Svc.Brightness.percent
+    readonly property int  nightMode:  Svc.NightLight.mode
+
     readonly property bool isVolume: activeType === "volume"
     readonly property bool off:      isVolume && muted
 
-    implicitWidth:  row.implicitWidth + 2 * sizing.padH
-    implicitHeight: sizing.pillH
+    // Shifts to the second accent as the volume goes past 75 %
+    readonly property color sliderColor: {
+        const t  = Math.max(0, Math.min(1, (root.volume - 75) / 75.0))
+        const c1 = Qt.color(Theme.accentSlider)
+        const c2 = Qt.color(Theme.accentSlider2)
+        return Qt.rgba(c1.r + (c2.r - c1.r) * t, c1.g + (c2.g - c1.g) * t, c1.b + (c2.b - c1.b) * t, 1.0)
+    }
+
+    implicitWidth:  row.implicitWidth + 2 * cfg.sizing.padH
+    implicitHeight: cfg.sizing.pillH
     radius:         height / 2
     color:          Colors.bg
     border.width:   1
@@ -59,13 +59,13 @@ Rectangle {
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter
-        x:       root.sizing.padH
-        spacing: root.sizing.gap
+        x:       root.cfg.sizing.padH
+        spacing: root.cfg.sizing.gap
 
         // ── ICON BADGE ────────────────────────────────────────────────────────
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            width:  root.sizing.badge
+            width:  root.cfg.sizing.badge
             height: width
             radius: width / 2
             color:  root.off ? Theme.subtleFillHover : Qt.alpha(Theme.accent, 0.18)
@@ -74,43 +74,46 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 scale:          root.iconScale
-                text:           !root.isVolume ? root.brightnessIconFn(root.briPercent)
-                              : root.isHeadphones && !root.muted ? root.icons.hp
-                              : root.volumeIconFn(root.volume, root.muted)
+                text:           !root.isVolume ? root.cfg.brightnessIcon(root.briPercent)
+                              : Svc.Audio.headphones && !root.muted ? root.cfg.icons.hp
+                              : root.cfg.volumeIcon(root.volume, root.muted)
                 font.family:    Theme.iconFont
-                font.pixelSize: root.sizing.iconSize
+                font.pixelSize: root.cfg.sizing.iconSize
                 color:          root.off ? Theme.fgMuted : root.sliderColor
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
 
             HoverHandler { enabled: root.isVolume; cursorShape: Qt.PointingHandCursor }
-            TapHandler   { enabled: root.isVolume; onTapped: root.toggleMute() }
+            TapHandler   { enabled: root.isVolume; onTapped: { Svc.Audio.toggleMute(Svc.Audio.sink); root.used() } }
         }
 
         // ── SLIDER ────────────────────────────────────────────────────────────
         Item {
             anchors.verticalCenter: parent.verticalCenter
-            width:  root.sizing.trackW
+            width:  root.cfg.sizing.trackW
             height: slider.implicitHeight
 
             TrackSlider {
                 id: slider
                 anchors.fill: parent
                 value:      root.isVolume ? root.volume : root.briPercent
-                from:       root.isVolume ? 0 : root.limits.briMin
-                to:         root.isVolume ? root.limits.volMax : root.limits.briMax
+                from:       root.isVolume ? 0 : root.cfg.limits.briMin
+                to:         root.isVolume ? root.cfg.limits.volMax : root.cfg.limits.briMax
                 wheelStep:  5
                 fillColor:  root.sliderColor
                 trackColor: Theme.subtleFillHover
                 opacity:    root.off ? 0.35 : 1.0
-                trackHeight:       root.sizing.trackH
-                trackHeightActive: root.sizing.trackHActive
-                thumbSize:         root.sizing.thumb
-                thumbSizeActive:   root.sizing.thumbActive
-                dotSize:           root.sizing.thumbDot
+                trackHeight:       root.cfg.sizing.trackH
+                trackHeightActive: root.cfg.sizing.trackHActive
+                thumbSize:         root.cfg.sizing.thumb
+                thumbSizeActive:   root.cfg.sizing.thumbActive
+                dotSize:           root.cfg.sizing.thumbDot
                 Behavior on opacity { NumberAnimation { duration: 200 } }
 
-                onMoved: v => root.isVolume ? root.setVolume(v) : root.setBrightness(v)
+                onMoved: v => {
+                    root.isVolume ? Svc.Audio.setVolume(Svc.Audio.sink, v) : Svc.Brightness.set(v)
+                    root.used()
+                }
                 onDragStarted: root.dragStarted()
                 onDragEnded:   root.dragEnded()
             }
@@ -118,7 +121,7 @@ Rectangle {
             // 100 % tick: everything right of it is amplified
             Rectangle {
                 visible: root.isVolume
-                x:       parent.width * 100 / root.limits.volMax - width / 2
+                x:       parent.width * 100 / root.cfg.limits.volMax - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width:   2
                 height:  12
@@ -130,7 +133,7 @@ Rectangle {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            width:               root.sizing.valueW
+            width:               root.cfg.sizing.valueW
             horizontalAlignment: Text.AlignRight
             text:                (root.isVolume ? root.volume : root.briPercent) + "%"
             font.family:         Theme.textFont
@@ -152,7 +155,7 @@ Rectangle {
         Rectangle {
             id: side
             anchors.verticalCenter: parent.verticalCenter
-            width:  root.sizing.badge
+            width:  root.cfg.sizing.badge
             height: width
             radius: width / 2
 
@@ -168,10 +171,10 @@ Rectangle {
 
             Text {
                 anchors.centerIn: parent
-                text:           root.isVolume ? (root.micMuted ? root.icons.mic.muted : root.icons.mic.on)
-                                              : (root.icons.night[root.nightMode] ?? root.icons.night[0])
+                text:           root.isVolume ? (root.micMuted ? root.cfg.icons.mic.muted : root.cfg.icons.mic.on)
+                                              : (Svc.Toasts.nightIcons[root.nightMode] ?? Svc.Toasts.nightIcons[0])
                 font.family:    Theme.iconFont
-                font.pixelSize: root.sizing.iconSize
+                font.pixelSize: root.cfg.sizing.iconSize
                 color:          side.alert ? Theme.accentRed : side.on ? Theme.accent : Theme.fgMuted
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
@@ -179,10 +182,16 @@ Rectangle {
             // Hit area past the circle, out to the pill's edge and the divider
             Item {
                 anchors.fill:    parent
-                anchors.margins: -(root.sizing.pillH - root.sizing.badge) / 2
+                anchors.margins: -(root.cfg.sizing.pillH - root.cfg.sizing.badge) / 2
 
                 HoverHandler { id: sideHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler   { id: sideTap;   onTapped: root.isVolume ? root.toggleMic() : root.toggleNight() }
+                TapHandler {
+                    id: sideTap
+                    onTapped: {
+                        root.isVolume ? Svc.Audio.toggleMute(Svc.Audio.source) : Svc.NightLight.cycle()
+                        root.used()
+                    }
+                }
             }
         }
     }

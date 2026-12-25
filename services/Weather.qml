@@ -22,6 +22,7 @@ Singleton {
     property var  current:  null
     property var  forecast: []
     property bool loading:  false
+    readonly property string icon: iconForId(current?.id ?? 0)   // of `current`
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     // dayOnly: always the day variant (forecast days are shown at noon)

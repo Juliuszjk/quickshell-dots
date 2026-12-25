@@ -1,6 +1,4 @@
 module OsdModule
 
 OsdWindow 1.0 OsdWindow.qml
-OsdContent 1.0 Content.qml
-
 OsdConfig 1.0 config/OsdConfig.qml

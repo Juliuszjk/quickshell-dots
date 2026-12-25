@@ -52,7 +52,7 @@ Item {
                 if (res === "" || res.includes("Did you mean") || res.includes("Connection timed out")) {
                     root.resultReady(null); return
                 }
-                root.resultReady({ name: res, action: res, type: debounce.isDict ? "translate_dict" : "translate" })
+                root.resultReady({ name: res, action: res, iconText: "󰊿", type: debounce.isDict ? "translate_dict" : "translate" })
             }
         }
     }

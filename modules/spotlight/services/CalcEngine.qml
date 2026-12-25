@@ -57,7 +57,7 @@ Item {
                 const rawAnswer   = parts.length > 1 ? parts[parts.length - 1] : res
                 const cleanAction = rawAnswer.replace("approx.", "").trim()
 
-                root.resultReady({ name: res, action: cleanAction, type: "calc" })
+                root.resultReady({ name: res, action: cleanAction, type: "calc", iconText: "󰪚" })
             }
         }
     }
