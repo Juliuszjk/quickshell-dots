@@ -149,7 +149,7 @@ Singleton {
         if (p === "") return
         _lastProfile = p
         if (!armed || was === "" || p.startsWith("a2dp") === was.startsWith("a2dp")) return
-        const codec = String(Audio.sink?.properties["api.bluez5.codec"] ?? "").toUpperCase()
+        const codec = String(Audio.headset?.properties["api.bluez5.codec"] ?? "").toUpperCase()
         if (p.startsWith("a2dp")) show("󰋋", "Music mode", codec ? "High fidelity · " + codec : "High fidelity", true, durationBt)
         else                      show("󰋋", "Call mode", "Headset microphone on", true, durationBt)
     }

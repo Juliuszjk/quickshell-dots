@@ -27,7 +27,7 @@ Item {
                 sharedTrayMenu.cancelClose()
                 if (modelData.hasMenu) {
                     sharedTrayMenu.menuHandle = modelData.menu
-                    sharedTrayMenu.targetItem = root
+                    sharedTrayMenu.targetItem = modelData
                 } else {
                     sharedTrayMenu.targetItem = null
                 }

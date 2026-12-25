@@ -45,13 +45,16 @@ Singleton {
         return t.includes("bluez") || t.includes("headphone") || t.includes("headset")
     }
 
-    // Profile of the connected Bluetooth headset, "" without one: "a2dp-sink" for
-    // music, "headset-head-unit…" for calls with its mic
-    readonly property string headsetProfile:
-        sinks.find(n => String(n.name).startsWith("bluez_"))?.properties["api.bluez5.profile"] ?? ""
+    // The connected Bluetooth headset's sink (not always the default one)
+    readonly property var headset: sinks.find(n => String(n.name).startsWith("bluez_")) ?? null
+    // Its profile, "" without a headset: "a2dp-sink" for music,
+    // "headset-head-unit…" for calls with its mic
+    readonly property string headsetProfile: headset?.properties["api.bluez5.profile"] ?? ""
 
-    // Switches the headset between music and calls
-    function toggleHeadsetProfile() { Quickshell.execDetached([Quickshell.shellDir + "/scripts/bt-toggle"]) }
+    // Switches the headset between music and calls. It can take over 5 s when the
+    // headset has to reconnect; another click meanwhile does nothing
+    function toggleHeadsetProfile() { btToggle.running = true }
+    Process { id: btToggle; command: [Quickshell.shellDir + "/scripts/bt-toggle"] }
 
     // ── ACTIONS ───────────────────────────────────────────────────────────────
     function volumeOf(node) {

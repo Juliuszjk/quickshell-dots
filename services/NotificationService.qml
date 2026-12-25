@@ -24,6 +24,8 @@ Singleton {
         maxHistory: 100
     })
 
+    readonly property var osdApps: ["volume", "brightness", "pamixer", "volumectl", "wpctl", "brightnessctl"]
+
     readonly property var systemConfig: ({
         apps:           ["notify-send", "bash", "sh", ""],
         defaultName:    "System",
@@ -76,8 +78,8 @@ Singleton {
             appName = root.systemConfig.defaultName
         }
 
-        // Transient ones are meant for the popup only
-        const keep = !notif.transient
+        // Transient ones and volume / brightness tools are meant for the popup only
+        const keep = !notif.transient && !root.osdApps.includes(rawApp.toLowerCase().trim())
 
         let acts = []
         try {

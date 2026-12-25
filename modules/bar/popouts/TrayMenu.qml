@@ -16,6 +16,8 @@ BarDropdownMenu {
     sinks:    true
 
     property var menuHandle: null
+    // The tray item (not its icon, which is recreated when it's pinned) whose menu
+    // shows; currentTarget stays while the menu folds away
     property var targetItem: null
     property var currentTarget: null
     property var trayItem: null
@@ -53,7 +55,7 @@ BarDropdownMenu {
     }
 
     // ── PIN ───────────────────────────────────────────────────────────────────
-    readonly property string targetId: currentTarget && currentTarget.modelData ? currentTarget.modelData.id : ""
+    readonly property string targetId: currentTarget?.id ?? ""
     readonly property bool   targetPinned: Svc.TrayPins.isPinned(targetId)
 
     Rectangle {

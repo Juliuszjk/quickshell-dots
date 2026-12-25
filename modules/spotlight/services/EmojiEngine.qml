@@ -17,6 +17,7 @@ Item {
     // ── STATE ─────────────────────────────────────────────────────────────────
     property var emojiDb: []   // [{ symbol, desc }], by description
     property var usage:   ({})
+    property bool _usageBroken: false   // unreadable file: counts stay in memory, the file is left alone
 
     // ── LOADER ────────────────────────────────────────────────────────────────
     FileView { id: emojiFile; path: root.dataDir + "emoji.csv"; onLoaded: root._parse() }
@@ -26,8 +27,8 @@ Item {
         path:        root.usageFile
         printErrors: false
         onLoaded: {
-            try   { root.usage = JSON.parse(text()) || {} }
-            catch (e) { root.usage = {} }
+            try   { root.usage = JSON.parse(text()) || {}; root._usageBroken = false }
+            catch (e) { root._usageBroken = text().trim() !== "" }
         }
     }
 
@@ -83,6 +84,6 @@ Item {
         const u = Object.assign({}, root.usage)
         u[symbol] = (u[symbol] || 0) + 1
         root.usage = u
-        usageView.setText(JSON.stringify(u))
+        if (!root._usageBroken) usageView.setText(JSON.stringify(u))
     }
 }
