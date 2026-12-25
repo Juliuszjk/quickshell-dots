@@ -22,7 +22,6 @@ Singleton {
     property bool signedIn:  true
     property bool liked:     false
     property bool known:     false   // `liked` belongs to `trackId`
-    property bool busy:      false
     property bool loggingIn: false
 
     // "/com/spotify/track/<id>" → "<id>". Not anchored at the end: an object-path
@@ -54,7 +53,6 @@ Singleton {
         if (!root.signedIn) { root.login(); return }
         if (root.trackId === "" || setProc.running) return
         root.liked = !root.liked   // optimistic
-        root.busy  = true
         setProc.forId = root.trackId
         setProc.command = [root.script, root.liked ? "save" : "remove", root.trackId]
         setProc.running = true
@@ -98,7 +96,6 @@ Singleton {
         property string forId: ""
         stdout: StdioCollector {
             onStreamFinished: {
-                root.busy = false
                 root.handle(text, setProc.forId, true)
                 if (text.trim() === "true" || text.trim() === "false") root.likedSaved(setProc.forId, text.trim() === "true")
             }

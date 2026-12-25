@@ -10,7 +10,6 @@ import "../../../../theme.js" as Theme
 
 Item {
     id: root
-    required property var ctx
 
     // ── TUNABLES ──────────────────────────────────────────────────────────────
     readonly property int animDurationMs: 180

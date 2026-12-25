@@ -179,7 +179,6 @@ Singleton {
     }
 
     // The script reads the calendar list on every fetch: no cache left to drop
-    function hardRefresh() { root.refresh() }
 
     // ── WRITES ────────────────────────────────────────────────────────────────
     // One at a time, in order (an edit right after a create must see it); one

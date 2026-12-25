@@ -92,5 +92,4 @@ Rectangle {
         }
     }
 
-    function focusSearch() { search.forceActiveFocus() }
 }

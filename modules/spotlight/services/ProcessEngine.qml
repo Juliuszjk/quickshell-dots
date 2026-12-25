@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Io
-import Quickshell
 
 // ProcessEngine — lists running processes grouped by name, sorted by RAM usage.
 // Emits resultsReady(results) asynchronously after each debounced search call.

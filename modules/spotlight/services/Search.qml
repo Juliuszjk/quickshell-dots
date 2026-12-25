@@ -260,7 +260,7 @@ Item {
             }
         } else {
             const MAX = 9999
-            if      (mode === "calc"      && q.length > 0) { calcEngine.evaluate(q); return }
+            if      (mode === "calc"      && q.length > 0) { calcEngine.evaluate(q, true); return }
             else if (mode === cmd.cmdSsh)                     root.currentSsh       = sshEngine.search(q, MAX)
             else if (mode === cmd.cmdResume)                  root.currentClaude    = claudeEngine.search(q, MAX)
             else if (mode === cmd.cmdPower)                   root.currentPower     = powerEngine.search(q, MAX, true)

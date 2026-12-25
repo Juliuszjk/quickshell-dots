@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Io
-import Quickshell
 
 // CalcEngine — evaluates math expressions via qalc.
 // In global mode, plain words are skipped; only strings with math chars are evaluated.
@@ -15,9 +14,6 @@ Item {
     // Regex to detect math expressions in global mode (no "=" prefix)
     readonly property string mathPattern: "[\\d\\+\\-\\*\\/\\^\\=\\(\\)]"
 
-    // ── STATE ─────────────────────────────────────────────────────────────────
-    property string currentQuery: ""
-
     // ── DEBOUNCE ──────────────────────────────────────────────────────────────
     Timer {
         id: debounce
@@ -30,19 +26,18 @@ Item {
     }
 
     // ── EVALUATE ──────────────────────────────────────────────────────────────
-    function evaluate(query) {
+    function evaluate(query, calcMode) {
         let q = query.trim()
 
         // Strip leading "=" (explicit calc mode prefix)
-        const isForced = q.startsWith("=")
-        if (isForced) q = q.substring(1).trim()
+        const isForced = calcMode || q.startsWith("=")
+        if (q.startsWith("=")) q = q.substring(1).trim()
 
         if (q === "") { resultReady(null); return }
 
         // In global mode skip plain words — only pass if math chars present
         if (!isForced && !(new RegExp(root.mathPattern).test(q))) { resultReady(null); return }
 
-        currentQuery          = q
         debounce.pendingQuery = q
         debounce.restart()
     }

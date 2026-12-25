@@ -93,7 +93,7 @@ private/       private.json (git-ignored) + private.example.json
 - Frame-driven animations redraw at 240 fps. Continuous motion uses the shared `Motion`
   clock (60 fps, `acquire()`/`release()`); constantly changing values ease through
   `Lib.SmoothedValue`, not `Behavior { NumberAnimation }`.
-- Pollers (SystemStats, DeviceBattery, Cava, Lyrics, SpotifyLike) run only while their
+- Pollers (SystemStats, DeviceBattery, Lyrics, SpotifyLike) run only while their
   view is shown (`running`/`detailed`). A tab that drives a service through `Binding`
   resets it in `Component.onDestruction`.
 - The bar pauses under the lock via `Svc.LockState` (set by modules/lock by hand).

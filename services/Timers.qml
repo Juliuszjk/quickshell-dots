@@ -75,7 +75,6 @@ Singleton {
         property var  laps:      []   // [{ n, lapMs, totalMs }], oldest first
 
         readonly property real elapsedMs: baseMs + (running ? Math.max(0, root.now - startedAt) : 0)
-        readonly property real lapMs:     elapsedMs - (laps.length ? laps[laps.length - 1].totalMs : 0)
         readonly property bool active:    running || baseMs > 0 || laps.length > 0
         // Indices into laps, -1 until there are two laps to compare
         readonly property int  fastest:   root._extremeLap(laps, (a, b) => a < b)
@@ -339,11 +338,6 @@ Singleton {
         r.splice(Math.max(0, Math.min(r.length, at)), 0, { name: String(name ?? "").trim(), steps: steps })
         recent = r.slice(0, recentMax)
         _save()
-    }
-    function startPreset(name) {
-        const key = String(name ?? "").trim().toLowerCase()
-        const p = presets.find(x => x.name.toLowerCase() === key)
-        return p ? start(p.steps, p.name) : -1
     }
 
     // ── ALARM ACTIONS ─────────────────────────────────────────────────────────

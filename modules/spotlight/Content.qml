@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import "../../theme.js" as Theme
 import "../../utils"
 import "./services" as Engines

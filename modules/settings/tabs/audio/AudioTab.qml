@@ -208,7 +208,6 @@ Item {
         }
 
         AudioConfigTab {
-            ctx: audioCtx
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.selectedTab === 1

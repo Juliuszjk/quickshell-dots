@@ -16,11 +16,6 @@ Singleton {
     readonly property int batWarnLow:      20
     readonly property int batWarnCritical: 10
 
-    readonly property var batIcons: ({
-        charging: "󰂄",
-        levels:   ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-    })
-
     // ── DEVICE ────────────────────────────────────────────────────────────────
     readonly property UPowerDevice device:
         UPower.devices.values.find(d => d.nativePath === Hardware.battery) ?? UPower.displayDevice
@@ -54,14 +49,6 @@ Singleton {
     }
 
     FileView { id: cyclesFile; path: root.sysfsDir + "/cycle_count"; printErrors: false }
-
-    function getBatIcon(cap, charging) {
-        if (charging) return batIcons.charging
-        const steps = [20, 30, 40, 50, 60, 70, 80, 90, 98]
-        let i = 0
-        while (i < steps.length && cap >= steps[i]) i++
-        return batIcons.levels[i]
-    }
 
     // ── LOW BATTERY WARNINGS ──────────────────────────────────────────────────
     property bool _warnedLow:      false

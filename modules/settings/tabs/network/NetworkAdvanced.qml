@@ -666,7 +666,7 @@ Item {
             }
             Rectangle {
                 width: 100; height: 35; radius: 6
-                color: applyMouse.containsMouse ? Theme.primary : Theme.accent
+                color: applyMouse.containsMouse ? Qt.lighter(Theme.accent, 1.1) : Theme.accent
                 opacity: advancedRoot.busy ? 0.5 : 1
                 Text { anchors.centerIn: parent; text: advancedRoot.busy ? "Saving…" : "Apply"; color: Theme.fgOnAccent; font.family: Theme.textFont; font.pixelSize: 14; font.bold: true }
                 MouseArea {

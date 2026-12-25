@@ -8,7 +8,6 @@ import QtQuick
 Item {
     id: root
 
-    property bool  active:     true
     property int   duration:   750
     property real  bandWidth:  52
     property real  intensity:  0.18   // alpha at the band centre
@@ -18,12 +17,12 @@ Item {
     anchors.fill: parent
 
     function trigger() {
-        if (root.active) anim.restart()
+        anim.restart()
     }
 
     Rectangle {
         id: band
-        visible:  root.active && anim.running
+        visible:  anim.running
         width:    root.bandWidth
         height:   parent.height * 2
         rotation: 20

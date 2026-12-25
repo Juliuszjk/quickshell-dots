@@ -11,7 +11,6 @@ import "../../../utils"
 Rectangle {
     id: root
 
-    property string prefillDate: ""
     // [{ id, name }]; the chips show names, accepted() gives the id
     property var availableCalendars: []
 
@@ -51,7 +50,7 @@ Rectangle {
 
     function reset(date) {
         _title    = ""
-        _date     = date || prefillDate || _todayStr()
+        _date     = date || Dates.todayStr()
         _timeFrom = "09:00"
         _timeTo   = "10:00"
         _location = ""
@@ -67,7 +66,7 @@ Rectangle {
 
     function resetForEdit(evt) {
         _title    = evt.title || ""
-        _date     = evt.startDate || _todayStr()
+        _date     = evt.startDate || Dates.todayStr()
         _timeFrom = evt.startTime || "09:00"
         _timeTo   = evt.endTime || "10:00"
         _location = evt.location || ""
@@ -79,13 +78,6 @@ Rectangle {
         _timedSpan = _allDay ? 0 : _spanDays
         _loadedTimes = _timeFrom + _timeTo
         titleField.forceActiveFocus()
-    }
-
-    function _todayStr() {
-        const d = new Date()
-        return d.getFullYear() + "-"
-             + String(d.getMonth() + 1).padStart(2, "0") + "-"
-             + String(d.getDate()).padStart(2, "0")
     }
 
     function _submit() {

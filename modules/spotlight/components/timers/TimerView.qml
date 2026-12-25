@@ -48,16 +48,8 @@ Item {
     // A looping 0 → 1 phase of `ms`, for the ripple, bell and breathing
     function phase(ms) { return (nowMs % ms) / ms }
 
-    function durLabel(s) {   // 5400 → "1 h 30 min"
-        const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60
-        const p = []
-        if (h) p.push(h + " h")
-        if (m) p.push(m + " min")
-        if (x) p.push(x + " s")
-        return p.join(" ") || "0 s"
-    }
     function stepsLabel(steps) {   // [1500, 300, 1500, 300] → "25·5·25·5 min"
-        if (steps.length === 1) return durLabel(steps[0])
+        if (steps.length === 1) return Dates.secondsLabel(steps[0])
         return steps.every(s => s % 60 === 0) ? steps.map(s => s / 60).join("·") + " min"
                                               : steps.map(s => Svc.Timers.fmt(s)).join("·")
     }
@@ -342,7 +334,7 @@ Item {
                                 const d = root.draft
                                 if (!d) return root.q ? "No match" : "Type a time"
                                 if (d === root.idleDraft) return "Last used"
-                                return [d.steps.length > 1 ? root.stepsLabel(d.steps) : root.durLabel(d.steps[0]), d.name]
+                                return [d.steps.length > 1 ? root.stepsLabel(d.steps) : Dates.secondsLabel(d.steps[0]), d.name]
                                        .filter(x => x).join(" · ")
                             }
                             font.family:    Theme.textFont
@@ -369,7 +361,7 @@ Item {
                             if (t.steps.length > 1)
                                 return name + " · " + (root.shown ? "step " + (t.step + 1) + " of " + t.steps.length
                                                                   : root.stepsLabel(t.steps))
-                            return name + " · " + root.durLabel(root.shown ? t.total : t.steps[0])
+                            return name + " · " + Dates.secondsLabel(root.shown ? t.total : t.steps[0])
                         }
                         font.family:    Theme.textFont
                         font.pixelSize: 16

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import "."
-import "display"
 import "../../../../theme.js" as Theme
 
 // DisplayTab — Settings → Display: tab bar (Monitor, Visuals, Input, Performance,
@@ -20,15 +19,6 @@ Item {
     }
 
     Component.onCompleted: displayCtx.refreshAll()
-
-    // The window is only hidden on close, so re-read the config files on every
-    // open to pick up edits made outside the shell
-    Connections {
-        target: root.Window.window
-        function onVisibleChanged() {
-            if (root.Window.window.visible) displayCtx.refreshAll()
-        }
-    }
 
     ColumnLayout {
         id: mainCol

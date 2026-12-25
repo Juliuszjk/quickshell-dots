@@ -47,10 +47,6 @@ Singleton {
         return root.classes.find(c => c.start <= ms && ms < c.end) || null
     }
 
-    function nextClasses(ms, n) {
-        return root.classes.filter(c => c.start > ms).slice(0, n)
-    }
-
     function refresh() {
         root.checkedAt = Date.now()
         if (!root.configured || fetchProc.running) return

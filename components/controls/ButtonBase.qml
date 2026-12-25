@@ -3,7 +3,7 @@ import Qt5Compat.GraphicalEffects
 import "../effects"
 
 // ButtonBase — rounded, hoverable press surface with a shimmer sweep on hover.
-// Emits clicked(mouse); IconTextButton builds on it.
+// Emits clicked(mouse).
 
 Item {
     id: root
@@ -14,9 +14,6 @@ Item {
     // ── PUBLIC API ────────────────────────────────────────────────────────────
     property color bgColor: Qt.rgba(0.23, 0.25, 0.22, 0.25)
     property color hoverColor: Qt.rgba(1, 1, 1, 0.14)
-    property color borderColor: "transparent"
-    property color borderHoverColor: Qt.rgba(1, 1, 1, 0.20)
-    property int borderWidth: 1
     property int radius: 17
 
     signal clicked(var mouse)
@@ -69,16 +66,6 @@ Item {
         }
 
         Shimmer { id: shimmer }
-    }
-    
-    Rectangle {
-        anchors.fill: parent
-        radius: root.radius
-        color: "transparent"
-        antialiasing: true
-        border.width: root.borderWidth
-        border.color: root.isHovered ? root.borderHoverColor : root.borderColor
-        Behavior on border.color { ColorAnimation { duration: 160 } }
     }
     
     MouseArea {

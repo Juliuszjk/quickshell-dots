@@ -33,10 +33,9 @@ GridLayout {
     function clampedZoom(z) { return Math.max(0.5, Math.min(3.0, z)) }
 
     Process {
-        id: hostnameProc
         command: ["hostname"]
         running: true
-        onExited: { if (stdout) hostnameText.text = stdout.trim() }
+        stdout: StdioCollector { onStreamFinished: hostnameText.text = text.trim() }
     }
 
     FileDialog {

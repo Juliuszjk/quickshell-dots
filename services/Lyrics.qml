@@ -20,9 +20,6 @@ Singleton {
     property bool   failed:    false  // lrclib unreachable or busy
     property var    lines:     []     // strings
     property var    times:     []     // seconds per line; empty for plain lyrics
-    property string source:    ""     // "synced" / "plain" / ""
-    property var    candidate: null   // { title, artist, album } of the match
-    property real   offset:    0      // seconds added to the player position
 
     readonly property bool hasLyrics: lines.length > 0
     readonly property bool synced:    times.length > 0
@@ -75,16 +72,15 @@ Singleton {
 
     // Index of the line being sung at `position` seconds, -1 before the first
     function indexForTime(position) {
-        const t = position + root.offset
         let lo = 0, hi = root.times.length - 1, idx = -1
         while (lo <= hi) {
             const mid = (lo + hi) >> 1
-            if (root.times[mid] <= t) { idx = mid; lo = mid + 1 } else hi = mid - 1
+            if (root.times[mid] <= position) { idx = mid; lo = mid + 1 } else hi = mid - 1
         }
         return idx
     }
 
-    function timeForIndex(i) { return Math.max(0, (root.times[i] ?? 0) - root.offset) }
+    function timeForIndex(i) { return root.times[i] ?? 0 }
 
     // ── INTERNALS ─────────────────────────────────────────────────────────────
     function _get(path, key, done) {
@@ -107,9 +103,8 @@ Singleton {
     }
 
     function _finish(key, res) {
-        const parsed = { lines: [], times: [], source: "", candidate: null }
+        const parsed = { lines: [], times: [] }
         if (res) {
-            parsed.candidate = { title: res.trackName, artist: res.artistName, album: res.albumName }
             if (res.syncedLyrics) {
                 // "[01:23.45] text"
                 for (const l of res.syncedLyrics.split("\n")) {
@@ -118,24 +113,18 @@ Singleton {
                     parsed.times.push(Number(m[1]) * 60 + Number(m[2]))
                     parsed.lines.push(m[3])
                 }
-                parsed.source = "synced"
             } else if (res.plainLyrics) {
-                parsed.lines  = res.plainLyrics.split("\n")
-                parsed.source = "plain"
+                parsed.lines = res.plainLyrics.split("\n")
             }
         }
-        const cache = root._cache
-        cache[key] = parsed
-        root._cache = cache
+        root._cache[key] = parsed
         if (key === root._key) root._apply(parsed)
     }
 
     function _apply(p) {
-        root.loading   = false
-        root.failed    = false
-        root.lines     = p ? p.lines : []
-        root.times     = p ? p.times : []
-        root.source    = p ? p.source : ""
-        root.candidate = p ? p.candidate : null
+        root.loading = false
+        root.failed  = false
+        root.lines   = p ? p.lines : []
+        root.times   = p ? p.times : []
     }
 }

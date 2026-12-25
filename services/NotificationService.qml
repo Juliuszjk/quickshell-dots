@@ -24,11 +24,6 @@ Singleton {
         maxHistory: 100
     })
 
-    readonly property var osdConfig: ({
-        apps:      ["volume", "brightness", "pamixer", "volumectl", "wpctl", "brightnessctl"],
-        summaries: ["mute", "unmute", "switched on", "switched off"]
-    })
-
     readonly property var systemConfig: ({
         apps:           ["notify-send", "bash", "sh", ""],
         defaultName:    "System",
@@ -67,15 +62,6 @@ Singleton {
         onNotification:        (notif) => root.handleIncoming(notif)
     }
 
-    function isOSD(appName, summary) {
-        const a = (appName || "").toLowerCase().trim()
-        const s = (summary || "").toLowerCase().trim()
-        if (root.osdConfig.apps.includes(a)) return true
-        if (s.startsWith("volume") || s.startsWith("brightness") ||
-            root.osdConfig.summaries.some(prefix => s.includes(prefix))) return true
-        return false
-    }
-
     function handleIncoming(notif) {
         // blueman's AutoConnect plugin announces every reconnect and has no setting
         // to stop it; left untracked, the notification is dropped
@@ -90,9 +76,8 @@ Singleton {
             appName = root.systemConfig.defaultName
         }
 
-        const osd = isOSD(appName, notif.summary)
         // Transient ones are meant for the popup only
-        const keep = !osd && !notif.transient
+        const keep = !notif.transient
 
         let acts = []
         try {
@@ -114,7 +99,6 @@ Singleton {
 
         const entry = {
             notifId: nid,
-            appKey:  appName.toLowerCase().replace(/\s+/g, "_"),
             app:     appName,
             summary: notif.summary || root.systemConfig.defaultSummary,
             body:    notif.body    || "",

@@ -75,7 +75,7 @@ Item {
         implicitWidth: row.implicitWidth + 24
         // While the dropdown is shown it draws this background as part of its shape
         bgColor:     menu.isVisible ? "transparent" : Svc.BarStyle.pillBg
-        borderWidth: 0; borderColor: "transparent"; hoverColor: Theme.hoverSpotlight
+        hoverColor: Theme.hoverSpotlight
         onClicked:   root.toggleMenu()
         // Its own hover: a HoverHandler in the content sits under ButtonBase's
         // MouseArea, which takes the hover, so it never saw the pointer leave

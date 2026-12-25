@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
 import "../../../../components" as Lib
-import "../../../../utils"
 
 // SatelliteRail — the running timers the big ring isn't showing, as mini rings
 // (time left inside, name under it) in a rail right of the ring panel, behind

@@ -26,8 +26,8 @@ from the wallpaper through [matugen](https://github.com/InioX/matugen).
     Bluetooth devices, the phone over KDE Connect, with "Send file" to the phone) and a
     Spotify column (Space plays/pauses while hovered, a heart adds the track to Liked
     Songs through the Spotify Web API once `spotifyClientId` is set; see below).
-  - *Media*: the cover with a cava visualiser around it, track details and controls,
-    synced lyrics from [LRCLIB](https://lrclib.net) and a player selector.
+  - *Media*: the cover, track details, controls and
+    synced lyrics from [LRCLIB](https://lrclib.net).
   - *Performance*: CPU and GPU load and temperature (the NVIDIA GPU through
     nvidia-smi, never woken from sleep), memory, storage, a network graph, the battery
     with its health, and game mode.
@@ -67,7 +67,6 @@ Packages used by the shell and its scripts (Arch names):
 | Calendar / weather | `gcalcli` (signed in to Google), an OpenWeatherMap API key |
 | Quick actions | `kdeconnect` `qt6-tools` (`qdbus6`, the phone's battery) `zenity` |
 | Updates | `pacman-contrib` (`checkupdates`), `yay`, `flatpak`; the update runs in `kitty` with `fish` |
-| Media tab | `cava` (visualiser) |
 | Performance tab | `nvidia-utils` (`nvidia-smi`, optional: the GPU card stays empty without it), `coreutils` (`df`) |
 | Other | `yazi` (open config folder from Settings) |
 

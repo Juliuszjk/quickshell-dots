@@ -367,7 +367,6 @@ Window {
                     // Search lists matching own events, with edit and delete
                     EventList {
                         anchors.fill: parent
-                        selectedDate: root.selectedDate
                         searchQuery:  root.searchQuery
                         opacity: root.searchQuery !== "" ? 1 : 0
                         visible: opacity > 0

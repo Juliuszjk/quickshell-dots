@@ -25,7 +25,7 @@ ColumnLayout {
             spacing: 10
 
             Label {
-                text: ctx.brightness < 40 ? "" : (ctx.brightness < 75 ? "Α" : "Β")
+                text: ctx.brightness < 40 ? "󰃞" : (ctx.brightness < 75 ? "󰃟" : "󰃠")
                 font.family: Theme.iconFont
                 font.pixelSize: 16
                 color: Theme.accent
@@ -124,7 +124,7 @@ ColumnLayout {
             spacing: 10
 
             Label {
-                text: "沙"
+                text: "󰍹"
                 font.family: Theme.iconFont
                 font.pixelSize: 18
                 color: Theme.accent

@@ -13,7 +13,6 @@ import "../../../../services" as Svc
 Item {
     id: ctx
 
-    readonly property string pathBase: Svc.HyprConfig.dir
     readonly property string hyprLua:  Svc.HyprConfig.hyprLua
     readonly property string themeLua: Svc.HyprConfig.themeLua
     readonly property string idleConf: Svc.HyprConfig.idleConf
@@ -68,9 +67,6 @@ Item {
                 + "echo \"idim:$(geti  '=== MONITOR DIM ===')\"\n"
                 + "echo \"ilock:$(geti '=== LOCKSCREEN ===')\"\n"
                 + "echo \"ioff:$(geti  '=== TURN OFF SCREEN ===')\"\n"
-        },
-        get openConf() {
-            return ["kitty", "-e", "yazi", ctx.pathBase]
         }
     })
 
@@ -136,7 +132,6 @@ Item {
         { p: "misc:allow_session_lock_restore", live: true, icon: "󰝳", label: "Lock Screen Takeover", desc: "Another locker (hyprlock) may take over if the lock screen dies", prop: "lockRestore" }
     ]
 
-    property int currentTab: 0
     readonly property int brightness: Svc.Brightness.percent
     readonly property int nightMode: Svc.NightLight.mode
 

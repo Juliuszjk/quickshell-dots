@@ -9,7 +9,6 @@ Rectangle {
 
     property string placeholder: ""
     property string text:        ""
-    property alias  echoMode:    ti.echoMode
     readonly property alias inputFocused: ti.activeFocus
 
     signal fieldTextChanged(string t)

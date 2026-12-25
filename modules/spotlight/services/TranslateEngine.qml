@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Io
-import Quickshell
 
 // TranslateEngine — translates text via the `trans` CLI tool (translate-shell).
 // Brief mode (/t): short translation.  Dictionary mode (/def): full definition.
@@ -11,9 +10,6 @@ Item {
 
     signal resultReady(var resultObj)
 
-
-    // ── STATE ─────────────────────────────────────────────────────────────────
-    property string currentQuery: ""
 
     // ── DEBOUNCE ──────────────────────────────────────────────────────────────
     Timer {
@@ -40,7 +36,6 @@ Item {
         const q = query.trim()
         if (q === "") { resultReady(null); return }
 
-        currentQuery          = q
         debounce.pendingQuery = q
         debounce.src          = sourceLang
         debounce.tgt          = targetLang

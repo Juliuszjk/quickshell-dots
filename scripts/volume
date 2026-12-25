@@ -4,7 +4,6 @@
 
 # ── TUNABLES ──────────────────────────────────────────────────────────────
 SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-readonly iDIR="$SHELL_DIR/assets/icons/notifications"
 readonly CACHE_VOL="$HOME/.cache/quickshell/volume"
 readonly CACHE_MIC="$HOME/.cache/quickshell/mic"
 readonly STEP=5
@@ -82,7 +81,7 @@ inc_volume() {
     pamixer --allow-boost --set-limit "$MAX_VOL" --set-volume "$target"
     _write_vol_cache
     # fd 9 closed so the chime doesn't hold the volume lock while it plays
-    "$SHELL_DIR/scripts/Sounds" --volume 9>&- 2>/dev/null &
+    "$SHELL_DIR/scripts/Sounds" 9>&- 2>/dev/null &
 }
 
 dec_volume() {
@@ -95,7 +94,7 @@ dec_volume() {
 
     pamixer --allow-boost --set-volume "$target"
     _write_vol_cache
-    "$SHELL_DIR/scripts/Sounds" --volume 9>&- 2>/dev/null &
+    "$SHELL_DIR/scripts/Sounds" 9>&- 2>/dev/null &
 }
 
 inc_mic_volume() {

@@ -82,11 +82,8 @@ Scope {
     PamContext {
         id: pam
         property string buffer: ""
-        property string lockout: ""   // faillock's "account is locked … minutes left"
         config:          "qs-lock"
         configDirectory: Quickshell.shellDir + "/assets/pam.d"
-
-        onMessageChanged: if (/locked/i.test(message)) lockout = message.replace(/\s*\n\s*/g, " ")
 
         onResponseRequiredChanged: {
             if (!responseRequired) return
@@ -106,10 +103,8 @@ Scope {
                 return
             }
             root.failures++
-            root.error = pam.lockout !== "" ? pam.lockout
-                       : result === PamResult.MaxTries ? "Too many tries, wait a moment"
+            root.error = result === PamResult.MaxTries ? "Too many tries, wait a moment"
                        : "Wrong password · try again"
-            pam.lockout = ""
         }
     }
 

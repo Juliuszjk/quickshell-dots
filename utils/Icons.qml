@@ -165,6 +165,8 @@ Singleton {
 
     // Graphics / Creative
     { keys: ["pinta", "drawing", "gimp", "inkscape", "krita"],       icon: "󰏘"  },
+    // Before "eog", which it contains
+    { keys: ["geogebra"],                                            icon: "󰠱"  },
     { keys: ["imv", "loupe", "eog", "immich", "photos",
              "shotwell", "gwenview"],                                icon: "󰋩"  },
     { keys: ["darktable", "rawtherapee", "digikam"],                 icon: "󰄄"  },
@@ -182,6 +184,9 @@ Singleton {
     { keys: ["waydroid"],                                            icon: ""  },
     { keys: ["unity", "unityhub"],                                   icon: "󰚯"  },
 
+    // Before "proton", which it contains
+    { keys: ["protonvpn", "mullvad", "tailscale", "wireguard"],      icon: "󰦝"  },
+
     // Wine / Proton
     { keys: ["wine", "proton", "protontricks", "winetricks",
              ".exe"],                                                icon: "󰡶"  },
@@ -193,7 +198,6 @@ Singleton {
     { keys: ["rstudio"],                                             icon: ""  },
     { keys: ["spyder"],                                              icon: "󰌠"  },
     { keys: ["qalculate", "calculator", "kcalc"],                    icon: "󰃬"  },
-    { keys: ["geogebra"],                                            icon: "󰠱"  },
     { keys: ["anki"],                                                icon: "󰘸"  },
     { keys: ["calibre", "foliate", "zotero"],                        icon: "󱉟"  },
     { keys: ["suwayomi", "mihon", "komikku"],                        icon: "󰗚"  },
@@ -218,18 +222,18 @@ Singleton {
     { keys: ["btrfs", "disk", "btrfs-assistant", "gparted",
              "filelight", "baobab"],                                 icon: "󰋊"  },
     { keys: ["lstopo", "cpu-x", "hardinfo"],                         icon: "󰘚"  },
+    // Before "settings" (nvidia-settings)
+    { keys: ["nvidia", "nvidia-settings"],                           icon: "󰢮"  },
     { keys: ["qt5ct", "qt6ct", "nwg-look", "breeze", "kvantum",
              "theme", "fcitx", "settings"],                          icon: "󰒓"  },
     { keys: ["kdeconnect", "scrcpy", "localsend", "bvnc", "bssh"],   icon: "󰄜"  },
     { keys: ["remmina", "rustdesk", "anydesk", "moonlight",
              "parsec"],                                              icon: "󰟀"  },
     { keys: ["keepassxc", "bitwarden", "1password", "seahorse"],     icon: "󰌋"  },
-    { keys: ["protonvpn", "mullvad", "tailscale", "wireguard"],      icon: "󰦝"  },
     { keys: ["printer", "cups"],                                     icon: "󰐪"  },
     { keys: ["copyq"],                                               icon: "󰅍"  },
     { keys: ["rofi", "launcher"],                                    icon: "󰀻"  },
     { keys: ["wireshark", "packettracer", "ciscopackettracer"],      icon: "󰌘"  },
-    { keys: ["nvidia", "nvidia-settings"],                           icon: "󰢮"  },
     { keys: ["solaar"],                                              icon: "󰍽"  },
     { keys: ["ventoy"],                                              icon: "󰟶"  },
     { keys: ["quickshell"],                                          icon: "󱗆"  },

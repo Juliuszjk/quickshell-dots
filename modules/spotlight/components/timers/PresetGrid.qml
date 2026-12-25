@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
-import "../../../../components" as Lib
 import "../../../../utils"
 
 // PresetGrid — presets (filled tiles) and recent durations (outlined) in four
@@ -112,7 +111,7 @@ ColumnLayout {
                 width:          parent.width
                 elide:          Text.ElideRight
                 text: tile.steps.length > 1 ? tile.steps.length + " steps · " + Svc.Timers.fmt(tile.total)
-                                            : tile.view.durLabel(tile.steps[0])
+                                            : Dates.secondsLabel(tile.steps[0])
                 font.family:    Theme.textFont
                 font.pixelSize: 12
                 color:          Theme.fgMuted

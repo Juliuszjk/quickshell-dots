@@ -64,6 +64,16 @@ Singleton {
         return Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
     }
 
+    // 5400 → "1 h 30 min", 90 → "1 min 30 s"
+    function secondsLabel(s) {
+        const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60
+        const p = []
+        if (h) p.push(h + " h")
+        if (m) p.push(m + " min")
+        if (x) p.push(x + " s")
+        return p.join(" ") || "0 s"
+    }
+
     // How long ago `date` was, seen from nowMs: "just now", "12 min ago", "2 h ago", "3 d ago"
     function agoLabel(date, nowMs) {
         if (!date) return ""

@@ -21,7 +21,6 @@ Item {
     property string icon:            ""
     property string label:           ""
     property bool   active:          false
-    property int    fixX:            0          // pixel nudge applied to icon for alignment quirks
     property color  customIconColor: "transparent"
     property bool   hasCustomColor:  false
     property real   progress:        -1
@@ -65,8 +64,6 @@ Item {
             Item {
                 Layout.alignment:  Qt.AlignHCenter
                 Layout.topMargin:  2
-                Layout.leftMargin: root.fixX > 0 ? root.fixX : 0
-                Layout.rightMargin:root.fixX < 0 ? -root.fixX : 0
                 width:  24
                 height: 24
 

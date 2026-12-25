@@ -1,6 +1,5 @@
 module Controls
 ButtonBase 1.0 ButtonBase.qml
-IconTextButton 1.0 IconTextButton.qml
 ExpressiveButton 1.0 ExpressiveButton.qml
 MediaButton 1.0 MediaButton.qml
 Toggle 1.0 Toggle.qml

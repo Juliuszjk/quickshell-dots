@@ -11,7 +11,6 @@ Item {
     id: root
 
     required property var entry
-    property bool dim: false
 
     readonly property bool hovered: tileMouse.containsMouse || playMouse.containsMouse
 
@@ -28,7 +27,6 @@ Item {
         source:  root.entry.image ?? ""
         glyph:   "󰲸"
         liked:   root.entry.id === "liked"
-        opacity: root.dim ? 0.45 : 1
 
         // Black scrim + play button on hover
         Rectangle {
@@ -50,7 +48,7 @@ Item {
             font.family:    Theme.textFont
             font.pixelSize: 13
             font.weight:    600
-            color:          root.dim ? Theme.fgMuted : Theme.fgMain
+            color:          Theme.fgMain
         }
         Text {
             width:          parent.width

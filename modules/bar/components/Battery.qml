@@ -30,7 +30,7 @@ ButtonBase {
     }
 
     bgColor:     Svc.BarStyle.pillBg
-    borderWidth: 0; borderColor: "transparent"; hoverColor: Theme.hoverSpotlight
+    hoverColor: Theme.hoverSpotlight
 
     onClicked: {
         showTime = !showTime

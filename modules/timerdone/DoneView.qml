@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../theme.js" as Theme
 import "../../services" as Svc
+import "../../utils"
 
 // DoneView — the curtain's content (round-3 mockup C): one finished timer as a
 // big ring beside its name, how long it ran, the alarm counter and +1 min /
@@ -28,10 +29,6 @@ Item {
 
     readonly property bool several: timers.length > 1
 
-    function durTxt(s) {
-        if (s >= 3600) return s % 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${s / 3600} h`
-        return s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`
-    }
     function isAlarm(t) { return t?.kind === "alarm" }
     function ended(t) { return "ended " + Qt.locale("en_GB").toString(new Date(t.doneAt), "HH:mm") }
     // The line under the name: what ran and when it ended, or the alarm's days
@@ -47,8 +44,8 @@ Item {
     // How long it ran: the step's length (added time included), a sequence's sum
     function ran(t, long) {
         if (t.steps.length > 1)
-            return `${t.steps.length} steps · ${root.durTxt(t.steps.reduce((a, b) => a + b, 0))}`
-        return root.durTxt(t.total) + (long ? " timer" : "")
+            return `${t.steps.length} steps · ${Dates.secondsLabel(t.steps.reduce((a, b) => a + b, 0))}`
+        return Dates.secondsLabel(t.total) + (long ? " timer" : "")
     }
     function nameOf(t) { return t.name !== "" ? t.name : root.isAlarm(t) ? "Alarm" : "Timer" }
 

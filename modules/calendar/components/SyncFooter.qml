@@ -139,7 +139,7 @@ Rectangle {
                 cursorShape:  Qt.PointingHandCursor
                 enabled:      !root.busy
                 onClicked: {
-                    Svc.CalendarService.hardRefresh()
+                    Svc.CalendarService.refresh()
                     if (root.menu.usosOn) Svc.UsosService.refresh()
                 }
             }

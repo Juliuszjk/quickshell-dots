@@ -13,7 +13,6 @@ Rectangle {
 
     property var model
     property int currentValue: 0
-    property bool fillWidth: true
 
     signal selected(int value)
 
@@ -34,7 +33,7 @@ Rectangle {
 
             delegate: Rectangle {
                 id: pill
-                Layout.fillWidth: pills.fillWidth
+                Layout.fillWidth: true
                 Layout.preferredHeight: 52
                 radius: 12
 

@@ -39,13 +39,7 @@ Item {
     }
 
     function request(query) {
-        const q = query.trim()
-        if (q === "") {
-            debounceTimer.stop()
-            fetchProc.running = false
-            return
-        }
-        root.pendingQuery = q
+        root.pendingQuery = query
         debounceTimer.restart()
     }
 

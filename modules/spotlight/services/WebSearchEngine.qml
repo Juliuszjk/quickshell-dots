@@ -23,7 +23,7 @@ Item {
         onSuggestionsReady: (q, list) => {
             if (q !== root.lastQuery) return
             root.liveSuggestions = list
-            root.resultsUpdated(root.buildResults(q, true))
+            root.resultsUpdated(root.buildResults(q))
         }
     }
 
@@ -75,12 +75,10 @@ Item {
             suggestProvider.request(q)
         }
 
-        return buildResults(q, true)
+        return buildResults(q)
     }
 
-    function buildResults(q, isDedicatedWebMode) {
-        if (!isDedicatedWebMode) return [makeSearchItem(q)]
-
+    function buildResults(q) {
         const out = []
         const localMatches = browserData.queryLocal(q, 6)
         const primarySearch = makeSearchItem(q)

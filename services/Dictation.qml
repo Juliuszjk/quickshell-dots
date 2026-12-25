@@ -23,7 +23,6 @@ Singleton {
     property string confirmed:   ""       // stable words
     property string partial:     ""       // words still changing
     property real   level:       0        // 0..1, ~30 Hz while listening (views ease it)
-    property bool   modelLoaded: false
     property string error:       ""
 
     // listening counts the model load too: the daemon records while it loads
@@ -40,14 +39,11 @@ Singleton {
     property var    lastFinal:    null   // { text, pasted, openedWindow, app }
     property var    probeResult:  null   // { x, y, editable, app, rect: [x, y, w, h] | null }
     property string testSentence: ""
-    property var    testResult:   null   // { sentence, text, wer, diff: [[op, word]], saved }
+    property var    testResult:   null   // { sentence, text, wer, diff: [[op, word]] }
 
     signal finalReceived(var final)
     signal copied()
-    signal probed(var result)
     signal testStarted(string sentence)
-    signal testFinished(var result)
-    signal failed(string message)
 
     // ── COMMANDS ──────────────────────────────────────────────────────────────
     function send(obj) {
@@ -64,12 +60,10 @@ Singleton {
                                : send({ cmd: "stop", x: Math.round(x), y: Math.round(y) })
     }
     function cancel()     { return send({ cmd: "cancel" }) }
-    function pause()      { return send({ cmd: "pause" }) }
     function resume()     { return send({ cmd: "resume" }) }
     function clear()      { return send({ cmd: "clear" }) }
     function copy()       { return send({ cmd: "copy" }) }
     function probe(x, y)  { return send({ cmd: "probe", x: Math.round(x), y: Math.round(y) }) }
-    function status()     { return send({ cmd: "status" }) }
 
     // ── CONNECTION ────────────────────────────────────────────────────────────
     // Down is a normal state (not installed, unloaded, restarting), and a
@@ -130,7 +124,6 @@ Singleton {
             root.mode        = String(e.mode ?? "")
             root.confirmed   = String(e.confirmed ?? "")
             root.partial     = String(e.partial ?? "")
-            root.modelLoaded = !!e.model_loaded
             root.error       = String(e.error ?? "")
             root._elapsedBase = Number(e.elapsed) || 0
             root._elapsedAt   = Date.now()
@@ -157,7 +150,6 @@ Singleton {
             root.probeResult = { x: Number(e.x) || 0, y: Number(e.y) || 0, editable: !!e.editable,
                                  app: String(e.app ?? ""),
                                  rect: Array.isArray(e.rect) && e.rect.length === 4 ? e.rect.map(Number) : null }
-            root.probed(root.probeResult)
             break
         case "test":
             root.testResult   = null
@@ -166,13 +158,11 @@ Singleton {
             break
         case "test_result":
             root.testResult = { sentence: String(e.sentence ?? ""), text: String(e.text ?? ""),
-                                wer: Number(e.wer) || 0, saved: String(e.saved ?? ""),
+                                wer: Number(e.wer) || 0,
                                 diff: Array.isArray(e.diff) ? e.diff : [] }
-            root.testFinished(root.testResult)
             break
         case "error":
             root.error = String(e.message ?? "")
-            root.failed(root.error)
             break
         }
     }
