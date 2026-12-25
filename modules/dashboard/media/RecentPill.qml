@@ -16,7 +16,7 @@ Rectangle {
     required property var entry
 
     readonly property bool now:     Svc.SpotifyLibrary.contextUri !== "" && Svc.SpotifyLibrary.contextUri === root.entry.uri
-    readonly property bool hovered: mouse.containsMouse || playMouse.containsMouse
+    readonly property bool hovered: mouse.containsMouse || playButton.containsMouse
     readonly property bool playing: Svc.SpotifyLibrary.isPlaying(root.entry)
 
     // ── EQUALISER CLOCK ───────────────────────────────────────────────────────
@@ -102,31 +102,12 @@ Rectangle {
                 }
             }
 
-            Rectangle {
+            EntryPlayButton {
+                id: playButton
                 anchors.fill: parent
-                radius:  height / 2
-                color:   Theme.accent
-                opacity: root.hovered ? 1 : 0
-                scale:   root.hovered ? (playMouse.pressed ? 0.92 : 1) : 0.8
-                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
-                Behavior on scale   { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-
-                Text {
-                    anchors.centerIn: parent
-                    text:           root.playing ? "󰏤" : "󰐊"
-                    font.family:    Theme.iconFont
-                    font.pixelSize: 16
-                    color:          Theme.fgOnAccent
-                }
-                // Left button only: a right click falls through to the pill's menu
-                MouseArea {
-                    id: playMouse
-                    anchors.fill: parent
-                    enabled:      root.hovered
-                    hoverEnabled: true
-                    cursorShape:  Qt.PointingHandCursor
-                    onClicked:    Svc.SpotifyLibrary.playOrToggle(root.entry)
-                }
+                entry:    root.entry
+                shown:    root.hovered
+                iconSize: 16
             }
         }
     }

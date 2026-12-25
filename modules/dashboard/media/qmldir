@@ -4,6 +4,7 @@ BackgroundShapes 1.0 BackgroundShapes.qml
 Caption 1.0 Caption.qml
 CoverArt 1.0 CoverArt.qml
 Crumb 1.0 Crumb.qml
+EntryPlayButton 1.0 EntryPlayButton.qml
 FilterField 1.0 FilterField.qml
 HomeView 1.0 HomeView.qml
 KeyHint 1.0 KeyHint.qml

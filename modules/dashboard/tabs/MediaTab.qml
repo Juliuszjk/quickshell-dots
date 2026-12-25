@@ -83,6 +83,8 @@ Item {
         function onTick(dt) { shapes.step(dt) }
     }
 
+    readonly property bool browsing: !soloistDown && !lyricsMode && !searching
+
     // ── NAVIGATION ────────────────────────────────────────────────────────────
     // Opening from search starts a new trail back to that query
     function open(item) {
@@ -215,28 +217,29 @@ Item {
             }
 
             // One view at a time; switching cross-fades
+            component Page: Item {
+                property bool shown: false
+                anchors.fill: parent
+                opacity: shown ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+            }
             Shared.Tile {
                 id: card
                 Layout.fillWidth:  true
                 Layout.fillHeight: true
                 clip: true
 
-                Item {
-                    anchors.fill: parent
-                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "grid" ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: root.browsing && root.view === "grid"
                     Media.HomeView {
                         id: home
                         anchors { fill: parent; margins: Theme.padCard }
                         onOpenRequested: p => root.open(p)
                     }
                 }
-                Item {
-                    anchors.fill: parent
-                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "playlist" ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: root.browsing && root.view === "playlist"
                     Media.PlaylistView {
                         anchors { fill: parent; margins: Theme.padCard }
                         from: root.crumbFrom
@@ -244,11 +247,8 @@ Item {
                         onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
-                Item {
-                    anchors.fill: parent
-                    opacity: !root.soloistDown && !root.lyricsMode && !root.searching && root.view === "artist" ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: root.browsing && root.view === "artist"
                     Media.ArtistView {
                         anchors { fill: parent; margins: Theme.padCard }
                         from: root.crumbFrom
@@ -257,11 +257,8 @@ Item {
                         onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
-                Item {
-                    anchors.fill: parent
-                    opacity: !root.soloistDown && !root.lyricsMode && root.searching ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: !root.soloistDown && !root.lyricsMode && root.searching
                     Media.SearchResults {
                         id: results
                         anchors { fill: parent; margins: Theme.padCard }
@@ -270,21 +267,15 @@ Item {
                         onTrackMenuRequested: (t, p) => root.showTrackMenu(t, p)
                     }
                 }
-                Item {
-                    anchors.fill: parent
-                    opacity: !root.soloistDown && root.lyricsMode ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: !root.soloistDown && root.lyricsMode
                     Media.LyricList {
                         anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
                     }
                 }
                 // Soloist is down: nothing can play, whatever the view
-                Item {
-                    anchors.fill: parent
-                    opacity: root.soloistDown ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
+                Page {
+                    shown: root.soloistDown
                     Media.StatusNote {
                         readonly property var lib: Svc.SpotifyLibrary
                         readonly property bool starting: lib.restartingSoloist || lib.soloistState === "activating"

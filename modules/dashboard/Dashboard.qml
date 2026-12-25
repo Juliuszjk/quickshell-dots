@@ -307,6 +307,15 @@ Scope {
                             onSelected:   index => root.currentTab = index
                         }
 
+                        // The other tabs live only while they are the one shown
+                        component TabLoader: Loader {
+                            required property int tab
+                            active:  (root.open || drawer.shown) && root.currentTab === tab
+                            visible: active
+                            Layout.preferredWidth:  body.tabWidth
+                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        }
+
                         Loader {
                             id: dashLoader
                             active:  root.open || drawer.shown
@@ -327,49 +336,34 @@ Scope {
                             }
                         }
 
-                        Loader {
-                            active:  (root.open || drawer.shown) && root.currentTab === root.tabMedia
-                            visible: active
-                            Layout.preferredWidth:  body.tabWidth
-                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        TabLoader {
+                            tab: root.tabMedia
                             sourceComponent: Pages.MediaTab {
                                 active:    root.open
                                 maxHeight: body.tabHeight
                             }
                         }
 
-                        Loader {
-                            active:  (root.open || drawer.shown) && root.currentTab === root.tabPerformance
-                            visible: active
-                            Layout.preferredWidth:  body.tabWidth
-                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        TabLoader {
+                            tab: root.tabPerformance
                             sourceComponent: Pages.PerformanceTab { active: root.open }
                         }
 
-                        Loader {
-                            active:  (root.open || drawer.shown) && root.currentTab === root.tabWeather
-                            visible: active
-                            Layout.preferredWidth:  body.tabWidth
-                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        TabLoader {
+                            tab: root.tabWeather
                             sourceComponent: Pages.WeatherTab { active: root.open }
                         }
 
-                        Loader {
-                            active:  (root.open || drawer.shown) && root.currentTab === root.tabNotifications
-                            visible: active
-                            Layout.preferredWidth:  body.tabWidth
-                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        TabLoader {
+                            tab: root.tabNotifications
                             sourceComponent: Pages.NotificationsTab {
                                 active:    root.open
                                 maxHeight: body.tabHeight   // the list scrolls past it
                             }
                         }
 
-                        Loader {
-                            active:  (root.open || drawer.shown) && root.currentTab === root.tabTools
-                            visible: active
-                            Layout.preferredWidth:  body.tabWidth
-                            Layout.preferredHeight: item ? item.implicitHeight : 0
+                        TabLoader {
+                            tab: root.tabTools
                             sourceComponent: Pages.ToolsTab {
                                 maxHeight: body.tabHeight
                                 onAfterClose: fn => root.runAfterClose(fn)
