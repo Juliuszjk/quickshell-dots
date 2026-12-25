@@ -4,27 +4,36 @@ import QtQuick.Controls
 import Quickshell
 import "../../../theme.js" as Theme
 import "../../../utils"
+import ".."
 
 // ResultDelegate — single row in the Spotlight results list.
 // Handles all result types: app, emoji, clipboard, window, process, calc,
 // translate, ssh, power, web, divider.
 
-Rectangle {
+Item {
     id: delegateRoot
     width:  ListView.view.width
     height: model.type === "divider"        ? 16
           : model.type === "translate_dict" ? mainText.implicitHeight + 32
           : 52
-    radius: Theme.radiusInner
-    color:  (isSelected && model.type !== "divider") ? Theme.hoverSpotlight : "transparent"
-
 
     // ── STATE ─────────────────────────────────────────────────────────────────
     property int  selectedIndex: 0
     property bool isSelected:    index === selectedIndex
 
+    // A Claude conversation has buttons and a title edited in place
+    property int  pickedAction: -1      // picked button of the selected row, -1 = the row itself
+    property bool editing:      false
+    readonly property bool hasActions: isSelected && !editing && model.type === "claude" && model.action.includes("\n")
+    readonly property bool highlighted: isSelected && pickedAction < 0
+    readonly property Item editor:     editorLoader.item
+
     signal clickedItem(int idx)
     signal hoveredItem(int idx)
+    signal actionHovered(int button)
+    signal actionTriggered(int button)
+    signal editAccepted()
+    signal editCancelled()
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
     // Types that use Nerd Font for their icon
@@ -64,10 +73,16 @@ Rectangle {
         })[type] || "App"
     }
 
+    Rectangle {
+        anchors { fill: parent; rightMargin: rowActions.visible ? rowActions.width + 6 : 0 }
+        radius: Theme.radiusInner
+        color:  (isSelected && model.type !== "divider") ? Theme.hoverSpotlight : "transparent"
+    }
+
     // ── CONTENT ROW ───────────────────────────────────────────────────────────
     RowLayout {
         visible: model.type !== "divider"
-        anchors { fill: parent; margins: 12 }
+        anchors { fill: parent; margins: 12; rightMargin: rowActions.visible ? rowActions.width + 18 : 12 }
         spacing: 16
 
         // Icon area
@@ -122,10 +137,11 @@ Rectangle {
         Label {
             id:               mainText
             text:             model.name
+            opacity:          delegateRoot.editing ? 0 : 1
             font.family:      Theme.textFont
             font.pixelSize:   16
-            font.weight:      (isSelected && model.type !== "translate_dict") ? 800 : 500
-            color:            isSelected ? Theme.accent : Theme.fgMain
+            font.weight:      (highlighted && model.type !== "translate_dict") ? 800 : 500
+            color:            highlighted ? Theme.accent : Theme.fgMain
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
             maximumLineCount: model.type === "translate_dict" ? 100 : 1
@@ -139,7 +155,7 @@ Rectangle {
             font.family:      Theme.textFont
             font.pixelSize:   12
             color:            Theme.fgMuted
-            visible:          isSelected
+            visible:          highlighted && !delegateRoot.editing
             Layout.alignment: Qt.AlignTop
         }
     }
@@ -158,8 +174,57 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         hoverEnabled: model.type !== "divider"
-        enabled:      model.type !== "divider"
+        enabled:      model.type !== "divider" && !delegateRoot.editing
         onEntered:    delegateRoot.hoveredItem(index)
         onClicked:    delegateRoot.clickedItem(index)
+    }
+
+    // ── ROW BUTTONS ───────────────────────────────────────────────────────────
+    RowActions {
+        id: rowActions
+        anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+        visible: delegateRoot.hasActions
+        actions: delegateRoot.hasActions ? [
+            { icon: model.pinned ? "󰐄" : "󰐃", label: model.pinned ? "Unpin" : "Pin" },
+            { icon: "󰏫", label: "Rename" }
+        ] : []
+        picked:  delegateRoot.pickedAction
+        onHovered:   (button) => delegateRoot.actionHovered(button)
+        onTriggered: (button) => delegateRoot.actionTriggered(button)
+    }
+
+    // ── TITLE EDITOR ──────────────────────────────────────────────────────────
+    Loader {
+        id: editorLoader
+        active: delegateRoot.editing
+        anchors { fill: parent; leftMargin: 42; rightMargin: 8; topMargin: 6; bottomMargin: 6 }
+
+        sourceComponent: Rectangle {
+            property alias text: titleInput.text
+
+            color:        Theme.bgItem
+            radius:       Theme.radiusInner
+            border.width: 1
+            border.color: Theme.accent
+
+            TextInput {
+                id: titleInput
+                anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                text:              model.name
+                color:             Theme.fgMain
+                selectionColor:    Qt.alpha(Theme.accent, 0.35)
+                selectedTextColor: Theme.fgMain
+                font.family:       Theme.textFont
+                font.pixelSize:    16
+                verticalAlignment: TextInput.AlignVCenter
+                selectByMouse:     true
+                clip:              true
+
+                Keys.onReturnPressed: delegateRoot.editAccepted()
+                Keys.onEnterPressed:  delegateRoot.editAccepted()
+                Keys.onEscapePressed: delegateRoot.editCancelled()
+                Component.onCompleted: { forceActiveFocus(); selectAll() }
+            }
+        }
     }
 }

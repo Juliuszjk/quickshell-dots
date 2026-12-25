@@ -7,5 +7,6 @@ GifTile 1.0 components/GifTile.qml
 GifView 1.0 components/GifView.qml
 LanguageBar 1.0 components/LanguageBar.qml
 ResultDelegate 1.0 components/ResultDelegate.qml
+RowActions 1.0 components/RowActions.qml
 SearchField 1.0 components/SearchField.qml
 WeatherView 1.0 components/WeatherView.qml

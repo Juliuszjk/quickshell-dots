@@ -13,6 +13,8 @@ Item {
     property string mode:   ""      // active prefix mode ("" = global search)
     property bool   active: false   // Spotlight is visible
 
+    property bool   frozen: false   // a row is being edited: keep the model as it is
+
     signal rendered(bool keep)      // `model` was rebuilt; the view resets its selection,
                                     // or keeps it (`keep`) after a background update
 
@@ -292,12 +294,14 @@ Item {
             action:     item.action     ?? "",
             type:       item.type ?? "help",
             desc:       item.desc       ?? "",
-            workspace:  item.workspace  ?? ""
+            workspace:  item.workspace  ?? "",
+            pinned:     item.pinned     ?? false
         }
     }
 
     // Rows are collected first and appended in one go, so the list updates once per key
     function renderList(keep) {
+        if (root.frozen) return
         const rows = []
         for (const section of [root.currentCalc ? [root.currentCalc] : [], root.currentTranslate ? [root.currentTranslate] : [],
                                root.currentHelp, root.currentTools, root.currentPower, root.currentProcesses, root.currentSsh,

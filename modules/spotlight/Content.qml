@@ -56,7 +56,53 @@ Item {
     // The rebuilt model can hold a different row at the same index
     function syncSelectedAction() {
         const i = root.selectedIndex
-        root.selectedAction = i >= 0 && i < search.model.count ? search.model.get(i).action : ""
+        const action = i >= 0 && i < search.model.count ? search.model.get(i).action : ""
+        if (action !== root.selectedAction) root.pickedAction = -1
+        root.selectedAction = action
+    }
+
+    // ── CLAUDE CONVERSATIONS ──────────────────────────────────────────────────
+    // Right picks a button beside the row ("Pin", "Rename"), Enter runs it; F2 renames
+    property int  pickedAction: -1
+    property bool renaming:     false   // the selected row's title is a text field
+
+    readonly property string selectedSession: search.claude.sessionId(selectedAction)
+
+    function handleRowKey(e) {
+        if (root.selectedSession === "") return false
+        if (e.key === Qt.Key_F2) { root.beginRename(); return true }
+        if (e.modifiers & ~Qt.KeypadModifier) return false
+        if (e.key === Qt.Key_Left && root.pickedAction >= 0) { root.pickedAction--; return true }
+        if (e.key === Qt.Key_Right && inputField.input.cursorPosition === inputField.text.length) {
+            root.pickedAction = Math.min(root.pickedAction + 1, 1)
+            return true
+        }
+        return false
+    }
+
+    function runRowAction(button) {
+        root.pickedAction = -1
+        if (button === 1) { root.beginRename(); return }
+        search.claude.togglePin(root.selectedSession)
+        search.filterAll(search.lastQuery, true)
+    }
+
+    function beginRename() {
+        root.pickedAction = -1
+        search.frozen = true
+        root.renaming = true
+    }
+
+    // An empty title leaves the old one
+    function endRename(save) {
+        const editor = resultsList.itemAtIndex(root.selectedIndex)?.editor
+        const title  = save && editor ? editor.text.trim() : ""
+        const old    = search.model.get(root.selectedIndex)?.name
+        root.renaming = false
+        search.frozen = false
+        inputField.input.forceActiveFocus()
+        if (title !== "" && title !== old) search.claude.rename(root.selectedSession, title)
+        search.filterAll(search.lastQuery, true)
     }
 
     readonly property bool isTransMode: activeMode === commands.cmdTrans || activeMode === commands.cmdDef
@@ -110,7 +156,7 @@ Item {
                     return
             }
 
-            if (!root.blockMouse) {
+            if (!root.blockMouse && !root.renaming) {
                 let pos = resultsList.contentItem.mapFromItem(null, px, py)
                 let idx = resultsList.indexAt(pos.x, pos.y)
 
@@ -146,6 +192,8 @@ Item {
     }
 
     function hide() {
+        if (root.renaming) root.endRename(false)
+        root.pickedAction  = -1
         spotlight.visible  = false
         inputField.text    = ""
         root.activeMode    = ""
@@ -190,7 +238,7 @@ Item {
                 keyHandler:  search.isGifMode       ? gifView.handleKey
                            : search.isTimerMode     ? timerView.handleKey
                            : search.isStopwatchMode ? stopwatchView.handleKey
-                           : search.isAlarmMode     ? alarmView.handleKey : null
+                           : search.isAlarmMode     ? alarmView.handleKey : root.handleRowKey
 
                 onMoveRequested: (step) => root.moveSelection(step)
                 onAccepted:      if (!root.enterWordMode()) root.launchSelected()
@@ -207,6 +255,7 @@ Item {
 
                 onEdited: (text) => {
                     root.sleepMouse()
+                    root.pickedAction = -1
                     if (search.isSkinToneMode) search.isSkinToneMode = false
 
                     wordTimer.stop()
@@ -288,15 +337,35 @@ Item {
                 clip:           true
                 boundsBehavior: Flickable.StopAtBounds
                 reuseItems:     false
+                interactive:    !root.renaming   // scrolled away, the edited row would be destroyed
 
                 delegate: ResultDelegate {
                     selectedIndex: root.selectedIndex
-                    onClickedItem: (idx) => { root.selectedIndex = idx; root.launchSelected() }
+                    pickedAction:  isSelected ? root.pickedAction : -1
+                    editing:       isSelected && root.renaming
+                    onClickedItem: (idx) => { root.pickedAction = -1; root.selectedIndex = idx; root.launchSelected() }
                     onHoveredItem: (idx) => {
                         if (!root.blockMouse && root.isMouseActive) root.selectedIndex = idx
                     }
+                    onActionHovered: (button) => {
+                        if (!root.blockMouse && root.isMouseActive) root.pickedAction = button
+                    }
+                    onActionTriggered: (button) => root.runRowAction(button)
+                    onEditAccepted:    root.endRename(true)
+                    onEditCancelled:   root.endRename(false)
                 }
             }
+        }
+    }
+
+    // A click beside the title being edited saves it and does nothing else
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.renaming
+        onPressed: (e) => {
+            const editor = resultsList.itemAtIndex(root.selectedIndex)?.editor
+            if (editor && editor.contains(mapToItem(editor, e.x, e.y))) e.accepted = false
+            else root.endRename(true)
         }
     }
 
@@ -317,6 +386,7 @@ Item {
 
     function launchSelected() {
         if (search.model.count === 0 || root.selectedIndex < 0) return
+        if (root.pickedAction >= 0) { root.runRowAction(root.pickedAction); return }
         const item = search.model.get(root.selectedIndex)
         if (item.type === "divider") return
 

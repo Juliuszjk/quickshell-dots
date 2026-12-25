@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""claude-sessions — list and rename Claude Code conversations for Spotlight.
+
+  claude-sessions list                 JSON [{ id, title, dir, time, file }], newest first
+  claude-sessions rename FILE TITLE    give a conversation a title, like /rename in Claude Code
+"""
+
+import glob
+import json
+import os
+import sys
+
+# { file: [bytes scanned, custom title] }, so a listing reads only what was added
+CACHE = os.path.expanduser("~/.cache/quickshell/spotlight_claude_titles.json")
+
+
+def read_part(path, tail, size):
+    with open(path, "rb") as f:
+        if tail:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - size))
+        return f.read(size)
+
+
+# The last line of the given type, or ""
+def last(data, kind, field):
+    at = data.rfind(b'{"type":"' + kind.encode() + b'"')
+    if at < 0:
+        return ""
+    try:
+        return json.loads(data[at:].split(b"\n", 1)[0]).get(field) or ""
+    except ValueError:
+        return ""
+
+
+# The user's own title can be anywhere in the file: Claude does not repeat it at the
+# end, as it does with its own titles
+def custom_title(path, known):
+    scanned, title = known
+    with open(path, "rb") as f:
+        if f.seek(0, 2) < scanned:
+            scanned, title = 0, ""
+        f.seek(scanned)
+        data = f.read()
+    data = data[:data.rfind(b"\n") + 1]  # a line still being written waits for next time
+    return [scanned + len(data), last(data, "custom-title", "customTitle") or title]
+
+
+# A conversation's folder is the first "cwd" in it; folders that no longer exist
+# and conversations without a prompt are left out
+def list_sessions():
+    try:
+        with open(CACHE) as f:
+            cache = json.load(f)
+    except (OSError, ValueError):
+        cache = {}
+    titles, out = {}, []
+    for path in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+        try:
+            head = read_part(path, False, 65536)
+            at = head.find(b'"cwd":"')
+            if at < 0:
+                continue
+            cwd = json.loads(b"{" + head[at:head.find(b'"', at + 7) + 1] + b"}")["cwd"]
+            if not os.path.isdir(cwd):
+                continue
+            titles[path] = custom_title(path, cache.get(path, [0, ""]))
+            tail = read_part(path, True, 131072)
+            title = titles[path][1] or last(tail, "ai-title", "aiTitle") \
+                or last(tail, "last-prompt", "lastPrompt")[:120]
+            title = "".join(c if c >= " " else " " for c in title).strip()
+            if not title:
+                continue
+            out.append({"id": os.path.basename(path)[:-6], "title": title, "dir": cwd,
+                        "time": int(os.path.getmtime(path)), "file": path})
+        except Exception:
+            pass
+    if titles != cache:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        tmp = f"{CACHE}.{os.getpid()}"
+        with open(tmp, "w") as f:
+            json.dump(titles, f)
+        os.replace(tmp, CACHE)
+    out.sort(key=lambda s: -s["time"])
+    print(json.dumps(out))
+
+
+# Adds the same line as /rename. The file keeps its time, so the conversation keeps
+# its place in the list
+def rename(path, title):
+    line = json.dumps({"type": "custom-title", "customTitle": title,
+                       "sessionId": os.path.basename(path)[:-6]},
+                      ensure_ascii=False, separators=(",", ":")) + "\n"
+    before = os.stat(path)
+    if read_part(path, True, 1) != b"\n":
+        line = "\n" + line
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND)
+    try:
+        os.write(fd, line.encode())
+        os.utime(fd, ns=(before.st_atime_ns, before.st_mtime_ns))
+    finally:
+        os.close(fd)
+
+
+if sys.argv[1:] == ["list"]:
+    list_sessions()
+elif len(sys.argv) == 4 and sys.argv[1] == "rename":
+    rename(sys.argv[2], sys.argv[3])
+else:
+    sys.exit(__doc__.strip())

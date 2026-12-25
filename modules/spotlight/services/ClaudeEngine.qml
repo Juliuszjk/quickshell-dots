@@ -5,7 +5,7 @@ import "../../../utils"
 
 // ClaudeEngine — Claude Code for Spotlight: a "Claude Code" row that opens it in a
 // terminal in ~/Documents/Projects, and the conversations of every folder from
-// ~/.claude/projects, newest first, each resumed in its own folder.
+// ~/.claude/projects, pinned ones first, then newest first, each resumed in its own folder.
 
 Item {
     id: root
@@ -16,60 +16,64 @@ Item {
     readonly property string projectsDir: home + "/Documents/Projects"
     readonly property string appIcon:     Icons.forApp("claude", "󰚩", true)  // own font: draw with Icons.fontFor
     readonly property string chatIcon:    "󰭹"
+    readonly property string pinIcon:     "󰐃"
+    readonly property string script:      Quickshell.shellDir + "/scripts/claude-sessions"
+    readonly property string pinsFile:    (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/quickshell/claude-pins.json"
 
     // ── STATE ─────────────────────────────────────────────────────────────────
-    property var sessions: []   // { id, title, dir, time (s) }
+    property var sessions: []   // { id, title, dir, time (s), file }
+    property var pins:     []   // ids of the pinned ones
 
     // ── LOADER ────────────────────────────────────────────────────────────────
-    // A conversation's folder is the first "cwd" in it; folders that no longer exist
-    // and conversations without a prompt are left out
     Process {
         id: loader
-        command: ["python3", "-I", "-c", `
-import os, json, glob
-
-def part(path, tail, size):
-    with open(path, 'rb') as f:
-        if tail:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - size))
-        return f.read(size).decode('utf-8', 'replace')
-
-def last(text, kind, field):
-    at = text.rfind('{"type":"' + kind + '"')
-    if at < 0: return ''
-    try: return json.loads(text[at:text.find('\\n', at) if '\\n' in text[at:] else None]).get(field) or ''
-    except Exception: return ''
-
-out = []
-for path in glob.glob(os.path.expanduser('~/.claude/projects/*/*.jsonl')):
-    try:
-        head = part(path, False, 65536)
-        at = head.find('"cwd":"')
-        if at < 0: continue
-        cwd = json.loads('{' + head[at:head.find('"', at + 7) + 1] + '}')['cwd']
-        if not os.path.isdir(cwd): continue
-        tail = part(path, True, 131072)
-        title = last(tail, 'custom-title', 'customTitle') or last(tail, 'ai-title', 'aiTitle') \\
-             or last(tail, 'last-prompt', 'lastPrompt')[:120]
-        title = ''.join(c if c >= ' ' else ' ' for c in title).strip()
-        if not title: continue
-        out.append({'id': os.path.basename(path)[:-6], 'title': title, 'dir': cwd,
-                    'time': int(os.path.getmtime(path))})
-    except Exception:
-        pass
-out.sort(key=lambda s: -s['time'])
-print(json.dumps(out))
-        `]
+        command: [root.script, "list"]
 
         stdout: StdioCollector {
             onStreamFinished: {
+                if (text === "") return  // stopped by rename()
                 try   { root.sessions = JSON.parse(text); root.loaded() }
                 catch (e) { console.warn("ClaudeEngine: parse error:", e) }
             }
         }
     }
 
+    // ── PINS AND TITLES ───────────────────────────────────────────────────────
+    FileView {
+        id: pinsView
+        path:        root.pinsFile
+        printErrors: false
+        onLoaded: {
+            try   { root.pins = JSON.parse(text()) || [] }
+            catch (e) { root.pins = [] }
+        }
+    }
+
+    function togglePin(id) {
+        root.pins = root.pins.includes(id) ? root.pins.filter(p => p !== id) : root.pins.concat([id])
+        pinsView.setText(JSON.stringify(root.pins))
+    }
+
+    Process {
+        id: renamer
+        onExited: (code) => {
+            if (code !== 0)
+                Quickshell.execDetached(["notify-send", "-a", "Spotlight", "-t", "3000", "Could not rename", "The conversation keeps its old title"])
+            loader.running = true
+        }
+    }
+
+    // Shown at once; a listing under way would bring the old title back, so it starts over
+    function rename(id, title) {
+        const s = root.sessions.find(s => s.id === id)
+        if (!s || renamer.running) return
+        loader.running  = false
+        root.sessions   = root.sessions.map(o => o === s ? Object.assign({}, s, { title: title }) : o)
+        renamer.command = [root.script, "rename", s.file, title]
+        renamer.running = true
+    }
+
+    // ── FOLDERS ───────────────────────────────────────────────────────────────
     // zoxide's folders, most used first: "claude qs" opens Claude in one of them
     property var zoxideDirs: []
 
@@ -142,16 +146,20 @@ print(json.dumps(out))
     function search(query, limit, dir) {
         const words = query.trim().toLowerCase().split(/\s+/).filter(w => w !== "")
         const res = []
-        for (const s of root.sessions) {
+        const pinned = s => root.pins.includes(s.id)
+        for (const s of root.sessions.filter(pinned).concat(root.sessions.filter(s => !pinned(s)))) {
             if (res.length >= limit) break
             const folder = root.folderName(s.dir)
             const hay = (s.title + " " + folder).toLowerCase()
             if (s.dir !== dir && !words.every(w => hay.includes(w))) continue
-            res.push({ name: s.title, iconText: root.chatIcon, desc: folder + ", " + root.ago(s.time),
-                       action: s.dir + "\n" + s.id, type: "claude" })
+            res.push({ name: s.title, iconText: pinned(s) ? root.pinIcon : root.chatIcon, desc: folder + ", " + root.ago(s.time),
+                       action: s.dir + "\n" + s.id, type: "claude", pinned: pinned(s) })
         }
         return res
     }
+
+    // The conversation id in a row's `action`, "" for a folder
+    function sessionId(action) { return action.split("\n")[1] ?? "" }
 
     // `action` is a folder, with a conversation id on a second line to resume it
     function launch(action) {
