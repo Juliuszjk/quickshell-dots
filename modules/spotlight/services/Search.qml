@@ -225,16 +225,16 @@ Item {
                 root.currentPower   = powerEngine.search(q,     cmd.globalLimits.power,   false)
                 root.currentTools   = toolEngine.search(q,      cmd.globalLimits.tools,   false)
                 root.currentSsh     = sshEngine.search(q,       cmd.globalLimits.ssh)
-                // Like Spotlight on Windows: the latest conversations under "claude";
+                // Like Spotlight on Windows: the conversations under "claude";
                 // "claude qs" offers Claude in matching folders and their conversations
                 const lq = q.toLowerCase()
                 if (lq.startsWith("claude ") && lq.substring(7).trim() !== "") {
                     const dirs = claudeEngine.folders(lq.substring(7), 3)
-                    root.currentClaude = claudeEngine.app(q).concat(dirs, claudeEngine.search(lq.substring(7), cmd.globalLimits.claude,
+                    root.currentClaude = claudeEngine.app(q).concat(dirs, claudeEngine.search(lq.substring(7), Infinity,
                                                                          dirs.length > 0 ? dirs[0].action : ""))
                 } else {
                     root.currentClaude = claudeEngine.app(q).concat(lq === "claude"
-                                         ? claudeEngine.search("", cmd.globalLimits.claude) : [])
+                                         ? claudeEngine.search("", Infinity) : [])
                 }
                 root.currentWindows = windowEngine.search(q,    cmd.globalLimits.windows)
                 root.currentApps    = appEngine.search(q,       cmd.globalLimits.apps)

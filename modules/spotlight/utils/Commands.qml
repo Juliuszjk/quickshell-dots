@@ -64,8 +64,7 @@ Item {
         windows:   3,
         apps:      5,
         emojis:    3,
-        appsEmpty: 8,
-        claude:    4
+        appsEmpty: 8
     })
 
     readonly property var helpItems: [
