@@ -162,45 +162,13 @@ Item {
         }
 
         // ── TIME GRID ─────────────────────────────────────────────────────────
-        Item {
+        HourGrid {
             id: grid
             Layout.fillWidth:  true
             Layout.fillHeight: true
-
-            function yOf(minutes) {
-                const from = root.range.from * 60, to = root.range.to * 60
-                return 7 + (minutes - from) / (to - from) * (grid.height - 14)
-            }
-
-            Repeater {
-                model: root.range.to - root.range.from + 1
-
-                Item {
-                    id: hourRow
-                    required property int index
-                    readonly property real lineY: grid.yOf((root.range.from + index) * 60)
-
-                    Text {
-                        width: root.axisW - 8
-                        y:     hourRow.lineY - height / 2
-                        horizontalAlignment: Text.AlignRight
-                        text:           (root.range.from + hourRow.index) + ":00"
-                        font.family:    Theme.textFont
-                        font.pixelSize: 10
-                        font.weight:    500
-                        font.features:  { "tnum": 1 }
-                        color:          Theme.fgMuted
-                        opacity:        0.7
-                    }
-                    Rectangle {
-                        x:      root.axisW
-                        y:      hourRow.lineY
-                        width:  grid.width - root.axisW - root.padR
-                        height: 1
-                        color:  Qt.alpha(Theme.border, 0.10)
-                    }
-                }
-            }
+            range: root.range
+            axisW: root.axisW
+            padR:  root.padR
 
             Repeater {
                 model: root.days

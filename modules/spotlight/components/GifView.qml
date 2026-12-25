@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../../../theme.js" as Theme
 import "../../../utils"
 import ".."
+import "timers"
 
 // GifView — Spotlight's /gif mode. A dense 6-column sticker grid (sections in one
 // scroll, star badge on favourites) with a one-line tag footer; Ctrl+I swaps the footer
@@ -190,39 +191,6 @@ Item {
     }
 
     // ── SMALL PARTS ───────────────────────────────────────────────────────────
-    component Kbd: Rectangle {
-        property alias text: kbdText.text
-        implicitWidth:  kbdText.implicitWidth + 10
-        implicitHeight: 18
-        radius:       6
-        color:        Theme.bgItem
-        border.width: 1
-        border.color: Theme.outline
-        Text {
-            id: kbdText
-            anchors.centerIn: parent
-            font.family:    Theme.textFont
-            font.pixelSize: 10
-            font.weight:    Font.DemiBold
-            color:          Theme.fgMain
-        }
-    }
-
-    component Hint: Row {
-        id: hint
-        property string keys
-        property string label
-        spacing: 4
-        Kbd { text: hint.keys; anchors.verticalCenter: parent.verticalCenter }
-        Text {
-            text:           hint.label
-            anchors.verticalCenter: parent.verticalCenter
-            font.family:    Theme.textFont
-            font.pixelSize: 11
-            color:          Theme.fgMuted
-        }
-    }
-
     component Chip: Rectangle {
         id: chip
         property alias text: chipText.text
@@ -493,7 +461,7 @@ Item {
                         font.weight:    Font.DemiBold
                         color:          Theme.fgOnAccent
                     }
-                    Kbd { text: "Enter"; anchors.verticalCenter: parent.verticalCenter }
+                    KeyHint { keys: "Enter"; anchors.verticalCenter: parent.verticalCenter }
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -721,11 +689,11 @@ Item {
 
                     Column {
                         spacing: 4
-                        Hint { keys: "Enter";  label: "copy GIF" }
-                        Hint { keys: "Ctrl+F"; label: "favourite" }
-                        Hint { keys: "Ctrl+E"; label: root.editing ? "editing · Esc done" : "edit tags" }
-                        Hint { keys: "Ctrl+I"; label: "hide details" }
-                        Hint { keys: "Ctrl+Del"; label: "remove" }
+                        KeyHint { keys: "Enter";  label: "copy GIF" }
+                        KeyHint { keys: "Ctrl+F"; label: "favourite" }
+                        KeyHint { keys: "Ctrl+E"; label: root.editing ? "editing · Esc done" : "edit tags" }
+                        KeyHint { keys: "Ctrl+I"; label: "hide details" }
+                        KeyHint { keys: "Ctrl+Del"; label: "remove" }
                     }
                 }
             }
@@ -755,7 +723,7 @@ Item {
                     visible: active
                     sourceComponent: TagEditor {}
                 }
-                Hint { visible: root.editing; keys: "Esc"; label: "done" }
+                KeyHint { visible: root.editing; keys: "Esc"; label: "done" }
 
                 Text {
                     visible: !root.editing && (root.current?.favorite ?? false)
@@ -784,10 +752,10 @@ Item {
                 Row {
                     visible: !root.editing
                     spacing: 12
-                    Hint { keys: "↵";  label: "copy" }
-                    Hint { keys: "^F"; label: "fav" }
-                    Hint { keys: "^E"; label: "tags" }
-                    Hint { keys: "^I"; label: "details" }
+                    KeyHint { keys: "↵";  label: "copy" }
+                    KeyHint { keys: "^F"; label: "fav" }
+                    KeyHint { keys: "^E"; label: "tags" }
+                    KeyHint { keys: "^I"; label: "details" }
                 }
             }
         }

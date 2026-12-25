@@ -280,22 +280,10 @@ Item {
                         anchors.centerIn: parent
                         spacing: 6
 
-                        // Rings like a bell: a wiggle in the first 40 % of each 1.4 s
-                        Text {
+                        RingingBell {
                             visible: ring.done
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text:           "󰂞"
-                            font.family:    Theme.iconFont
-                            font.pixelSize: 26
-                            color:          Theme.accent
-                            rotation: {
-                                const p = root.phase(1400)
-                                const k = [[0, 0], [0.08, 16], [0.16, -14], [0.24, 10], [0.32, -6], [0.40, 0]]
-                                for (let i = 1; i < k.length; i++)
-                                    if (p < k[i][0])
-                                        return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * (p - k[i - 1][0]) / (k[i][0] - k[i - 1][0])
-                                return 0
-                            }
+                            phase: visible ? root.phase(1400) : 0
                         }
                         Text {
                             id: bigDigits
@@ -458,62 +446,11 @@ Item {
     }
 
     // ── UNDO BUBBLE ───────────────────────────────────────────────────────────
-    // Over the key hints for 5 s after a preset is removed
-    Rectangle {
-        id: undoBubble
-        readonly property bool shown: root.removed !== null
-        property string label: ""
-        onShownChanged: if (shown) label = root.removed.preset ? "Removed preset " + root.removed.name
-                                                               : "Removed " + root.title(root.removed)
-
+    UndoBubble {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-        implicitWidth:  undoRow.implicitWidth + 2 * Theme.padCard
-        implicitHeight: Theme.itemH
-        radius:       height / 2
-        color:        Theme.bgCard
-        border.width: 1
-        border.color: Theme.outline
-        visible: opacity > 0
-        opacity: shown ? 1 : 0
-        scale:   shown ? 1 : 0.92
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutQuad } }
-        Behavior on scale   { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
-
-        Row {
-            id: undoRow
-            anchors.centerIn: parent
-            spacing: Theme.gapCard
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text:           undoBubble.label
-                font.family:    Theme.textFont
-                font.pixelSize: 13
-                color:          Theme.fgMain
-            }
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth:  undoText.implicitWidth + 20
-                implicitHeight: Theme.itemH - 12
-                radius:  height / 2
-                color:   undoMouse.containsMouse ? Colors.hoverPillStrong : Colors.hoverPill
-                Text {
-                    id: undoText
-                    anchors.centerIn: parent
-                    text:           "Undo"
-                    font.family:    Theme.textFont
-                    font.pixelSize: 13
-                    font.weight:    Font.DemiBold
-                    color:          Theme.accent
-                }
-                MouseArea {
-                    id: undoMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape:  Qt.PointingHandCursor
-                    onClicked:    root.undoRemove()
-                }
-            }
-        }
+        shown: root.removed !== null
+        text:  !root.removed ? "" : root.removed.preset ? "Removed preset " + root.removed.name
+                                                     : "Removed " + root.title(root.removed)
+        onUndo: root.undoRemove()
     }
 }

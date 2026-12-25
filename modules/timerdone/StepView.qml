@@ -1,9 +1,9 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
 import "../../services" as Svc
 import "../../theme.js" as Theme
+import "../spotlight/components/timers"
 
 // StepView — the small popup when a sequence moves on (round-3 mockup A): a
 // ring split into the sequence's steps (done ones dimmed, the new one just
@@ -25,77 +25,19 @@ Item {
         spacing: 16
 
         // ── STEP RING ─────────────────────────────────────────────────────────
-        Item {
-            id: ring
-            readonly property real size:   56
-            readonly property real stroke: 5
-            readonly property real r:      size / 2 - stroke / 2
-            readonly property real circ:   2 * Math.PI * r
-            readonly property real gap:    Math.min(10, circ * 0.02)
-            readonly property real total:  root.steps.reduce((a, b) => a + b, 0)
-            // Per step: start angle and sweep (degrees), the gap left after it
-            readonly property var segs: {
-                const out = []
-                let at = 0
-                for (const s of root.steps) {
-                    const len = s / total * circ
-                    out.push({ start: -90 + at / circ * 360, sweep: Math.max(0.1, len - gap) / circ * 360 })
-                    at += len
-                }
-                return out
-            }
-
+        TimerRing {
             anchors.verticalCenter: parent.verticalCenter
-            width:  size
-            height: size
-
-            Repeater {
-                model: ring.segs
-
-                Shape {
-                    id: seg
-                    required property var modelData
-                    required property int index
-                    // Done steps full and dimmed; the new one only as far as it got
-                    readonly property real fillTo: seg.index < root.step ? 1
-                        : seg.index === root.step ? Math.max(0.01, Svc.Timers.progress(root.timer)) : 0
-
-                    anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-
-                    ShapePath {
-                        fillColor:   "transparent"
-                        strokeColor: Qt.alpha(Theme.fgMain, 0.12)
-                        strokeWidth: ring.stroke
-                        capStyle:    ShapePath.RoundCap
-                        PathAngleArc {
-                            centerX: ring.size / 2; centerY: ring.size / 2
-                            radiusX: ring.r;        radiusY: ring.r
-                            startAngle: seg.modelData.start
-                            sweepAngle: seg.modelData.sweep
-                        }
-                    }
-                    ShapePath {
-                        fillColor:   "transparent"
-                        strokeColor: seg.fillTo <= 0 ? "transparent"
-                                   : seg.index < root.step ? Qt.alpha(Theme.accent, 0.45) : Theme.accent
-                        strokeWidth: ring.stroke
-                        capStyle:    ShapePath.RoundCap
-                        PathAngleArc {
-                            centerX: ring.size / 2; centerY: ring.size / 2
-                            radiusX: ring.r;        radiusY: ring.r
-                            startAngle: seg.modelData.start
-                            sweepAngle: seg.modelData.sweep * seg.fillTo
-                        }
-                    }
-                }
-            }
+            size:      56
+            thickness: 5
+            steps:     root.steps
+            step:      root.step
+            frac:      Svc.Timers.progress(root.timer)
 
             Text {
                 anchors.centerIn: parent
                 text:           "\u{F051F}"
                 font.family:    Theme.iconFont
-                font.pixelSize: Math.round(ring.size * 0.3)
+                font.pixelSize: 17
                 color:          Theme.accentBlue
             }
         }

@@ -170,54 +170,12 @@ Item {
         }
     }
 
-    Column {
+    NotifText {
         id: textCol
-        x:       62
-        y:       12
-        width:   root.width - 62 - 34
-        spacing: 3
-
-        Row {
-            spacing: 6
-            Text {
-                text:               root.app.toUpperCase()
-                font.family:        Theme.textFont
-                font.pixelSize:     10
-                font.weight:        700
-                font.letterSpacing: 0.6
-                color:              root.tint
-            }
-            Text {
-                text:           "now"
-                font.family:    Theme.textFont
-                font.pixelSize: 10
-                color:          Qt.alpha(Theme.fgMain, 0.5)
-            }
-        }
-        Text {
-            width:            parent.width
-            text:             root.summary
-            textFormat:       Text.PlainText
-            font.family:      Theme.textFont
-            font.pixelSize:   13
-            font.weight:      700
-            color:            Theme.fgMain
-            wrapMode:         Text.Wrap
-            elide:            Text.ElideRight
-            maximumLineCount: 2
-        }
-        Text {
-            width:            parent.width
-            visible:          root.body !== ""
-            text:             root.body
-            textFormat:       Text.PlainText
-            font.family:      Theme.textFont
-            font.pixelSize:   12
-            color:            Qt.alpha(Theme.fgMain, 0.62)
-            wrapMode:         Text.Wrap
-            elide:            Text.ElideRight
-            maximumLineCount: 2
-        }
+        notif: root
+        x:     62
+        y:     12
+        width: root.width - 62 - 34
     }
 
     DismissButton {
@@ -228,24 +186,12 @@ Item {
         onClicked: Svc.NotificationService.dismissPopup(root.notifId)
     }
 
-    Row {
+    NotifActions {
         readonly property real open: Math.max(0, Math.min(1, (root.slotH - root.collapsedH) / 38))
+        notif:   root
         x:       62
         y:       textCol.y + textCol.height + 8
-        spacing: 6
         opacity: open
         visible: open > 0.01
-
-        Repeater {
-            model: root.parsedActions
-            delegate: ActionChip {
-                required property var modelData
-                text: modelData.label
-                onClicked: {
-                    Svc.NotificationService.invokeAction(root.notifId, modelData.id)
-                    Svc.NotificationService.dismissPopup(root.notifId)
-                }
-            }
-        }
     }
 }

@@ -9,5 +9,7 @@ PanelRow 1.0 panel/PanelRow.qml
 
 PopupFeed 1.0 shared/PopupFeed.qml
 NotifIcon 1.0 shared/NotifIcon.qml
+NotifText 1.0 shared/NotifText.qml
+NotifActions 1.0 shared/NotifActions.qml
 ActionChip 1.0 shared/ActionChip.qml
 DismissButton 1.0 shared/DismissButton.qml

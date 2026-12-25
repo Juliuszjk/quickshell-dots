@@ -6,6 +6,7 @@ CalendarHeader 1.0 CalendarHeader.qml
 WeekView 1.0 WeekView.qml
 MonthView 1.0 MonthView.qml
 DayTimeline 1.0 DayTimeline.qml
+HourGrid 1.0 HourGrid.qml
 TimeBlock 1.0 TimeBlock.qml
 TypeChip 1.0 TypeChip.qml
 NowLine 1.0 NowLine.qml

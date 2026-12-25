@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import "../../theme.js" as Theme
 import "../../services" as Svc
 import "../../utils"
+import "../spotlight/components/timers"
 
 // DoneView — the curtain's content (round-3 mockup C): one finished timer as a
 // big ring beside its name, how long it ran, the alarm counter and +1 min /
@@ -100,56 +101,24 @@ Item {
 
         implicitHeight: Theme.btnH
 
-        PopButton {
+        ActionButton {
             width: btns.unit
             text:  btns.alarm ? "Snooze 5" : "+1 min"
             onClicked: btns.alarm ? root.snooze(btns.timer.id, 5) : root.addTime(btns.timer.id, 60)
         }
-        PopButton {
+        ActionButton {
             x:     btns.unit + 10
             width: btns.unit
             text:  btns.alarm ? "10 min" : "+5 min"
             onClicked: btns.alarm ? root.snooze(btns.timer.id, 10) : root.addTime(btns.timer.id, 300)
         }
-        PopButton {
+        ActionButton {
             x:       2 * btns.unit + 20
             width:   btns.width - x
             primary: true
             icon:    btns.checkIcon ? "\u{F012C}" : ""
             text:    btns.alarm ? "Stop" : "Dismiss"
             onClicked: btns.alarm ? root.stop(btns.timer.id) : root.dismiss(btns.timer.id)
-        }
-    }
-
-    component Key: Row {
-        id: keyRow
-        property string key:   ""
-        property string label: ""
-        spacing: 4
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width:        keyText.implicitWidth + 10
-            height:       keyText.implicitHeight + 2
-            radius:       6
-            color:        Theme.bgItem
-            border.width: 1
-            border.color: Theme.outline
-            Text {
-                id: keyText
-                anchors.centerIn: parent
-                text:           keyRow.key
-                font.family:    Theme.textFont
-                font.pixelSize: 11
-                color:          Theme.fgMain
-            }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text:           keyRow.label
-            font.family:    Theme.textFont
-            font.pixelSize: 12
-            color:          Theme.fgMuted
-            opacity:        0.75
         }
     }
 
@@ -209,18 +178,18 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     visible: !root.isAlarm(info.t)
                     spacing: 14
-                    Key { key: "Enter"; label: "dismiss" }
-                    Key { key: "+";     label: "1 min" }
-                    Key { key: "5";     label: "+5 min" }
-                    Key { key: "Esc";   label: "hide" }
+                    KeyHint { keys: "Enter"; label: "dismiss" }
+                    KeyHint { keys: "+";     label: "1 min" }
+                    KeyHint { keys: "5";     label: "+5 min" }
+                    KeyHint { keys: "Esc";   label: "hide" }
                 }
                 Row {
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.isAlarm(info.t)
                     spacing: 14
-                    Key { key: "Enter"; label: "stop" }
-                    Key { key: "S";     label: "snooze 5 min" }
-                    Key { key: "Esc";   label: "hide" }
+                    KeyHint { keys: "Enter"; label: "stop" }
+                    KeyHint { keys: "S";     label: "snooze 5 min" }
+                    KeyHint { keys: "Esc";   label: "hide" }
                 }
             }
         }

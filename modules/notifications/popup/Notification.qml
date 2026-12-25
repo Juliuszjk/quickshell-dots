@@ -191,56 +191,14 @@ Item {
                 critical: root.critical
             }
 
-            Column {
+            NotifText {
                 id: textCol
+                notif:   root
                 x:       66
                 y:       14
                 width:   (root.stack ? root.stack.cardW : 340) - 106
-                spacing: 3
                 opacity: root.textO
                 transform: Translate { x: (1 - root.textO) * 10 }
-
-                Row {
-                    spacing: 6
-                    Text {
-                        text:               root.app.toUpperCase()
-                        font.family:        Theme.textFont
-                        font.pixelSize:     10
-                        font.weight:        700
-                        font.letterSpacing: 0.6
-                        color:              root.tint
-                    }
-                    Text {
-                        text:           "now"
-                        font.family:    Theme.textFont
-                        font.pixelSize: 10
-                        color:          Qt.alpha(Theme.fgMain, 0.5)
-                    }
-                }
-                Text {
-                    width:            parent.width
-                    text:             root.summary
-                    textFormat:       Text.PlainText
-                    font.family:      Theme.textFont
-                    font.pixelSize:   13
-                    font.weight:      700
-                    color:            Theme.fgMain
-                    wrapMode:         Text.Wrap
-                    elide:            Text.ElideRight
-                    maximumLineCount: 2
-                }
-                Text {
-                    width:            parent.width
-                    visible:          root.body !== ""
-                    text:             root.body
-                    textFormat:       Text.PlainText
-                    font.family:      Theme.textFont
-                    font.pixelSize:   12
-                    color:            Qt.alpha(Theme.fgMain, 0.62)
-                    wrapMode:         Text.Wrap
-                    elide:            Text.ElideRight
-                    maximumLineCount: 2
-                }
             }
 
             DismissButton {
@@ -251,25 +209,13 @@ Item {
                 onClicked: Svc.NotificationService.dismissPopup(root.notifId)
             }
 
-            Row {
+            NotifActions {
+                notif:   root
                 x:       66
                 y:       textCol.y + textCol.height + 10
-                spacing: 6
                 opacity: root.actO
                 visible: opacity > 0.01
                 transform: Translate { y: (1 - root.actO) * -6 }
-
-                Repeater {
-                    model: root.parsedActions
-                    delegate: ActionChip {
-                        required property var modelData
-                        text: modelData.label
-                        onClicked: {
-                            Svc.NotificationService.invokeAction(root.notifId, modelData.id)
-                            Svc.NotificationService.dismissPopup(root.notifId)
-                        }
-                    }
-                }
             }
 
             // Time left, inset so it stays clear of the rounded corners

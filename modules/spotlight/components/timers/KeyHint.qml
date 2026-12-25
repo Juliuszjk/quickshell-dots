@@ -2,7 +2,7 @@ import QtQuick
 import "../../../../theme.js" as Theme
 
 // KeyHint — a key cap and what it does, for the footers of the timer and
-// stopwatch views (same look as GifView's hints).
+// stopwatch views, the GIF view and the finished-timer popup.
 
 Row {
     id: root
@@ -32,6 +32,7 @@ Row {
         }
     }
     Text {
+        visible:        root.label !== ""
         anchors.verticalCenter: parent.verticalCenter
         text:           root.label
         font.family:    Theme.textFont
