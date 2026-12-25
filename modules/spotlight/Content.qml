@@ -56,9 +56,11 @@ Item {
     // The rebuilt model can hold a different row at the same index
     function syncSelectedAction() {
         const i = root.selectedIndex
-        const action = i >= 0 && i < search.model.count ? search.model.get(i).action : ""
+        const row    = i >= 0 && i < search.model.count ? search.model.get(i) : null
+        const action = row ? row.action : ""
         if (action !== root.selectedAction) root.pickedAction = -1
-        root.selectedAction = action
+        root.selectedAction  = action
+        root.selectedSession = row && row.type === "claude" ? search.claude.sessionId(action) : ""
     }
 
     // ── CLAUDE CONVERSATIONS ──────────────────────────────────────────────────
@@ -66,18 +68,20 @@ Item {
     property int  pickedAction: -1
     property bool renaming:     false   // the selected row's title is a text field
 
-    readonly property string selectedSession: search.claude.sessionId(selectedAction)
+    property string selectedSession: ""   // id of the selected conversation, set with selectedAction
 
     function handleRowKey(e) {
         if (root.selectedSession === "") return false
         if (e.key === Qt.Key_F2) { root.beginRename(); return true }
         if (e.modifiers & ~Qt.KeypadModifier) return false
-        if (e.key === Qt.Key_Left && root.pickedAction >= 0) { root.pickedAction--; return true }
-        if (e.key === Qt.Key_Right && inputField.input.cursorPosition === inputField.text.length) {
-            root.pickedAction = Math.min(root.pickedAction + 1, 1)
-            return true
-        }
-        return false
+        const left  = e.key === Qt.Key_Left && root.pickedAction >= 0
+        const right = e.key === Qt.Key_Right && inputField.input.cursorPosition === inputField.text.length
+        if (!left && !right) return false
+        // A button unfolding under a resting pointer would take the pick over
+        root.blockMouse = true
+        mouseBlockTimer.restart()
+        root.pickedAction = left ? root.pickedAction - 1 : Math.min(root.pickedAction + 1, 1)
+        return true
     }
 
     function runRowAction(button) {
@@ -170,6 +174,7 @@ Item {
 
     // ── SHOW / HIDE ───────────────────────────────────────────────────────────
     function show(mode) {
+        if (root.renaming) root.endRename(false)
         spotlight.visible = true
         root.sleepMouse()
         root.activeMode   = ""

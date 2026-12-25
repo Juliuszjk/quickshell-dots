@@ -33,8 +33,8 @@ def last(data, kind, field):
         return ""
 
 
-# The user's own title can be anywhere in the file: Claude does not repeat it at the
-# end, as it does with its own titles
+# The user's own title can be anywhere in the file: Claude does not always repeat it
+# near the end, as it does with its own titles
 def custom_title(path, known):
     scanned, title = known
     with open(path, "rb") as f:
@@ -76,11 +76,14 @@ def list_sessions():
         except Exception:
             pass
     if titles != cache:
-        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        tmp = f"{CACHE}.{os.getpid()}"
-        with open(tmp, "w") as f:
-            json.dump(titles, f)
-        os.replace(tmp, CACHE)
+        try:
+            os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+            tmp = f"{CACHE}.{os.getpid()}"
+            with open(tmp, "w") as f:
+                json.dump(titles, f)
+            os.replace(tmp, CACHE)
+        except OSError as e:
+            print(f"claude-sessions: title cache not saved: {e}", file=sys.stderr)
     out.sort(key=lambda s: -s["time"])
     print(json.dumps(out))
 
