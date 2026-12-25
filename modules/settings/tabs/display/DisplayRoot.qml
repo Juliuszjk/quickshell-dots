@@ -17,58 +17,57 @@ Item {
     readonly property string themeLua: Svc.HyprConfig.themeLua
     readonly property string idleConf: Svc.HyprConfig.idleConf
 
-    readonly property var cmds: ({
-        get readAll() {
-            const L = ctx.themeLua, I = ctx.hyprLua, D = ctx.idleConf
-            const getn = Svc.HyprConfig.getn
-            const geti =
-                "geti() { grep -A3 \"$1\" '" + D + "' | grep -oP '(?<=timeout = )\\d+' | head -1; }\n"
-            return getn + geti
-                + "echo \"gin:$(getn general     gaps_in              '" + L + "')\"\n"
-                + "echo \"gout:$(getn general     gaps_out             '" + L + "')\"\n"
-                + "echo \"bsz:$(getn general     border_size          '" + L + "')\"\n"
-                + "echo \"rob:$(getn general     resize_on_border     '" + L + "')\"\n"
-                + "echo \"tear:$(getn general     allow_tearing        '" + L + "')\"\n"
-                + "echo \"round:$(getn decoration  rounding             '" + L + "')\"\n"
-                + "echo \"aop:$(getn decoration  active_opacity       '" + L + "')\"\n"
-                + "echo \"iop:$(getn decoration  inactive_opacity     '" + L + "')\"\n"
-                + "echo \"shad:$(getn shadow      enabled              '" + L + "')\"\n"
-                + "echo \"blur:$(getn blur        enabled              '" + L + "')\"\n"
-                + "echo \"sens:$(getn input       sensitivity          '" + I + "')\"\n"
-                + "echo \"rrate:$(getn input       repeat_rate          '" + I + "')\"\n"
-                + "echo \"rdel:$(getn input       repeat_delay         '" + I + "')\"\n"
-                + "echo \"nlock:$(getn input       numlock_by_default   '" + I + "')\"\n"
-                + "echo \"nscr:$(getn touchpad    natural_scroll       '" + I + "')\"\n"
-                + "echo \"sfac:$(getn touchpad    scroll_factor        '" + I + "')\"\n"
-                + "echo \"vrr:$(getn misc        vrr                  '" + I + "')\"\n"
-                + "echo \"vfr:$(getn debug       vfr                  '" + I + "')\"\n"
-                + "echo \"anim:$(getn animations  enabled              '" + L + "')\"\n"
-                + "echo \"nrs:$(getn render      new_render_scheduling '" + I + "')\"\n"
-                + "echo \"ds:$(getn render      direct_scanout       '" + I + "')\"\n"
-                + "echo \"cm:$(getn render      cm_enabled           '" + I + "')\"\n"
-                + "echo \"rpow:$(getn decoration rounding_power      '" + L + "')\"\n"
-                + "echo \"srange:$(getn shadow   range                '" + L + "')\"\n"
-                + "echo \"bsize:$(getn blur      size                 '" + L + "')\"\n"
-                + "echo \"bpass:$(getn blur      passes               '" + L + "')\"\n"
-                + "echo \"bvib:$(getn blur       vibrancy             '" + L + "')\"\n"
-                + "echo \"bxray:$(getn blur      xray                 '" + L + "')\"\n"
-                + "echo \"bpop:$(getn blur       popups               '" + L + "')\"\n"
-                + "echo \"bspec:$(getn blur      special              '" + L + "')\"\n"
-                + "echo \"layout:$(getn general  layout               '" + L + "')\"\n"
-                + "echo \"psplit:$(getn dwindle  preserve_split       '" + I + "')\"\n"
-                + "echo \"mstat:$(getn master    new_status           '" + I + "')\"\n"
-                + "echo \"accel:$(getn input     accel_profile        '" + I + "')\"\n"
-                + "echo \"slr:$(getn misc        allow_session_lock_restore '" + I + "')\"\n"
-                + "echo \"fzs:$(getn xwayland    force_zero_scaling   '" + I + "')\"\n"
-                + "echo \"foa:$(getn misc        focus_on_activate    '" + I + "')\"\n"
-                + "echo \"mmd:$(getn misc        mouse_move_enables_dpms '" + I + "')\"\n"
-                + "echo \"kmd:$(getn misc        key_press_enables_dpms '" + I + "')\"\n"
-                + "echo \"sw:$(getn misc        enable_swallow       '" + I + "')\"\n"
-                + "echo \"idim:$(geti  '=== MONITOR DIM ===')\"\n"
-                + "echo \"ilock:$(geti '=== LOCKSCREEN ===')\"\n"
-                + "echo \"ioff:$(geti  '=== TURN OFF SCREEN ===')\"\n"
-        }
-    })
+    // Every option read from the config files: the property here, its section and key.
+    // With `map` the property is an index into that list, looked up by `name`
+    readonly property var options: [
+        { prop: "gapsIn",           at: "general gaps_in",                      file: ctx.themeLua },
+        { prop: "gapsOut",          at: "general gaps_out",                     file: ctx.themeLua },
+        { prop: "borderSize",       at: "general border_size",                  file: ctx.themeLua },
+        { prop: "resizeOnBorder",   at: "general resize_on_border",             file: ctx.themeLua },
+        { prop: "allowTearing",     at: "general allow_tearing",                file: ctx.themeLua },
+        { prop: "rounding",         at: "decoration rounding",                  file: ctx.themeLua },
+        { prop: "activeOpacity",    at: "decoration active_opacity",            file: ctx.themeLua },
+        { prop: "inactiveOpacity",  at: "decoration inactive_opacity",          file: ctx.themeLua },
+        { prop: "shadowOn",         at: "shadow enabled",                       file: ctx.themeLua },
+        { prop: "blurOn",           at: "blur enabled",                         file: ctx.themeLua },
+        { prop: "sensitivity",      at: "input sensitivity",                    file: ctx.hyprLua },
+        { prop: "repeatRate",       at: "input repeat_rate",                    file: ctx.hyprLua },
+        { prop: "repeatDelay",      at: "input repeat_delay",                   file: ctx.hyprLua },
+        { prop: "numlockDefault",   at: "input numlock_by_default",             file: ctx.hyprLua },
+        { prop: "naturalScroll",    at: "touchpad natural_scroll",              file: ctx.hyprLua },
+        { prop: "scrollFactor",     at: "touchpad scroll_factor",               file: ctx.hyprLua },
+        { prop: "vrrMode",          at: "misc vrr",                             file: ctx.hyprLua },
+        { prop: "vfr",              at: "debug vfr",                            file: ctx.hyprLua },
+        { prop: "animationsOn",     at: "animations enabled",                   file: ctx.themeLua },
+        { prop: "newRenderSched",   at: "render new_render_scheduling",         file: ctx.hyprLua },
+        { prop: "scanoutMode",      at: "render direct_scanout",                file: ctx.hyprLua },
+        { prop: "colourManagement", at: "render cm_enabled",                    file: ctx.hyprLua },
+        { prop: "roundingPower",    at: "decoration rounding_power",            file: ctx.themeLua },
+        { prop: "shadowRange",      at: "shadow range",                         file: ctx.themeLua },
+        { prop: "blurSize",         at: "blur size",                            file: ctx.themeLua },
+        { prop: "blurPasses",       at: "blur passes",                          file: ctx.themeLua },
+        { prop: "blurVibrancy",     at: "blur vibrancy",                        file: ctx.themeLua },
+        { prop: "blurXray",         at: "blur xray",                            file: ctx.themeLua },
+        { prop: "blurPopups",       at: "blur popups",                          file: ctx.themeLua },
+        { prop: "blurSpecial",      at: "blur special",                         file: ctx.themeLua },
+        { prop: "layoutMode",       at: "general layout",                       file: ctx.themeLua, map: ctx.layoutsMap },
+        { prop: "preserveSplit",    at: "dwindle preserve_split",               file: ctx.hyprLua },
+        { prop: "newStatus",        at: "master new_status",                    file: ctx.hyprLua, map: ctx.newStatusMap },
+        { prop: "accelMode",        at: "input accel_profile",                  file: ctx.hyprLua, map: ctx.accelMap },
+        { prop: "lockRestore",      at: "misc allow_session_lock_restore",      file: ctx.hyprLua },
+        { prop: "forceZeroScaling", at: "xwayland force_zero_scaling",          file: ctx.hyprLua },
+        { prop: "focusOnActivate",  at: "misc focus_on_activate",               file: ctx.hyprLua },
+        { prop: "mouseDpms",        at: "misc mouse_move_enables_dpms",         file: ctx.hyprLua },
+        { prop: "keyDpms",          at: "misc key_press_enables_dpms",          file: ctx.hyprLua },
+        { prop: "swallowing",       at: "misc enable_swallow",                  file: ctx.hyprLua }
+    ]
+    // hypridle.conf: the `timeout` under each "=== SECTION ===" marker
+    readonly property var idleOptions: ({ idleDim: "MONITOR DIM", idleLock: "LOCKSCREEN", idleOff: "TURN OFF SCREEN" })
+
+    readonly property string readAll: Svc.HyprConfig.getn
+        + "geti() { grep -A3 \"=== $1 ===\" '" + ctx.idleConf + "' | grep -oP '(?<=timeout = )\\d+' | head -1; }\n"
+        + options.map(o => `echo "${o.prop}:$(getn ${o.at} '${o.file}')"`).join("\n") + "\n"
+        + Object.keys(idleOptions).map(p => `echo "${p}:$(geti '${idleOptions[p]}')"`).join("\n")
 
     readonly property var nightModesMap: [
         { l: "Day", i: "󰖨", v: 0 },
@@ -196,62 +195,16 @@ Item {
     Process {
         id: procReadAll
         running: false
-        command: ["bash", "-c", ctx.cmds.readAll]
+        command: ["bash", "-c", ctx.readAll]
         stdout: StdioCollector {
             onStreamFinished: {
-                String(text).trim().split("\n").forEach(function(l) {
-                    const p = l.split(":")
-                    if (p.length < 2) return
-                    const k = p[0]
-                    const sv = p.slice(1).join(":")
-                    const iv = parseInt(sv, 10)
-                    const fv = parseFloat(sv)
-                    const bv = (sv.trim() === "1" || sv.trim() === "true")
-
-                    if (k === "vrr") ctx.vrrMode = isNaN(iv) ? 0 : iv
-                    else if (k === "vfr") ctx.vfr = bv
-                    else if (k === "anim") ctx.animationsOn = bv
-                    else if (k === "blur") ctx.blurOn = bv
-                    else if (k === "shad") ctx.shadowOn = bv
-                    else if (k === "nrs") ctx.newRenderSched = bv
-                    else if (k === "ds") ctx.scanoutMode = isNaN(iv) ? 0 : iv
-                    else if (k === "cm") ctx.colourManagement = bv
-                    else if (k === "rpow") ctx.roundingPower = isNaN(fv) ? 2 : fv
-                    else if (k === "srange") ctx.shadowRange = isNaN(iv) ? 4 : iv
-                    else if (k === "bsize") ctx.blurSize = isNaN(iv) ? 5 : iv
-                    else if (k === "bpass") ctx.blurPasses = isNaN(iv) ? 3 : iv
-                    else if (k === "bvib") ctx.blurVibrancy = isNaN(fv) ? 0.17 : fv
-                    else if (k === "bxray") ctx.blurXray = bv
-                    else if (k === "bpop") ctx.blurPopups = bv
-                    else if (k === "bspec") ctx.blurSpecial = bv
-                    else if (k === "psplit") ctx.preserveSplit = bv
-                    else if (k === "slr") ctx.lockRestore = bv
-                    else if (k === "layout") ctx.layoutMode = Math.max(0, ctx.layoutsMap.findIndex(m => m.name === ctx.unquote(sv)))
-                    else if (k === "mstat") ctx.newStatus = Math.max(0, ctx.newStatusMap.findIndex(m => m.name === ctx.unquote(sv)))
-                    else if (k === "accel") ctx.accelMode = Math.max(0, ctx.accelMap.findIndex(m => m.name === ctx.unquote(sv)))
-                    else if (k === "fzs") ctx.forceZeroScaling = bv
-                    else if (k === "foa") ctx.focusOnActivate = bv
-                    else if (k === "mmd") ctx.mouseDpms = bv
-                    else if (k === "kmd") ctx.keyDpms = bv
-                    else if (k === "sw") ctx.swallowing = bv
-                    else if (k === "round") ctx.rounding = isNaN(iv) ? 10 : iv
-                    else if (k === "aop") ctx.activeOpacity = isNaN(fv) ? 1.0 : fv
-                    else if (k === "iop") ctx.inactiveOpacity = isNaN(fv) ? 0.9 : fv
-                    else if (k === "gin") ctx.gapsIn = isNaN(iv) ? 5 : iv
-                    else if (k === "gout") ctx.gapsOut = isNaN(iv) ? 10 : iv
-                    else if (k === "bsz") ctx.borderSize = isNaN(iv) ? 1 : iv
-                    else if (k === "rob") ctx.resizeOnBorder = bv
-                    else if (k === "tear") ctx.allowTearing = bv
-                    else if (k === "sens") ctx.sensitivity = isNaN(fv) ? 0.45 : fv
-                    else if (k === "sfac") ctx.scrollFactor = isNaN(fv) ? 0.4 : fv
-                    else if (k === "rrate") ctx.repeatRate = isNaN(iv) ? 40 : iv
-                    else if (k === "rdel") ctx.repeatDelay = isNaN(iv) ? 600 : iv
-                    else if (k === "nscr") ctx.naturalScroll = bv
-                    else if (k === "nlock") ctx.numlockDefault = bv
-                    else if (k === "idim") ctx.idleDim = isNaN(iv) ? 1800 : iv
-                    else if (k === "ilock") ctx.idleLock = isNaN(iv) ? 1200 : iv
-                    else if (k === "ioff") ctx.idleOff = isNaN(iv) ? 2400 : iv
-                })
+                for (const line of text.trim().split("\n")) {
+                    const i = line.indexOf(":"), prop = line.slice(0, i), raw = line.slice(i + 1).trim()
+                    const map = ctx.options.find(o => o.prop === prop)?.map
+                    if (map)                               ctx[prop] = Math.max(0, map.findIndex(m => m.name === ctx.unquote(raw)))
+                    else if (typeof ctx[prop] === "boolean") ctx[prop] = raw === "1" || raw === "true"
+                    else if (!isNaN(parseFloat(raw)))      ctx[prop] = parseFloat(raw)   // missing: the default stays
+                }
             }
         }
     }

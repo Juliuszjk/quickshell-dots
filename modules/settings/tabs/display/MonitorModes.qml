@@ -1,6 +1,6 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
+import "../../../../services" as Svc
 
 // MonitorModes — the monitor list and the two-step resolution / refresh-rate picker
 // for Settings → Display → Monitor. Picking a resolution narrows the rates (and the
@@ -28,49 +28,30 @@ Item {
 
     // ── READERS ───────────────────────────────────────────────────────────────
     Process {
-        id: procMonInfo
-        command: ["bash", "-c", "hyprctl -j monitors 2>/dev/null | jq -r '.[] | \"\\(.name)|\\(.width)x\\(.height)|\\(.refreshRate|floor)\"'"]
+        id: query
+        command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = String(text).trim().split("\n").filter(l => l.length > 0)
                 let mons = []
-                let foundCurrent = false
-                lines.forEach(l => {
-                    const p = l.split("|")
-                    if (p.length >= 3) {
-                        mons.push({ name: p[0], res: p[1], hz: parseInt(p[2], 10) })
-                        if (p[0] === root.monitorName) foundCurrent = true
-                    }
-                })
-                root.monitors = mons
-                if (mons.length > 0 && (!root.monitorName || !foundCurrent)) {
-                    root.monitorName = mons[0].name
-                    root.monitorRes  = mons[0].res
-                    root.monitorHz   = mons[0].hz
-                }
-                Qt.callLater(root.loadModes)
+                try { mons = JSON.parse(text) } catch (e) { return }
+                root.monitors = mons.map(m => ({
+                    name:  m.name,
+                    res:   m.width + "x" + m.height,
+                    hz:    Math.round(m.refreshRate),
+                    modes: m.availableModes.map(s => ({ res: s.split("@")[0], hz: Math.round(parseFloat(s.split("@")[1])) }))
+                }))
+                root._show(root.monitors.find(m => m.name === root.monitorName) ?? root.monitors[0])
             }
         }
     }
 
-    Process {
-        id: procModes
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = String(text).trim().split("\n").filter(l => l.length > 0)
-                let parsedModes = []
-                lines.forEach(l => {
-                    const m = l.match(/^(\d+x\d+)@([\d.]+)/)
-                    if (!m) return
-                    const res = m[1]
-                    const hz  = Math.floor(parseFloat(m[2]))
-                    if (!parsedModes.some(pm => pm.res === res && pm.hz === hz))
-                        parsedModes.push({ res: res, hz: hz })
-                })
-                root.allModes = parsedModes
-                root.updateVisibleModes()
-            }
-        }
+    function _show(mon) {
+        if (!mon) return
+        root.monitorName = mon.name
+        root.monitorRes  = mon.res
+        root.monitorHz   = mon.hz
+        root.allModes    = mon.modes
+        root.updateVisibleModes()
     }
 
     Timer {
@@ -80,26 +61,13 @@ Item {
         onTriggered: root.refresh()
     }
 
-    function refresh() { procMonInfo.running = true }
-
-    function loadModes() {
-        if (!root.monitorName) return
-        procModes.command = ["bash", "-c",
-            "hyprctl -j monitors 2>/dev/null | jq -r --arg n \"$1\" '.[] | select(.name == $n) | .availableModes[]' 2>/dev/null | sort -t@ -k2 -rn | uniq",
-            "modes", root.monitorName]
-        procModes.running = true
-    }
+    function refresh() { query.running = true }
 
     // ── SELECTION ─────────────────────────────────────────────────────────────
     function selectMonitor(name) {
-        const mon = root.monitors.find(m => m.name === name)
-        if (!mon) return
-        root.monitorName = mon.name
-        root.monitorRes  = mon.res
-        root.monitorHz   = mon.hz
-        root.stagedRes   = ""
-        root.stagedHz    = 0
-        root.loadModes()
+        root.stagedRes = ""
+        root.stagedHz  = 0
+        root._show(root.monitors.find(m => m.name === name))
     }
 
     function selectRes(r) {
@@ -134,10 +102,7 @@ Item {
     // ── APPLY ─────────────────────────────────────────────────────────────────
     function checkAndApply() {
         if (root.stagedRes !== "" && root.stagedHz !== 0) {
-            const mode = root.stagedRes + "@" + root.stagedHz
-            Quickshell.execDetached(["hyprctl", "eval",
-                "hl.monitor({ output = '" + root.monitorName + "', mode = '" + mode + "', position = 'auto', scale = '1' })"])
-            Quickshell.execDetached([Quickshell.shellDir + "/scripts/set-monitor-mode", root.monitorName, mode])
+            Svc.HyprConfig.setMonitorMode(root.monitorName, root.stagedRes + "@" + root.stagedHz)
 
             root.monitorRes = root.stagedRes
             root.monitorHz  = root.stagedHz

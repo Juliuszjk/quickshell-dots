@@ -25,14 +25,7 @@ Rectangle {
     Timer {
         id:       pendingTimer
         interval: 1400
-        onTriggered: root._pendingToggle = false
-    }
-
-    Connections {
-        target: root.player
-        function onPlaybackStateChanged() {
-            if (!root._pendingToggle && root.player) root._uiPlaying = root.player.isPlaying
-        }
+        onTriggered: { root._pendingToggle = false; root._uiPlaying = root.isPlaying }
     }
 
     // ── LOOK ──────────────────────────────────────────────────────────────────

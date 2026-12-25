@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // HyprConfig — paths of the Hyprland config files, the one shell helper that reads
 // a value from them, and the writers used by Settings → Display.
@@ -32,7 +33,21 @@ Singleton {
     )
 
     // ── WRITERS ───────────────────────────────────────────────────────────────
-    function run(cmd) { Quickshell.execDetached(["bash", "-c", cmd]) }
+    // One at a time, newest command per `key` only: a dragged slider writes on every
+    // move, and parallel rewrites of one file could end with an older value
+    property var _queue: ({})
+    function run(key, cmd) {
+        root._queue[key] = cmd
+        if (!writer.running) root._next()
+    }
+    function _next() {
+        const key = Object.keys(root._queue)[0]
+        if (key === undefined) return
+        writer.command = ["bash", "-c", root._queue[key]]
+        delete root._queue[key]
+        writer.running = true
+    }
+    Process { id: writer; onExited: root._next() }
 
     // "decoration:blur:enabled", true → "decoration = { blur = { enabled = true } }"
     function luaNested(parts, value) {
@@ -68,24 +83,32 @@ Singleton {
     function writeConf(path, value, file) {
         const parts   = path.split(":").map(p => p.trim())
         const keyword = parts[parts.length - 1]
-        if (parts.length >= 2) root.run(root.sedWriteNested(parts[parts.length - 2], keyword, value, file))
-        else                   root.run(root.sedWrite(keyword, value, file))
+        root.run(path, parts.length >= 2 ? root.sedWriteNested(parts[parts.length - 2], keyword, value, file)
+                                         : root.sedWrite(keyword, value, file))
     }
 
     function setLive(path, value, file) {
-        root.run(root.evalCmd(path, value))
+        root.run("live " + path, root.evalCmd(path, value))
         root.writeConf(path, value, file)
     }
 
     // A string option (layout, accel_profile…): single quotes for hyprctl eval
     // (it's inside a double-quoted shell argument), double quotes in the file
     function setLiveString(path, value, file) {
-        root.run(root.evalCmd(path, "'" + value + "'"))
+        root.run("live " + path, root.evalCmd(path, "'" + value + "'"))
         root.writeConf(path, '"' + value + '"', file)
     }
 
     // hypridle.conf: the `timeout` two lines below the "=== SECTION ===" marker
     function setIdleTimeout(section, value) {
-        root.run("sed -i '/" + section + "/{n;n;s/timeout\\s*=.*/timeout = " + value + "/}' \"" + root.idleConf + "\" && killall hypridle 2>/dev/null; hypridle & disown")
+        root.run(section, "sed -i '/" + section + "/{n;n;s/timeout\\s*=.*/timeout = " + value + "/}' \"" + root.idleConf + "\" && killall hypridle 2>/dev/null; setsid -f hypridle >/dev/null 2>&1")
+    }
+
+    // ── MONITOR ───────────────────────────────────────────────────────────────
+    // mode: "2560x1600@240"; applied now and saved to hyprland.lua
+    function setMonitorMode(output, mode) {
+        Quickshell.execDetached(["hyprctl", "eval",
+            "hl.monitor({ output = '" + output + "', mode = '" + mode + "', position = 'auto', scale = '1' })"])
+        Quickshell.execDetached([Quickshell.shellDir + "/scripts/set-monitor-mode", output, mode])
     }
 }

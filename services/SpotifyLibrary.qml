@@ -184,7 +184,6 @@ Singleton {
             const shown = root.playlist ? root._key(root.playlist) : ""
             for (const key of Object.keys(cache))
                 if (key.startsWith("playlist:") && key !== shown && !cache[key].unavailable) delete cache[key]
-            root._cache = cache
         })
     }
 
@@ -192,9 +191,7 @@ Singleton {
     // would lose its paging) and count are read again
     function likedChanged() {
         if (root.playlist?.id !== "liked") {
-            const cache = root._cache
-            delete cache["playlist:liked"]
-            root._cache = cache
+            delete root._cache["playlist:liked"]
         }
         root.playlistsAt = 0
     }
@@ -467,9 +464,7 @@ Singleton {
                     root.playlist = Object.assign({}, p, c.details)
                 }
             }
-            const cache = root._cache
-            cache[key] = c
-            root._cache = cache
+            root._cache[key] = c
             if (root.filter !== "") {
                 if (res.error === "unavailable") root._applyFilter()
                 else root._filterInto(res.items ?? [], c.items.length - (res.items ?? []).length)
@@ -528,9 +523,7 @@ Singleton {
             if (!res) return
             root.artistData = res
             if (res.error) return
-            const cache = root._artistCache
-            cache[a.id] = res
-            root._artistCache = cache
+            root._artistCache[a.id] = res
         })
     }
 
@@ -643,9 +636,6 @@ Singleton {
                 c.items = res.tracks
                 c.total = res.tracks.length
                 c.at = res.at
-                const cache = root._cache
-                cache[key] = c
-                root._cache = cache
             }
             if (root.playlist && root._key(root.playlist) === key && root.unavailable) {
                 root.tracks.clear()

@@ -1,9 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../../../theme.js" as Theme
+import "../../../services" as Svc
 import "../shared"
 
 // RefreshTile — the focused monitor's refresh rate, one chip per rate it offers
@@ -43,10 +42,7 @@ Tile {
     }
 
     function apply(hz) {
-        const mode = root.res + "@" + hz
-        Quickshell.execDetached(["hyprctl", "eval",
-            "hl.monitor({ output = '" + root.monitor + "', mode = '" + mode + "', position = 'auto', scale = '1' })"])
-        Quickshell.execDetached([Quickshell.shellDir + "/scripts/set-monitor-mode", root.monitor, mode])
+        Svc.HyprConfig.setMonitorMode(root.monitor, root.res + "@" + hz)
         root.hz = hz
         reload.restart()
     }

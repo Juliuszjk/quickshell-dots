@@ -371,7 +371,6 @@ Scope {
                             Layout.preferredWidth:  body.tabWidth
                             Layout.preferredHeight: item ? item.implicitHeight : 0
                             sourceComponent: Pages.ToolsTab {
-                                active:    root.open
                                 maxHeight: body.tabHeight
                                 onAfterClose: fn => root.runAfterClose(fn)
                             }

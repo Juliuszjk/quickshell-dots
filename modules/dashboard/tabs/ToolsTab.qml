@@ -16,16 +16,12 @@ import "../tools"
 RowLayout {
     id: root
 
-    property bool active: true
     property real maxHeight: 500   // the Dashboard tab's height
 
     signal afterClose(var fn)
 
     implicitHeight: Math.max(root.maxHeight, side.implicitHeight)
     spacing: Theme.gapCard
-
-    onActiveChanged: if (active) Svc.Laptop.refresh()
-    Component.onCompleted: Svc.Laptop.refresh()
 
     // ── CAPTURE ───────────────────────────────────────────────────────────────
     ColumnLayout {

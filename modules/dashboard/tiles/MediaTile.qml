@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import "../../../components" as Lib
 import "../../../services" as Svc
 import "../../../theme.js" as Theme
 import "../shared" as Shared
+import "../media"
 
 // MediaTile — the Dashboard's media column (Spotify, see Svc.Media): round cover,
 // title and artist, seek bar and playback buttons, after Caelestia's dashboard
@@ -57,42 +57,13 @@ Shared.Tile {
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
 
         // ── COVER ─────────────────────────────────────────────────────────────
-        Item {
+        CoverArt {
             Layout.alignment:       Qt.AlignHCenter
             Layout.preferredWidth:  150
             Layout.preferredHeight: 150
+            round:  true
+            source: root.lastArtUrl
 
-            Rectangle {
-                id: coverMask
-                anchors.fill: parent
-                radius:  width / 2
-                visible: false
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: width / 2
-                color:  Theme.bgItem
-
-                Text {
-                    anchors.centerIn: parent
-                    visible:        cover.status !== Image.Ready
-                    text:           "󰝚" // music note
-                    font.family:    Theme.iconFont
-                    font.pixelSize: 48
-                    color:          Theme.fgMuted
-                }
-            }
-            Image {
-                id: cover
-                anchors.fill:  parent
-                source:        root.lastArtUrl
-                fillMode:      Image.PreserveAspectCrop
-                asynchronous:  true
-                sourceSize:    Qt.size(300, 300)
-                visible:       status === Image.Ready
-                layer.enabled: root.visible
-                layer.effect:  OpacityMask { maskSource: coverMask }
-            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape:  Qt.PointingHandCursor

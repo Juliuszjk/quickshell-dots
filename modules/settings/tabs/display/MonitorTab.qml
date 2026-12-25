@@ -167,8 +167,7 @@ ColumnLayout {
                 if (ctx.monitor.showModes) {
                     ctx.monitor.stagedRes = ""
                     ctx.monitor.stagedHz = 0
-                    if (ctx.monitor.allModes.length === 0) ctx.monitor.loadModes()
-                    else ctx.monitor.updateVisibleModes()
+                    ctx.monitor.updateVisibleModes()
                 }
             }
         }

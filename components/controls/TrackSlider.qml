@@ -16,7 +16,6 @@ Item {
 
     property color fillColor:  Theme.accent
     property color trackColor: Qt.darker(Theme.bgCard, 1.3)
-    property bool  gradient:   false   // darker → lighter fill
 
     // Sizes at rest / while dragging
     property real trackHeight:       10
@@ -56,11 +55,7 @@ Item {
         width:  Math.max(track.radius * 2, track.width * frac)
         radius: track.radius
         anchors.verticalCenter: track.verticalCenter
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: root.gradient ? Qt.darker(root.fillColor, 1.15)  : root.fillColor }
-            GradientStop { position: 1.0; color: root.gradient ? Qt.lighter(root.fillColor, 1.25) : root.fillColor }
-        }
+        color:  root.fillColor
         Behavior on width { NumberAnimation { duration: root.dragging ? 0 : 80; easing.type: Easing.OutQuad } }
 
         Rectangle {

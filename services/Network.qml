@@ -159,43 +159,6 @@ Singleton {
         done`, "sh", ssid], r => callback(r.output.trim()))
     }
 
-    // callback(details or null): bssid, securityType, eapAuth, eapInner, eapUser,
-    // ipv4Method, ipv4Dns, ipv6Method, autoconnect
-    function getAdvancedProfile(ssid, callback) {
-        root.findProfile(ssid, uuid => {
-            if (!uuid) { callback(null); return }
-            root.run(["nmcli", "-t", "connection", "show", uuid], r => {
-                callback(r.success ? root._parseProfile(r.output) : null)
-            })
-        })
-    }
-
-    function _parseProfile(output) {
-        const d = {
-            bssid: "", securityType: "None", eapAuth: "", eapInner: "", eapUser: "",
-            ipv4Method: "auto", ipv4Dns: "", ipv6Method: "auto", autoconnect: true
-        }
-        for (const line of output.trim().split("\n")) {
-            const i = line.indexOf(":")
-            if (i < 0) continue
-            const key   = line.slice(0, i).trim()
-            const value = line.slice(i + 1).trim()
-            if      (key === "802-11-wireless.bssid" && value !== "--") d.bssid = value
-            else if (key === "802-11-wireless-security.key-mgmt") {
-                if (value.includes("wpa-psk"))                             d.securityType = "WPA/WPA2 Personal"
-                else if (value.includes("8021x") || value.includes("wpa-eap")) d.securityType = "WPA/WPA2 Enterprise"
-            }
-            else if (key === "802-1x.eap")                       d.eapAuth    = value
-            else if (key === "802-1x.phase2-auth")               d.eapInner   = value
-            else if (key === "802-1x.identity")                  d.eapUser    = value
-            else if (key === "ipv4.method")                      d.ipv4Method = value
-            else if (key === "ipv4.dns" && value !== "--")       d.ipv4Dns    = value
-            else if (key === "ipv6.method")                      d.ipv6Method = value
-            else if (key === "connection.autoconnect")           d.autoconnect = value === "yes"
-        }
-        return d
-    }
-
     // callback({ uuid, settings }): every "setting.property" of the profile for `ssid`
     // as nmcli prints it (secrets read "<hidden>"); uuid is "" when nothing is saved
     function getProfileSettings(ssid, callback) {
@@ -245,15 +208,13 @@ Singleton {
 
     // Saved network: only touches autoconnect when it differs, then connects natively
     function connectSaved(n, autoconnect) {
-        root.getAdvancedProfile(n.name, d => {
-            if (d && d.autoconnect !== autoconnect) {
-                root.findProfile(n.name, uuid => {
-                    root.run(["nmcli", "connection", "modify", uuid, "connection.autoconnect", autoconnect ? "yes" : "no"],
-                             () => n.connect())
-                })
-            } else {
+        root.getProfileSettings(n.name, p => {
+            const now = p.settings["connection.autoconnect"]
+            if (now !== undefined && (now === "yes") !== autoconnect)
+                root.run(["nmcli", "connection", "modify", p.uuid, "connection.autoconnect", autoconnect ? "yes" : "no"],
+                         () => n.connect())
+            else
                 n.connect()
-            }
         })
     }
 

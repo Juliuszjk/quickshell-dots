@@ -24,8 +24,8 @@ Item {
             optAutoConnect = true
             const net = activeNetwork
             if (net && net.known) {
-                Svc.Network.getAdvancedProfile(net.name, d => {
-                    if (d && activeNetwork === net) optAutoConnect = d.autoconnect
+                Svc.Network.getProfileSettings(net.name, p => {
+                    if (activeNetwork === net) optAutoConnect = p.settings["connection.autoconnect"] !== "no"
                 })
             }
         }

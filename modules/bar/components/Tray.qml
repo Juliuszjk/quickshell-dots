@@ -7,7 +7,7 @@ import ".."
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
-// Tray — system tray icons (minus `hiddenItems`), sharing one TrayMenu. Pinned
+// Tray — system tray icons (minus `hidden`), sharing one TrayMenu. Pinned
 // icons (Svc.TrayPins) always show, with a "⋯" button on their right; a click
 // on it slides the rest out to the left (the right side of the bar is anchored
 // right, so the pill grows that way), folding back after the pointer leaves.
@@ -15,17 +15,14 @@ import "../../../services" as Svc
 Item {
     id: root
 
-    property var hiddenItems: ["spotify"]
     property Item overlay: null   // Bar's menu layer, where the dropdown is drawn
 
     property bool expanded: false
 
-    function excluded(item) {
-        return root.hiddenItems.some(h => (item.id || "").toLowerCase().includes(h)
-                                       || (item.title || "").toLowerCase().includes(h))
-    }
-    readonly property int unpinnedCount: SystemTray.items.values
-        .filter(it => !root.excluded(it) && !Svc.TrayPins.isPinned(it.id)).length
+    readonly property var hidden: ["spotify"]
+    readonly property var items: SystemTray.items.values.filter(it =>
+        !hidden.some(h => ((it.id || "") + "\n" + (it.title || "")).toLowerCase().includes(h)))
+    readonly property var unpinned: items.filter(it => !Svc.TrayPins.isPinned(it.id))
 
     implicitWidth: trayContainer.width
     implicitHeight: trayContainer.height
@@ -77,7 +74,7 @@ Item {
 
             // Hidden once folded, so its icons can't catch the pointer under the pins
             Item {
-                visible: root.unpinnedCount > 0 && (root.expanded || width > 0.5)
+                visible: root.unpinned.length > 0 && (root.expanded || width > 0.5)
                 width:   root.expanded ? unpinnedRow.implicitWidth : 0
                 height:  34
                 clip:    true
@@ -91,12 +88,8 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
 
                     Repeater {
-                        model: SystemTray.items
-                        delegate: TrayItem {
-                            sharedTrayMenu: sharedTrayMenu
-                            hiddenItems:    root.hiddenItems
-                            pinnedRow:      false
-                        }
+                        model: ScriptModel { values: root.unpinned }
+                        delegate: TrayItem { sharedTrayMenu: sharedTrayMenu }
                     }
                 }
             }
@@ -106,18 +99,14 @@ Item {
                 spacing: 10
 
                 Repeater {
-                    model: SystemTray.items
-                    delegate: TrayItem {
-                        sharedTrayMenu: sharedTrayMenu
-                        hiddenItems:    root.hiddenItems
-                        pinnedRow:      true
-                    }
+                    model: ScriptModel { values: root.items.filter(it => Svc.TrayPins.isPinned(it.id)) }
+                    delegate: TrayItem { sharedTrayMenu: sharedTrayMenu }
                 }
             }
 
             // ── MORE ──────────────────────────────────────────────────────────
             Item {
-                visible: root.unpinnedCount > 0
+                visible: root.unpinned.length > 0
                 width:   20
                 height:  34
 
@@ -140,8 +129,6 @@ Item {
                     onClicked:    root.expanded = !root.expanded
                 }
             }
-
-            // ── UNPINNED (slide out) ──────────────────────────────────────────
         }
     }
 }

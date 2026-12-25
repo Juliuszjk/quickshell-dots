@@ -5,25 +5,16 @@ import "../../../services" as Svc
 
 // TrayItem — one tray icon: left click activates the app, right click its
 // secondary action, middle click pins / unpins it (Svc.TrayPins); hovering opens
-// its menu in the shared TrayMenu. Tray puts every item in both its rows and
-// each shows only in the matching one (`pinnedRow`).
+// its menu in the shared TrayMenu.
 
 Item {
     id: root
 
     required property var modelData
     property var sharedTrayMenu
-    property var hiddenItems: []
-    property bool pinnedRow: false
 
-    property bool isHidden: !modelData ? false : hiddenItems.some(item =>
-        (modelData.id || "").toLowerCase().includes(item) ||
-        (modelData.title || "").toLowerCase().includes(item)
-    ) || Svc.TrayPins.isPinned(modelData.id) !== pinnedRow
-
-    width: isHidden ? 0 : 20
+    width: 20
     height: 34
-    visible: !isHidden
 
     scale: itemMouse.pressed ? 0.96 : (itemHover.hovered ? 1.10 : 1.0)
     Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack; easing.overshoot: 1.08 } }
