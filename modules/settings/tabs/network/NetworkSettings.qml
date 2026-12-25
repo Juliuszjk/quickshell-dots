@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
+import "../../../../components/controls"
 
 // NetworkSettings — connect / disconnect a network, password, auto-connect,
 // forget.
@@ -54,51 +55,16 @@ Item {
         
         Item { visible: basicPassInput.visible; Layout.preferredHeight: 5 }
 
-        // AUTO-CONNECT TOGGLE 
-        Rectangle {
-            Layout.fillWidth: true
-            height: 45; radius: 8
-            color: autoConnectMouse.containsMouse ? Theme.bgItemHover : "transparent"
-            border.width: 1
-            border.color: optAutoConnect ? Theme.accent : Theme.outline
-            
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 15
-                anchors.rightMargin: 15
-                spacing: 12
+        ActionRow {
+            on:   optAutoConnect
+            icon: on ? "󰘿" : "󰙀"
+            text: "Connect Automatically"
+            onClicked: optAutoConnect = !optAutoConnect
 
-                Text { 
-                    text: optAutoConnect ? "󰘿" : "󰙀" 
-                    color: optAutoConnect ? Theme.accent : Theme.fgMain
-                    font.family: Theme.iconFont; font.pixelSize: 18
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Text { 
-                    text: "Connect Automatically"
-                    color: Theme.fgMain
-                    font.family: Theme.textFont; font.pixelSize: 16;
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    elide: Text.ElideRight
-                }
-                Rectangle {
-                    width: 36; height: 20; radius: 10
-                    Layout.alignment: Qt.AlignVCenter
-                    color: optAutoConnect ? Theme.accent : Theme.bgItem
-                    Rectangle { 
-                        width: 16; height: 16; radius: 8; y: 2; x: optAutoConnect ? 18 : 2; color: Theme.bgCard;
-                        Behavior on x { NumberAnimation { duration: 150 } } 
-                    }
-                }
-            }
-            
-            MouseArea {
-                id: autoConnectMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: optAutoConnect = !optAutoConnect
+            Toggle {
+                compact: true
+                checked: optAutoConnect
+                onToggled: optAutoConnect = !optAutoConnect
             }
         }
 
@@ -123,45 +89,13 @@ Item {
             }
         }
 
-        // FORGET BUTTON
-        Rectangle {
+        ActionRow {
             visible: activeNetwork && activeNetwork.known
-            Layout.fillWidth: true
-            height: 45; radius: 8
-            color: removeMouse.containsMouse ? Theme.accentRed : "transparent"
-            border.width: 1
-            border.color: Theme.accentRed
             Layout.topMargin: 10
-            
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 15
-                anchors.rightMargin: 15
-                spacing: 12
-
-                Text {
-                    text: "󰆴"
-                    color: removeMouse.containsMouse ? Theme.bgCard : Theme.accentRed
-                    font.family: Theme.iconFont; font.pixelSize: 18
-                    Layout.alignment: Qt.AlignVCenter
-                }
-                Text {
-                    text: "Forget Network"
-                    color: removeMouse.containsMouse ? Theme.bgCard : Theme.accentRed
-                    font.family: Theme.textFont; font.pixelSize: 16
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    elide: Text.ElideRight
-                }
-            }
-            
-            MouseArea {
-                id: removeMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: if (activeNetwork) Svc.Network.forget(activeNetwork)
-            }
+            danger: true
+            icon:   "󰆴"
+            text:   "Forget Network"
+            onClicked: if (activeNetwork) Svc.Network.forget(activeNetwork)
         }
 
         Item { Layout.fillHeight: true }

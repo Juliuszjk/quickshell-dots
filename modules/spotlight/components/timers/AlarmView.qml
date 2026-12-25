@@ -87,9 +87,8 @@ Item {
         else Svc.Timers.setAlarmDays(root.shown.id, days)
     }
     function mainAction(a) {
-        if (a.firing)               Svc.Timers.stopAlarm(a.id)
-        else if (a.snoozeUntil > 0) Svc.Timers.stopAlarm(a.id)
-        else                        Svc.Timers.toggleAlarm(a.id)
+        if (a.firing || a.snoozeUntil > 0) Svc.Timers.stopAlarm(a.id)
+        else                               Svc.Timers.toggleAlarm(a.id)
     }
     function select(id) {
         root.selId  = id

@@ -2,6 +2,7 @@ module BarModule
 
 Bar 1.0 Bar.qml
 Tray 1.0 components/Tray.qml
+TrayMenuRow 1.0 popouts/TrayMenuRow.qml
 TrayMenu 1.0 popouts/TrayMenu.qml
 TraySubMenu 1.0 popouts/TraySubMenu.qml
 TrayItem 1.0 components/TrayItem.qml
@@ -25,6 +26,7 @@ WorkspacePreview 1.0 popouts/WorkspacePreview.qml
 BarGoo 1.0 components/BarGoo.qml
 UpdatesMenu 1.0 popouts/UpdatesMenu.qml
 TimerChip 1.0 components/TimerChip.qml
+BarRing 1.0 components/BarRing.qml
 ClassChip 1.0 components/ClassChip.qml
 TabGoo 1.0 components/TabGoo.qml
 DictationPill 1.0 components/DictationPill.qml

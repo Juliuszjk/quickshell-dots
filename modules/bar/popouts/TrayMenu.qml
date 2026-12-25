@@ -104,83 +104,20 @@ BarDropdownMenu {
     Repeater {
         model: menuOpener.children
 
-        Rectangle {
-            id: menuItemRect
-            property var entry: modelData
-            
-            Layout.fillWidth: true
-            Layout.preferredHeight: entry.isSeparator ? 1 : 32
-            implicitWidth: entry.isSeparator ? 0 : itemRow.implicitWidth + 12
-            color: itemMouse.containsMouse && !entry.isSeparator ? Theme.bgItemHover : "transparent"
-            radius: 6
-
-            Rectangle {
-                visible: entry.isSeparator
-                anchors.centerIn: parent
-                width: parent.width - 16
-                height: 1
-                color: Theme.border
+        TrayMenuRow {
+            id: menuRow
+            onActivated: {
+                entry.triggered()
+                root.targetItem = null
+                root.mainSubmenu.isOpen = false
             }
-
-            RowLayout {
-                id: itemRow
-                anchors.fill: parent
-                anchors.margins: 6
-                visible: !entry.isSeparator
-                spacing: 8
-
-                Image {
-                    source: entry.icon || ""
-                    Layout.preferredWidth: 16
-                    Layout.preferredHeight: 16
-                    sourceSize: Qt.size(32, 32)
-                    visible: entry.icon !== ""
+            onEntered: {
+                root.cancelClose()
+                if (hasChildren) {
+                    root.mainSubmenu.anchorItem = menuRow
+                    root.mainSubmenu.menuHandle = entry
                 }
-
-                Text {
-                    text: entry.text || ""
-                    color: entry.enabled ? Theme.fgMain : Theme.fgMuted
-                    font.family: Theme.textFont
-                    font.pixelSize: 13
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 360
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    text: entry.hasChildren ? "▶" : ""
-                    color: Theme.fgMuted
-                    font.family: Theme.textFont
-                    font.pixelSize: 10
-                    visible: entry.hasChildren
-                }
-            }
-
-            MouseArea {
-                id: itemMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: entry.enabled && !entry.isSeparator
-                
-                onClicked: {
-                    if (!entry.hasChildren) {
-                        entry.triggered()
-                        root.targetItem = null
-                        root.mainSubmenu.isOpen = false
-                    }
-                }
-                
-                onEntered: {
-                    root.cancelClose()
-                    
-                    if (entry.hasChildren) {
-                        root.mainSubmenu.anchorItem = menuItemRect
-                        root.mainSubmenu.menuHandle = entry
-                        root.mainSubmenu.isOpen = true
-                    } else {
-                        root.mainSubmenu.isOpen = false
-                    }
-                }
+                root.mainSubmenu.isOpen = hasChildren
             }
         }
     }

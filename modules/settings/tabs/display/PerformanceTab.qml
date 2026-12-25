@@ -32,16 +32,6 @@ ColumnLayout {
     Repeater {
         model: ctx.perfFlagsMap
 
-        delegate: FlagRow {
-            ctx: parent.ctx
-            propName: modelData.prop
-            hyprPath: modelData.p
-            confFile: ctx.confFileFor(modelData.f)
-            liveApply: modelData.live
-            icon: modelData.icon
-            label: modelData.label
-            desc: modelData.desc
-            Layout.fillWidth: true
-        }
+        delegate: FlagRow { required property var modelData; ctx: parent.ctx; flag: modelData }
     }
 }

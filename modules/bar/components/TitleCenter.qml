@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 import Quickshell.Hyprland
 import ".."
 import "../../../theme.js" as Theme
@@ -402,40 +401,9 @@ Item {
                 visible:  centerGroup.isPlaying
                 spacing:  10
 
-                Item {
-                    Layout.preferredWidth:  22
-                    Layout.preferredHeight: 22
-
-                    Shape {
-                        anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
-
-                        ShapePath {
-                            fillColor:   "transparent"
-                            strokeColor: Qt.alpha(Theme.fgMain, 0.15)
-                            strokeWidth: 2
-                            PathAngleArc { centerX: 11; centerY: 11; radiusX: 10; radiusY: 10; startAngle: 0; sweepAngle: 360 }
-                        }
-                        ShapePath {
-                            fillColor:   "transparent"
-                            strokeColor: Theme.accent
-                            strokeWidth: 2
-                            capStyle:    ShapePath.RoundCap
-                            PathAngleArc {
-                                centerX: 11; centerY: 11; radiusX: 10; radiusY: 10
-                                startAngle: -90
-                                sweepAngle: 360 * Math.max(0.005, centerGroup.progress)
-                            }
-                        }
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text:           "󰎇"
-                        font.family:    Theme.iconFont
-                        font.pixelSize: 11
-                        color:          Theme.accent
-                    }
+                BarRing {
+                    value: centerGroup.progress
+                    icon:  "󰎇"
                 }
 
                 Text {

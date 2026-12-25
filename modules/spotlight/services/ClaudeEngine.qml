@@ -87,10 +87,7 @@ print(json.dumps(out))
     }
 
     // ── SEARCH ────────────────────────────────────────────────────────────────
-    function ago(t) {
-        const min = Math.max(0, Math.floor((Date.now() / 1000 - t) / 60))
-        return min < 60 ? min + " min ago" : min < 1440 ? Math.floor(min / 60) + " h ago" : Math.floor(min / 1440) + " d ago"
-    }
+    function ago(t) { return Dates.agoLabel(new Date(t * 1000)) }
 
     function folderName(dir) { return dir === root.home ? "~" : dir.substring(dir.lastIndexOf("/") + 1) }
 

@@ -5,21 +5,17 @@ import "../../theme.js" as Theme
 import "../controls"
 
 // FlagRow — one Hyprland on/off option (icon, label, description, Toggle). Reads
-// and writes the value through `ctx` (DisplayRoot), live or config-only.
+// and writes the value through `ctx` (DisplayRoot), live unless it needs a restart.
 
 Rectangle {
     id: fr
 
-    property var ctx
-    property string propName: ""
-    property string hyprPath: ""
-    property string confFile: ""
-    property bool liveApply: true
-    property string icon: ""
-    property string label: ""
-    property string desc: ""
+    required property var ctx
+    required property var flag   // an entry of DisplayRoot's *FlagsMap: { prop, p, icon, label, desc, restart }
 
-    readonly property bool isOn: ctx.getFlagValue(propName)
+    readonly property bool isOn: ctx[flag.prop]
+
+    Layout.fillWidth: true
 
     height: 62
     radius: 12
@@ -35,7 +31,7 @@ Rectangle {
         spacing: 10
 
         Label {
-            text: fr.icon
+            text: fr.flag.icon
             font.family: Theme.iconFont
             font.pixelSize: 20
             color: fr.isOn ? Theme.accent : Theme.fgMuted
@@ -47,14 +43,14 @@ Rectangle {
             spacing: 1
 
             Label {
-                text: fr.label
+                text: fr.flag.label
                 font.family: Theme.textFont
                 font.pixelSize: 14
                 font.weight: 800
                 color: Theme.fgMain
             }
             Label {
-                text: fr.desc
+                text: fr.flag.desc
                 font.family: Theme.textFont
                 font.pixelSize: 11
                 color: Theme.fgMuted
@@ -67,11 +63,10 @@ Rectangle {
             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
             checked: fr.isOn
             onToggled: {
-                const nv = !fr.isOn
-                ctx.setFlagValue(fr.propName, nv)
-                const vi = nv ? 1 : 0
-                if (fr.liveApply) ctx.hyprSetLive(fr.hyprPath, vi, fr.confFile)
-                else ctx.confOnly(fr.hyprPath, vi, fr.confFile)
+                const on = !fr.isOn, file = ctx.options.find(o => o.prop === fr.flag.prop).file
+                ctx[fr.flag.prop] = on
+                if (fr.flag.restart) ctx.confOnly(fr.flag.p, on ? 1 : 0, file)
+                else                 ctx.hyprSetLive(fr.flag.p, on ? 1 : 0, file)
             }
         }
     }

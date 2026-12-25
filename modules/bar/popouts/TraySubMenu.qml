@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import ".."
 import "../../../theme.js" as Theme
 import "../components/GooShape.js" as Goo
 
@@ -168,85 +169,18 @@ Item {
             Repeater {
                 model: menuOpener.children
 
-                Rectangle {
-                    id: childMenuItemRect
-                    property var entry: modelData
-
-                    readonly property bool isSep: entry ? entry.isSeparator : false
-                    readonly property bool hasChil: entry ? entry.hasChildren : false
-                    readonly property bool isEnab: entry ? entry.enabled : false
-                    readonly property string eIcon: (entry && entry.icon) ? entry.icon : ""
-                    readonly property string eText: (entry && entry.text) ? entry.text : ""
-
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: isSep ? 1 : 32
+                TrayMenuRow {
+                    id: menuRow
                     Layout.minimumWidth: 180
-                    implicitWidth: isSep ? 0 : childRow.implicitWidth + 12
-                    color: itemMouse.containsMouse && !isSep ? Theme.bgItemHover : "transparent"
-                    radius: 6
-                    visible: entry !== null
-
-                    Rectangle {
-                        visible: parent.isSep
-                        anchors.centerIn: parent
-                        width: parent.width - 16
-                        height: 1
-                        color: Theme.border
+                    onActivated: {
+                        entry.triggered()
+                        root.isOpen = false
+                        if (root.parentMenu) root.parentMenu.targetItem = null
                     }
-
-                    RowLayout {
-                        id: childRow
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        visible: !parent.isSep
-                        spacing: 8
-
-                        Image {
-                            source: childMenuItemRect.eIcon
-                            Layout.preferredWidth: 16
-                            Layout.preferredHeight: 16
-                            sourceSize: Qt.size(32, 32)
-                            visible: childMenuItemRect.eIcon !== ""
-                        }
-
-                        Text {
-                            text: childMenuItemRect.eText
-                            color: childMenuItemRect.isEnab ? Theme.fgMain : Theme.fgMuted
-                            font.family: Theme.textFont
-                            font.pixelSize: 13
-                            Layout.fillWidth: true
-                            Layout.maximumWidth: 360
-                            elide: Text.ElideRight
-                        }
-
-                        Text {
-                            text: childMenuItemRect.hasChil ? "▶" : ""
-                            color: Theme.fgMuted
-                            font.family: Theme.textFont
-                            font.pixelSize: 10
-                            visible: childMenuItemRect.hasChil
-                        }
-                    }
-
-                    MouseArea {
-                        id: itemMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: parent.isEnab && !parent.isSep
-
-                        onClicked: {
-                            if (childMenuItemRect.entry && !childMenuItemRect.hasChil) {
-                                childMenuItemRect.entry.triggered()
-                                root.isOpen = false
-                                if (root.parentMenu) root.parentMenu.targetItem = null
-                            }
-                        }
-
-                        onEntered: {
-                            if (root.parentMenu) root.parentMenu.cancelClose()
-                            if (childMenuItemRect.hasChil) root.openChild(childMenuItemRect, childMenuItemRect.entry)
-                            else if (root.child) root.child.isOpen = false
-                        }
+                    onEntered: {
+                        if (root.parentMenu) root.parentMenu.cancelClose()
+                        if (hasChildren)     root.openChild(menuRow, entry)
+                        else if (root.child) root.child.isOpen = false
                     }
                 }
             }

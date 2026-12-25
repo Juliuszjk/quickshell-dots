@@ -1,7 +1,10 @@
 module Controls
+ActionRow 1.0 ActionRow.qml
 ButtonBase 1.0 ButtonBase.qml
 ExpressiveButton 1.0 ExpressiveButton.qml
+IconButton 1.0 IconButton.qml
 MediaButton 1.0 MediaButton.qml
+TabPill 1.0 TabPill.qml
 Toggle 1.0 Toggle.qml
 PillButton 1.0 PillButton.qml
 TrackSlider 1.0 TrackSlider.qml

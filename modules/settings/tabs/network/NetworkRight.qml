@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
+import "../../../../components/controls"
 import "../../../../components/widgets"
 
 // NetworkRight — the selected network: header, then its settings or the advanced
@@ -34,66 +35,27 @@ Item {
         }
     }
 
-    // ── BACK BUTTON ───────────────────────────────────────────────────────────
-    // Mobile only
-    Rectangle {
+    // Back, only in the narrow one-pane layout
+    IconButton {
         z: 10
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: 15
-        anchors.leftMargin: 15
-        width: 40; height: 40; radius: 8
-        color: backMouse.containsMouse ? Theme.bgItemHover : "transparent"
+        anchors { top: parent.top; left: parent.left; margins: 15 }
         visible: isMobile && rootTab.activeNetwork !== null
-
-        Text {
-            anchors.centerIn: parent
-            text: "󰁍" // Arrow left
-            font.family: Theme.iconFont
-            font.pixelSize: 22
-            color: Theme.fgMain
-        }
-        MouseArea {
-            id: backMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                showAdvanced = false
-                rootTab.clearSelection()
-            }
+        icon:    "󰁍"
+        onClicked: {
+            showAdvanced = false
+            rootTab.clearSelection()
         }
     }
 
-    // ── GEAR ICON ─────────────────────────────────────────────────────────────
-    Rectangle {
+    // Advanced settings
+    IconButton {
         z: 10
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: 15
-        anchors.rightMargin: 15
-        width: 40; height: 40; radius: 8
-        color: gearMouse.containsMouse ? Theme.bgItemHover : "transparent"
+        anchors { top: parent.top; right: parent.right; margins: 15 }
         visible: rootTab.activeNetwork !== null
-
-        Text {
-            anchors.centerIn: parent
-            text: "󰒓"
-            font.family: Theme.iconFont
-            font.pixelSize: 22
-            color: showAdvanced ? Theme.accent : Theme.fgMain
-            
-            Behavior on rotation { NumberAnimation { duration: 200 } }
-            rotation: showAdvanced ? 90 : 0
-        }
-        
-        MouseArea {
-            id: gearMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: showAdvanced = !showAdvanced
-        }
+        icon:         "󰒓"
+        iconColor:    showAdvanced ? Theme.accent : Theme.fgMain
+        iconRotation: showAdvanced ? 90 : 0
+        onClicked:    showAdvanced = !showAdvanced
     }
 
     // ── ACTIVE NETWORK DETAILS ────────────────────────────────────────────────

@@ -126,17 +126,7 @@ ColumnLayout {
         Repeater {
             model: ctx.lookFlagsMap
 
-            delegate: FlagRow {
-                ctx: root.ctx
-                propName: modelData.prop
-                hyprPath: modelData.p
-                confFile: ctx.confFileFor("l")
-                liveApply: modelData.live
-                icon: modelData.icon
-                label: modelData.label
-                desc: modelData.desc
-                Layout.fillWidth: true
-            }
+            delegate: FlagRow { required property var modelData; ctx: root.ctx; flag: modelData }
         }
     }
 
@@ -150,15 +140,11 @@ ColumnLayout {
         // sliders below never vanish without a reason on screen
         FlagRow {
             ctx: root.ctx
-            propName: "blurOn"; hyprPath: "decoration:blur:enabled"; confFile: root.ctx.themeLua
-            icon: "󰂵"; label: "Blur"; desc: "Frosted glass effect behind windows"
-            Layout.fillWidth: true
+            flag: ({ prop: "blurOn", p: "decoration:blur:enabled", icon: "󰂵", label: "Blur", desc: "Frosted glass effect behind windows" })
         }
         FlagRow {
             ctx: root.ctx
-            propName: "shadowOn"; hyprPath: "decoration:shadow:enabled"; confFile: root.ctx.themeLua
-            icon: "󰘷"; label: "Shadows"; desc: "Drop shadow underneath windows"
-            Layout.fillWidth: true
+            flag: ({ prop: "shadowOn", p: "decoration:shadow:enabled", icon: "󰘷", label: "Shadows", desc: "Drop shadow underneath windows" })
         }
 
         ValueSlider {
@@ -220,17 +206,7 @@ ColumnLayout {
         Repeater {
             model: ctx.blurFlagsMap
 
-            delegate: FlagRow {
-                ctx: root.ctx
-                propName: modelData.prop
-                hyprPath: modelData.p
-                confFile: ctx.confFileFor("l")
-                liveApply: modelData.live
-                icon: modelData.icon
-                label: modelData.label
-                desc: modelData.desc
-                Layout.fillWidth: true
-            }
+            delegate: FlagRow { required property var modelData; ctx: root.ctx; flag: modelData }
         }
     }
 
@@ -261,17 +237,7 @@ ColumnLayout {
         Repeater {
             model: ctx.layoutMode === 0 ? ctx.layoutFlagsMap : []
 
-            delegate: FlagRow {
-                ctx: root.ctx
-                propName: modelData.prop
-                hyprPath: modelData.p
-                confFile: ctx.confFileFor(modelData.f)
-                liveApply: modelData.live
-                icon: modelData.icon
-                label: modelData.label
-                desc: modelData.desc
-                Layout.fillWidth: true
-            }
+            delegate: FlagRow { required property var modelData; ctx: root.ctx; flag: modelData }
         }
     }
 }

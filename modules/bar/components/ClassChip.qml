@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Shapes
+import ".."
 import "../../../theme.js" as Theme
 
 // ClassChip — the class going on now (USOS plan) in the bar's title tab
@@ -30,40 +30,11 @@ Item {
         spacing: 10
 
         // ── RING ──────────────────────────────────────────────────────────────
-        Item {
-            width: 22; height: 22
+        BarRing {
             anchors.verticalCenter: parent.verticalCenter
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: Qt.alpha(Theme.fgMain, 0.15)
-                    strokeWidth: 2
-                    PathAngleArc { centerX: 11; centerY: 11; radiusX: 10; radiusY: 10; startAngle: 0; sweepAngle: 360 }
-                }
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: root.stateColor
-                    strokeWidth: 2
-                    capStyle:    ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: 11; centerY: 11; radiusX: 10; radiusY: 10
-                        startAngle: -90
-                        sweepAngle: 360 * Math.max(0.005, root.gone)
-                    }
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text:           "󰑴"
-                font.family:    Theme.iconFont
-                font.pixelSize: 11
-                color:          root.stateColor
-            }
+            value: root.gone
+            color: root.stateColor
+            icon:  "󰑴"
         }
 
         // ── TIME LEFT AND NAME ────────────────────────────────────────────────

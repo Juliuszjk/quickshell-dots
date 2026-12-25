@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Shapes
+import ".."
 import "../../../theme.js" as Theme
 import "../../../services" as Svc
 
@@ -95,35 +95,12 @@ Item {
                 }
             }
 
-            Shape {
+            BarRing {
                 anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: root.isSw ? "transparent" : Qt.alpha(Theme.fgMain, 0.15)
-                    strokeWidth: 2
-                    PathAngleArc { centerX: 11; centerY: 11; radiusX: 10; radiusY: 10; startAngle: 0; sweepAngle: 360 }
-                }
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: root.stateColor
-                    strokeWidth: 2
-                    capStyle:    ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: 11; centerY: 11; radiusX: 10; radiusY: 10
-                        startAngle: -90
-                        sweepAngle: 360 * Math.max(0.005, root.ringValue)
-                    }
-                }
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text:           root.done ? "󰂞" : root.paused ? "󰏤" : root.isSw ? "󰔛" : "󰔟"
-                font.family:    Theme.iconFont
-                font.pixelSize: 11
-                color:          root.stateColor
+                value:      root.ringValue
+                color:      root.stateColor
+                trackColor: root.isSw ? "transparent" : Qt.alpha(Theme.fgMain, 0.15)
+                icon:       root.done ? "󰂞" : root.paused ? "󰏤" : root.isSw ? "󰔛" : "󰔟"
             }
         }
 

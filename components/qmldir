@@ -1,9 +1,12 @@
 module Components
+ActionRow 1.0 controls/ActionRow.qml
 ButtonBase 1.0 controls/ButtonBase.qml
 ExpressiveButton 1.0 controls/ExpressiveButton.qml
 VerticalSlider 1.0 controls/VerticalSlider.qml
+IconButton 1.0 controls/IconButton.qml
 MediaButton 1.0 controls/MediaButton.qml
 PillButton 1.0 controls/PillButton.qml
+TabPill 1.0 controls/TabPill.qml
 Toggle 1.0 controls/Toggle.qml
 TrackSlider 1.0 controls/TrackSlider.qml
 ClickRipple 1.0 effects/ClickRipple.qml

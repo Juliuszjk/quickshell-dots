@@ -99,36 +99,36 @@ Item {
         { l: "Fullscreen", i: "󰍹", v: 2 }
     ]
     readonly property var perfFlagsMap: [
-        { p: "debug:vfr", live: true, f: "h", icon: "󱐋", label: "Variable Frame Rate", desc: "Lowers GPU usage when idle", prop: "vfr" },
-        { p: "animations:enabled", live: true, f: "l", icon: "󰏘", label: "Animations", desc: "Window & workspace animations", prop: "animationsOn" },
-        { p: "decoration:blur:enabled", live: true, f: "l", icon: "󰊠", label: "Blur", desc: "Frosted glass effect behind windows", prop: "blurOn" },
-        { p: "decoration:shadow:enabled", live: true, f: "l", icon: "󰔎", label: "Shadows", desc: "Drop shadow underneath windows", prop: "shadowOn" },
-        { p: "render:new_render_scheduling", live: false, f: "h", icon: "󰓧", label: "New Render Scheduling", desc: "Better frame pacing — needs restart", prop: "newRenderSched" },
-        { p: "render:cm_enabled", live: true, f: "h", icon: "󰏘", label: "Colour Management", desc: "Wide-gamut / HDR colour handling", prop: "colourManagement" }
+        { p: "debug:vfr", icon: "󱐋", label: "Variable Frame Rate", desc: "Lowers GPU usage when idle", prop: "vfr" },
+        { p: "animations:enabled", icon: "󰏘", label: "Animations", desc: "Window & workspace animations", prop: "animationsOn" },
+        { p: "decoration:blur:enabled", icon: "󰊠", label: "Blur", desc: "Frosted glass effect behind windows", prop: "blurOn" },
+        { p: "decoration:shadow:enabled", icon: "󰔎", label: "Shadows", desc: "Drop shadow underneath windows", prop: "shadowOn" },
+        { p: "render:new_render_scheduling", restart: true, icon: "󰓧", label: "New Render Scheduling", desc: "Better frame pacing — needs restart", prop: "newRenderSched" },
+        { p: "render:cm_enabled", icon: "󰏘", label: "Colour Management", desc: "Wide-gamut / HDR colour handling", prop: "colourManagement" }
     ]
     readonly property var blurFlagsMap: [
-        { p: "decoration:blur:xray", f: "l", live: true, icon: "󰌨", label: "Blur X-ray", desc: "Floating windows blur only the wallpaper", prop: "blurXray" },
-        { p: "decoration:blur:popups", f: "l", live: true, icon: "󱂬", label: "Blur Popups", desc: "Menus and tooltips get blur too", prop: "blurPopups" },
-        { p: "decoration:blur:special", f: "l", live: true, icon: "󰓒", label: "Blur Special Workspace", desc: "Blur behind the scratchpad", prop: "blurSpecial" }
+        { p: "decoration:blur:xray", icon: "󰌨", label: "Blur X-ray", desc: "Floating windows blur only the wallpaper", prop: "blurXray" },
+        { p: "decoration:blur:popups", icon: "󱂬", label: "Blur Popups", desc: "Menus and tooltips get blur too", prop: "blurPopups" },
+        { p: "decoration:blur:special", icon: "󰓒", label: "Blur Special Workspace", desc: "Blur behind the scratchpad", prop: "blurSpecial" }
     ]
     readonly property var lookFlagsMap: [
-        { p: "general:resize_on_border", f: "l", live: true, icon: "󰁌", label: "Resize on Border", desc: "Drag borders/gaps to resize windows", prop: "resizeOnBorder" },
-        { p: "general:allow_tearing", f: "l", live: true, icon: "󰎁", label: "Allow Tearing", desc: "Screen tearing for lower latency", prop: "allowTearing" }
+        { p: "general:resize_on_border", icon: "󰁌", label: "Resize on Border", desc: "Drag borders/gaps to resize windows", prop: "resizeOnBorder" },
+        { p: "general:allow_tearing", icon: "󰎁", label: "Allow Tearing", desc: "Screen tearing for lower latency", prop: "allowTearing" }
     ]
     readonly property var layoutFlagsMap: [
-        { p: "dwindle:preserve_split", f: "i", live: true, icon: "󰯌", label: "Preserve Split", desc: "A split keeps its direction when windows move", prop: "preserveSplit" }
+        { p: "dwindle:preserve_split", icon: "󰯌", label: "Preserve Split", desc: "A split keeps its direction when windows move", prop: "preserveSplit" }
     ]
     readonly property var inputFlagsMap: [
-        { p: "input:touchpad:natural_scroll", f: "i", live: true, icon: "󱕱", label: "Natural Scroll", desc: "Reverse touchpad scroll direction", prop: "naturalScroll" },
-        { p: "input:numlock_by_default", f: "i", live: true, icon: "󰎠", label: "Numlock on Start", desc: "Numlock enabled at login", prop: "numlockDefault" }
+        { p: "input:touchpad:natural_scroll", icon: "󱕱", label: "Natural Scroll", desc: "Reverse touchpad scroll direction", prop: "naturalScroll" },
+        { p: "input:numlock_by_default", icon: "󰎠", label: "Numlock on Start", desc: "Numlock enabled at login", prop: "numlockDefault" }
     ]
     readonly property var tweakFlagsMap: [
-        { p: "xwayland:force_zero_scaling", live: true, icon: "󰊿", label: "Force Zero Scaling", desc: "Fix XWayland HiDPI scaling", prop: "forceZeroScaling" },
-        { p: "misc:focus_on_activate", live: true, icon: "󰖯", label: "Focus on Activate", desc: "Auto-focus apps when opened", prop: "focusOnActivate" },
-        { p: "misc:mouse_move_enables_dpms", live: true, icon: "󰍽", label: "Mouse Wakes Display", desc: "Move mouse to wake from sleep", prop: "mouseDpms" },
-        { p: "misc:key_press_enables_dpms", live: true, icon: "󰌌", label: "Key Wakes Display", desc: "Key press wakes the screen", prop: "keyDpms" },
-        { p: "misc:enable_swallow", live: true, icon: "󰆣", label: "Window Swallowing", desc: "Terminal hides when spawning app", prop: "swallowing" },
-        { p: "misc:allow_session_lock_restore", live: true, icon: "󰝳", label: "Lock Screen Takeover", desc: "Another locker (hyprlock) may take over if the lock screen dies", prop: "lockRestore" }
+        { p: "xwayland:force_zero_scaling", icon: "󰊿", label: "Force Zero Scaling", desc: "Fix XWayland HiDPI scaling", prop: "forceZeroScaling" },
+        { p: "misc:focus_on_activate", icon: "󰖯", label: "Focus on Activate", desc: "Auto-focus apps when opened", prop: "focusOnActivate" },
+        { p: "misc:mouse_move_enables_dpms", icon: "󰍽", label: "Mouse Wakes Display", desc: "Move mouse to wake from sleep", prop: "mouseDpms" },
+        { p: "misc:key_press_enables_dpms", icon: "󰌌", label: "Key Wakes Display", desc: "Key press wakes the screen", prop: "keyDpms" },
+        { p: "misc:enable_swallow", icon: "󰆣", label: "Window Swallowing", desc: "Terminal hides when spawning app", prop: "swallowing" },
+        { p: "misc:allow_session_lock_restore", icon: "󰝳", label: "Lock Screen Takeover", desc: "Another locker (hyprlock) may take over if the lock screen dies", prop: "lockRestore" }
     ]
 
     readonly property int brightness: Svc.Brightness.percent
@@ -227,19 +227,6 @@ Item {
         if (target !== ctx.nightMode) Svc.NightLight.set(target)
     }
 
-    function confFileFor(flag) {
-        if (flag === "l") return ctx.themeLua
-        return ctx.hyprLua
-    }
-
-    function getFlagValue(prop) {
-        return ctx[prop] !== undefined ? ctx[prop] : false
-    }
-
-    function setFlagValue(prop, val) {
-        if (ctx[prop] !== undefined) ctx[prop] = val
-    }
-    
     function setVrr(v) {
         ctx.vrrMode = v
         hyprSetLive("misc:vrr", v, ctx.hyprLua)

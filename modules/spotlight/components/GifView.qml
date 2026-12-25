@@ -185,12 +185,8 @@ Item {
     }
 
     function ago(iso) {
-        const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-        if (isNaN(min)) return "unknown"
-        if (min < 2)    return "just now"
-        if (min < 60)   return min + " min ago"
-        if (min < 2880) return Math.round(min / 60) + " h ago"
-        return Math.round(min / 1440) + " days ago"
+        const d = new Date(iso)
+        return isNaN(d) ? "unknown" : Dates.agoLabel(d)
     }
 
     // ── SMALL PARTS ───────────────────────────────────────────────────────────

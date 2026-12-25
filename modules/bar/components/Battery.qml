@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import ".."
 import "../../../components/controls"
 import "../../../theme.js" as Theme
@@ -44,43 +43,17 @@ ButtonBase {
         spacing: 7
 
         // ── RING ──────────────────────────────────────────────────────────────
-        Item {
+        BarRing {
+            id: ring
             anchors.verticalCenter: parent.verticalCenter
-            width:  20
-            height: 20
-
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: Qt.alpha(Theme.fgMain, 0.15)
-                    strokeWidth: 2.4
-                    PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: 0; sweepAngle: 360 }
-                }
-                ShapePath {
-                    fillColor:   "transparent"
-                    strokeColor: batteryItem.battColor
-                    strokeWidth: 2.4
-                    capStyle:    ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: 10; centerY: 10; radiusX: 8; radiusY: 8
-                        startAngle: -90
-                        sweepAngle: 360 * Math.max(0.01, batteryItem.cap / 100)
-                    }
-                }
-            }
-
-            Text {
-                id: bolt
-                anchors.centerIn: parent
-                visible:        batteryItem.isCharging
-                text:           "󱐋"
-                font.family:    Theme.iconFont
-                font.pixelSize: 10
-                color:          batteryItem.battColor
-            }
+            width:     20
+            height:    20
+            radius:    8
+            thickness: 2.4
+            value:     batteryItem.cap / 100
+            color:     batteryItem.battColor
+            icon:      batteryItem.isCharging ? "󱐋" : ""
+            iconSize:  10
         }
 
         Text {
@@ -98,8 +71,8 @@ ButtonBase {
     SequentialAnimation {
         id: boltPop
         loops: 3
-        NumberAnimation { target: bolt; property: "scale"; to: 1.35; duration: 180; easing.type: Easing.OutQuad }
-        NumberAnimation { target: bolt; property: "scale"; to: 1.0;  duration: 260; easing.type: Easing.OutBack }
+        NumberAnimation { target: ring; property: "iconScale"; to: 1.35; duration: 180; easing.type: Easing.OutQuad }
+        NumberAnimation { target: ring; property: "iconScale"; to: 1.0;  duration: 260; easing.type: Easing.OutBack }
     }
 
     SequentialAnimation {

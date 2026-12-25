@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../../theme.js" as Theme
 import "../../../../services" as Svc
+import "../../../../components/controls"
 import "../../../../components/widgets"
 
 // AudioTab — Settings → Audio: playback streams, output and input devices, and a
@@ -37,45 +38,12 @@ Item {
                 Repeater {
                     model: root.tabs
 
-                    Rectangle {
-                        id: tabBtn
+                    TabPill {
                         required property string modelData
                         required property int    index
-
-                        readonly property bool active: root.selectedTab === index
-
-                        height: 36
-                        width: tabLabel.implicitWidth + 24
-                        radius: Theme.radiusInner
-                        color: active
-                               ? Qt.alpha(Theme.accent, 0.18)
-                               : (tabHover.containsMouse
-                                  ? Qt.alpha(Theme.fgMain, 0.07)
-                                  : "transparent")
-                        border.width: 1
-                        border.color: active
-                                      ? Qt.alpha(Theme.accent, 0.45)
-                                      : Theme.outline
-                        Behavior on color { ColorAnimation { duration: 100 } }
-
-                        Text {
-                            id: tabLabel
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: tabBtn.active ? Theme.accent : Theme.fgMuted
-                            font.family: Theme.textFont
-                            font.pixelSize: 14
-                            font.bold: tabBtn.active
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                        }
-
-                        MouseArea {
-                            id: tabHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.selectedTab = index
-                        }
+                        text:   modelData
+                        active: root.selectedTab === index
+                        onClicked: root.selectedTab = index
                     }
                 }
             }

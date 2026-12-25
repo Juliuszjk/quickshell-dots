@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import "../../../../components/popouts"
 import "../../../../theme.js" as Theme
 import "../../../../components/widgets"
-import "../../../../components/controls"
 
 // MonitorTab — Display → Monitor: brightness, night light, monitor list and the
 // resolution / refresh-rate picker (MonitorModes).
@@ -14,56 +13,48 @@ ColumnLayout {
     required property var ctx
     spacing: 8
 
-    Rectangle {
-        Layout.fillWidth: true
-        height: 72
-        radius: 12
-        color: Theme.subtleFill
+    // One resolution or rate: picked just now (`staged`) or in use (`current`)
+    component ModePill: Rectangle {
+        id: pill
+        property string text:    ""
+        property bool   staged:  false
+        property bool   current: false
+        signal clicked()
 
-        RowLayout {
-            anchors { fill: parent; margins: 12 }
-            spacing: 10
+        height: 28
+        width:  pillLabel.implicitWidth + 16
+        radius: 6
+        color:  staged ? Qt.alpha(Theme.accent, 0.3) : pillArea.containsMouse ? Theme.subtleFillHover : "transparent"
+        border.width: 1
+        border.color: staged ? Theme.accent : current ? Qt.alpha(Theme.accent, 0.5) : Theme.border
+        Behavior on color { ColorAnimation { duration: 100 } }
 
-            Label {
-                text: ctx.brightness < 40 ? "󰃞" : (ctx.brightness < 75 ? "󰃟" : "󰃠")
-                font.family: Theme.iconFont
-                font.pixelSize: 16
-                color: Theme.accent
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
-                RowLayout {
-                    Layout.fillWidth: true
-
-                    Label {
-                        text: "Brightness"
-                        font.family: Theme.textFont
-                        font.pixelSize: 14
-                        font.weight: 800
-                        color: Theme.fgMain
-                        Layout.fillWidth: true
-                    }
-                    Label {
-                        text: ctx.brightness + "%"
-                        font.family: Theme.textFont
-                        font.pixelSize: 12
-                        font.weight: 800
-                        color: Theme.fgMuted
-                    }
-                }
-
-                TrackSlider {
-                    Layout.fillWidth: true
-                    value: ctx.brightness
-                    from:  1
-                    to:    100
-                    onMoved: v => ctx.setBrightness(v)
-                }
-            }
+        Label {
+            id: pillLabel
+            anchors.centerIn: parent
+            text:           pill.text
+            font.family:    Theme.textFont
+            font.pixelSize: 12
+            font.weight:    pill.staged || pill.current ? 800 : 500
+            color:          pill.staged || pill.current ? Theme.accent : Theme.fgMain
         }
+        MouseArea {
+            id: pillArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape:  Qt.PointingHandCursor
+            onClicked:    pill.clicked()
+        }
+    }
+
+    ValueSlider {
+        Layout.fillWidth: true
+        label:  "Brightness"
+        icon:   ctx.brightness < 40 ? "󰃞" : ctx.brightness < 75 ? "󰃟" : "󰃠"
+        unit:   "%"
+        valMin: 1
+        currentVal: ctx.brightness
+        onMoved: v => ctx.setBrightness(v)
     }
 
     SectionHeader { variant: "label"; text: "Night Light" }
@@ -203,37 +194,12 @@ ColumnLayout {
                 spacing: 6
                 Repeater {
                     model: ctx.monitor.visibleResolutions
-                    delegate: Rectangle {
-                        property bool isStaged: ctx.monitor.stagedRes === modelData
-                        property bool isSystem: ctx.monitor.monitorRes === modelData && ctx.monitor.stagedRes === ""
-                        
-                        height: 28
-                        width: resLabel.implicitWidth + 16
-                        radius: 6
-                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (resHover.containsMouse ? Theme.subtleFillHover : "transparent")
-                        border.width: 1
-                        border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
-                        Behavior on color { ColorAnimation { duration: 100 } }
-
-                        Label {
-                            id: resLabel
-                            anchors.centerIn: parent
-                            text: modelData
-                            font.family: Theme.textFont
-                            font.pixelSize: 12
-                            font.weight: (isStaged || isSystem) ? 800 : 500
-                            color: (isStaged || isSystem) ? Theme.accent : Theme.fgMain
-                        }
-
-                        MouseArea {
-                            id: resHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ctx.monitor.selectRes(modelData)
-                            }
-                        }
+                    delegate: ModePill {
+                        required property string modelData
+                        text:    modelData
+                        staged:  ctx.monitor.stagedRes === modelData
+                        current: ctx.monitor.monitorRes === modelData && ctx.monitor.stagedRes === ""
+                        onClicked: ctx.monitor.selectRes(modelData)
                     }
                 }
             }
@@ -253,37 +219,12 @@ ColumnLayout {
                 spacing: 6
                 Repeater {
                     model: ctx.monitor.visibleRefreshRates
-                    delegate: Rectangle {
-                        property bool isStaged: ctx.monitor.stagedHz === modelData
-                        property bool isSystem: ctx.monitor.monitorHz === modelData && ctx.monitor.stagedHz === 0
-                        
-                        height: 28
-                        width: hzLabel.implicitWidth + 16
-                        radius: 6
-                        color: isStaged ? Qt.alpha(Theme.accent, 0.3) : (hzHover.containsMouse ? Theme.subtleFillHover : "transparent")
-                        border.width: 1
-                        border.color: isStaged ? Theme.accent : (isSystem ? Qt.alpha(Theme.accent, 0.5) : Theme.border)
-                        Behavior on color { ColorAnimation { duration: 100 } }
-
-                        Label {
-                            id: hzLabel
-                            anchors.centerIn: parent
-                            text: modelData + " Hz"
-                            font.family: Theme.textFont
-                            font.pixelSize: 12
-                            font.weight: (isStaged || isSystem) ? 800 : 500
-                            color: (isStaged || isSystem) ? Theme.accent : Theme.fgMain
-                        }
-
-                        MouseArea {
-                            id: hzHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ctx.monitor.selectHz(modelData)
-                            }
-                        }
+                    delegate: ModePill {
+                        required property int modelData
+                        text:    modelData + " Hz"
+                        staged:  ctx.monitor.stagedHz === modelData
+                        current: ctx.monitor.monitorHz === modelData && ctx.monitor.stagedHz === 0
+                        onClicked: ctx.monitor.selectHz(modelData)
                     }
                 }
             }

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "."
-import "../../../../theme.js" as Theme
+import "../../../../components/controls"
 
 // DisplayTab — Settings → Display: tab bar (Monitor, Visuals, Input, Performance,
 // Power & Tweaks) over one shared DisplayRoot.
@@ -60,54 +60,18 @@ Item {
                 Repeater {
                     model: root.tabs
 
-                    Rectangle {
-                        id: tabBtn
+                    TabPill {
                         required property string modelData
-                        required property int index
-
-                        readonly property bool active: root.currentTab === index
-
-                        height: 36
-                        width: tabLabel.implicitWidth + 24
-                        radius: Theme.radiusInner
-                        color: active
-                               ? Qt.alpha(Theme.accent, 0.18)
-                               : (tabHover.containsMouse
-                                  ? Qt.alpha(Theme.fgMain, 0.07)
-                                  : "transparent")
-                        border.width: 1
-                        border.color: active
-                                      ? Qt.alpha(Theme.accent, 0.45)
-                                      : Theme.outline
-                        Behavior on color { ColorAnimation { duration: 100 } }
-
-                        Text {
-                            id: tabLabel
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: tabBtn.active ? Theme.accent : Theme.fgMuted
-                            font.family: Theme.textFont
-                            font.pixelSize: 14
-                            font.bold: tabBtn.active
-                            Behavior on color { ColorAnimation { duration: 100 } }
-                        }
-
-                        MouseArea {
-                            id: tabHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.currentTab = index
-                                const maxScroll = Math.max(0, tabsFlick.contentWidth - tabsFlick.width)
-                                const itemLeft = tabBtn.x
-                                const itemRight = tabBtn.x + tabBtn.width
-                                if (itemLeft < tabsFlick.contentX) {
-                                    tabsFlick.contentX = Math.max(0, itemLeft - 8)
-                                } else if (itemRight > tabsFlick.contentX + tabsFlick.width) {
-                                    tabsFlick.contentX = Math.min(maxScroll, itemRight - tabsFlick.width + 8)
-                                }
-                            }
+                        required property int    index
+                        text:   modelData
+                        active: root.currentTab === index
+                        onClicked: {
+                            root.currentTab = index
+                            const maxScroll = Math.max(0, tabsFlick.contentWidth - tabsFlick.width)
+                            if (x < tabsFlick.contentX)
+                                tabsFlick.contentX = Math.max(0, x - 8)
+                            else if (x + width > tabsFlick.contentX + tabsFlick.width)
+                                tabsFlick.contentX = Math.min(maxScroll, x + width - tabsFlick.width + 8)
                         }
                     }
                 }
@@ -126,45 +90,11 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 25
 
-                // 0: Monitor
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 25
-                    visible: root.currentTab === 0
-                    MonitorTab { ctx: displayCtx; Layout.fillWidth: true }
-                }
-
-                // 1: Visuals
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 25
-                    visible: root.currentTab === 1
-                    VisualsTab { ctx: displayCtx; Layout.fillWidth: true }
-                }
-
-                // 2: Input Devices
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 25
-                    visible: root.currentTab === 2
-                    InputTab { ctx: displayCtx; Layout.fillWidth: true }
-                }
-
-                // 3: Performance
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 25
-                    visible: root.currentTab === 3
-                    PerformanceTab { ctx: displayCtx; Layout.fillWidth: true }
-                }
-
-                // 4: Power & Tweaks
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 25
-                    visible: root.currentTab === 4
-                    TweaksTab { ctx: displayCtx; Layout.fillWidth: true }
-                }
+                MonitorTab     { ctx: displayCtx; Layout.fillWidth: true; visible: root.currentTab === 0 }
+                VisualsTab     { ctx: displayCtx; Layout.fillWidth: true; visible: root.currentTab === 1 }
+                InputTab       { ctx: displayCtx; Layout.fillWidth: true; visible: root.currentTab === 2 }
+                PerformanceTab { ctx: displayCtx; Layout.fillWidth: true; visible: root.currentTab === 3 }
+                TweaksTab      { ctx: displayCtx; Layout.fillWidth: true; visible: root.currentTab === 4 }
             }
         }
     }

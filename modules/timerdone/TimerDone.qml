@@ -38,16 +38,14 @@ Item {
     // Esc leaves the timers done but out of the curtain
     property var hiddenIds: []
     // A hidden timer that runs again (+1 min elsewhere) shows when it next ends
+    function unhide() {
+        const kept = root.hiddenIds.filter(id => Svc.Timers.isWaiting(id))
+        if (kept.length !== root.hiddenIds.length) root.hiddenIds = kept
+    }
     Connections {
         target: Svc.Timers
-        function onFiringAlarmsChanged() {
-            const kept = root.hiddenIds.filter(id => Svc.Timers.isWaiting(id))
-            if (kept.length !== root.hiddenIds.length) root.hiddenIds = kept
-        }
-        function onTimersChanged() {
-            const kept = root.hiddenIds.filter(id => Svc.Timers.isWaiting(id))
-            if (kept.length !== root.hiddenIds.length) root.hiddenIds = kept
-        }
+        function onFiringAlarmsChanged() { root.unhide() }
+        function onTimersChanged()       { root.unhide() }
     }
     // Ids are unique across timers and alarms (Svc.Timers shares the counter)
     readonly property var waiting: Svc.Timers.doneTimers.concat(Svc.Timers.firingAlarms)
