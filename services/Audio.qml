@@ -57,18 +57,19 @@ Singleton {
     // script ends). setsid lets the script finish if the shell restarts halfway
     // (the headset would stay disconnected), timeout ends one that hangs
     readonly property bool headsetSwitching: btToggle.running || btSettle.running
-    property string _switchedFrom: ""
+    property bool _fromMusic: false
+    readonly property bool _headsetMusic: headsetProfile.startsWith("a2dp")
     function toggleHeadsetProfile() {
         if (headsetSwitching) return
-        _switchedFrom = headsetProfile
+        _fromMusic = _headsetMusic
         btToggle.running = true
     }
-    onHeadsetProfileChanged: if (headsetProfile !== "" && headsetProfile !== _switchedFrom) btSettle.stop()
+    onHeadsetProfileChanged: if (headsetProfile !== "" && headsetProfile.startsWith("a2dp") !== _fromMusic) btSettle.stop()
     Process {
         id: btToggle
         command: ["setsid", "--fork", "--wait", "timeout", "30", Quickshell.shellDir + "/scripts/bt-toggle"]
         onExited: code => {
-            if (code === 0 && (root.headsetProfile === "" || root.headsetProfile === root._switchedFrom)) btSettle.restart()
+            if (code === 0 && (root.headsetProfile === "" || root._headsetMusic === root._fromMusic)) btSettle.restart()
         }
     }
     Timer { id: btSettle; interval: 3000 }
