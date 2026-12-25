@@ -52,15 +52,26 @@ Singleton {
     readonly property string headsetProfile: headset?.properties["api.bluez5.profile"] ?? ""
 
     // Switches the headset between music and calls. It can take over 5 s when the
-    // headset has to reconnect; views dim their switch while `headsetSwitching`.
-    // setsid lets the script finish if the shell restarts halfway (the headset
-    // would stay disconnected), timeout ends one that hangs
-    readonly property alias headsetSwitching: btToggle.running
-    function toggleHeadsetProfile() { btToggle.running = true }
+    // headset has to reconnect; views dim their switch while `headsetSwitching`,
+    // which lasts until the new profile shows up in Pipewire (a moment after the
+    // script ends). setsid lets the script finish if the shell restarts halfway
+    // (the headset would stay disconnected), timeout ends one that hangs
+    readonly property bool headsetSwitching: btToggle.running || btSettle.running
+    property string _switchedFrom: ""
+    function toggleHeadsetProfile() {
+        if (headsetSwitching) return
+        _switchedFrom = headsetProfile
+        btToggle.running = true
+    }
+    onHeadsetProfileChanged: if (headsetProfile !== "" && headsetProfile !== _switchedFrom) btSettle.stop()
     Process {
         id: btToggle
         command: ["setsid", "--fork", "--wait", "timeout", "30", Quickshell.shellDir + "/scripts/bt-toggle"]
+        onExited: code => {
+            if (code === 0 && (root.headsetProfile === "" || root.headsetProfile === root._switchedFrom)) btSettle.restart()
+        }
     }
+    Timer { id: btSettle; interval: 3000 }
 
     // ── ACTIONS ───────────────────────────────────────────────────────────────
     function volumeOf(node) {

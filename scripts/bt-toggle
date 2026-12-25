@@ -7,6 +7,10 @@ SHELL_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 iDIR="$SHELL_DIR/assets/icons/notifications"
 ICON_ERR="$iDIR/error"
 
+# One switch at a time, also across a shell restart
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/bt-toggle.lock"
+flock -n 9 || exit 1
+
 # Full "pactl list cards" block of one card (grep -A 50 cut off the profile list)
 card_info() {
     pactl list cards | awk -v c="Name: $1" '$0 ~ c {f=1} f && /^Card #/ && seen {exit} f {seen=1; print}'
@@ -36,9 +40,9 @@ else
     # A2DP profiles vanish if the headset reconnected with HFP only — reconnect to restore them
     if ! card_info "$TARGET_CARD" | grep -q "a2dp-sink"; then
         MAC=$(echo "$TARGET_CARD" | sed 's/^bluez_card\.//; s/_/:/g')
-        bluetoothctl disconnect "$MAC" >/dev/null 2>&1
+        timeout 8 bluetoothctl disconnect "$MAC" >/dev/null 2>&1
         sleep 2
-        bluetoothctl connect "$MAC" >/dev/null 2>&1
+        timeout 12 bluetoothctl connect "$MAC" >/dev/null 2>&1
         sleep 3
     fi
     if pactl set-card-profile "$TARGET_CARD" a2dp-sink 2>/dev/null; then
