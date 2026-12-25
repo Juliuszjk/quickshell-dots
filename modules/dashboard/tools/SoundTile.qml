@@ -15,7 +15,6 @@ Tile {
     implicitHeight: col.implicitHeight + 24
 
     readonly property string btProfile: Svc.Audio.headsetProfile
-    property bool switching: false
 
     // Switching drops the headset's sink for a moment; the row stays (no jump)
     // and only goes once the headset has been gone for a few seconds
@@ -23,7 +22,6 @@ Tile {
     onBtProfileChanged: {
         if (btProfile !== "") {
             shownProfile = btProfile
-            switching = false
             goneTimer.stop()
         } else {
             goneTimer.restart()
@@ -32,7 +30,7 @@ Tile {
     Timer {
         id: goneTimer
         interval: 6000
-        onTriggered: { root.shownProfile = ""; root.switching = false }
+        onTriggered: root.shownProfile = ""
     }
 
     ColumnLayout {
@@ -53,11 +51,8 @@ Tile {
                     text: modelData.label
                     icon: modelData.icon
                     on: (root.shownProfile.startsWith("a2dp") ? "music" : "call") === modelData.id
-                    opacity: root.switching ? 0.5 : 1
-                    onClicked: if (!on && !root.switching) {
-                        root.switching = true
-                        Svc.Audio.toggleHeadsetProfile()
-                    }
+                    opacity: Svc.Audio.headsetSwitching ? 0.5 : 1
+                    onClicked: if (!on && !Svc.Audio.headsetSwitching) Svc.Audio.toggleHeadsetProfile()
                 }
             }
         }

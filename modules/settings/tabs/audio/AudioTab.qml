@@ -52,6 +52,8 @@ Item {
 
             Rectangle {
                 visible: Svc.Audio.headsetProfile !== ""
+                enabled: !Svc.Audio.headsetSwitching
+                opacity: enabled ? 1 : 0.5
                 height: 36
                 width: btRow.implicitWidth + 24
                 radius: Theme.radiusInner

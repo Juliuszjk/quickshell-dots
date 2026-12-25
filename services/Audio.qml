@@ -52,9 +52,15 @@ Singleton {
     readonly property string headsetProfile: headset?.properties["api.bluez5.profile"] ?? ""
 
     // Switches the headset between music and calls. It can take over 5 s when the
-    // headset has to reconnect; another click meanwhile does nothing
+    // headset has to reconnect; views dim their switch while `headsetSwitching`.
+    // setsid lets the script finish if the shell restarts halfway (the headset
+    // would stay disconnected), timeout ends one that hangs
+    readonly property alias headsetSwitching: btToggle.running
     function toggleHeadsetProfile() { btToggle.running = true }
-    Process { id: btToggle; command: [Quickshell.shellDir + "/scripts/bt-toggle"] }
+    Process {
+        id: btToggle
+        command: ["setsid", "--fork", "--wait", "timeout", "30", Quickshell.shellDir + "/scripts/bt-toggle"]
+    }
 
     // ── ACTIONS ───────────────────────────────────────────────────────────────
     function volumeOf(node) {
